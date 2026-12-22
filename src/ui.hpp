@@ -1,0 +1,538 @@
+#pragma once
+#include "render.hpp"
+const char* uiVS=R"(#version 330 core
+layout(location=0) in vec3 p;
+layout(location=1) in vec4 normalMat;
+layout(location=2) in vec4 rgba;
+layout(location=3) in vec2 st;
+out vec2 uv;
+out vec4 color;
+flat out int kind;
+uniform vec3 scale;
+void main(){
+    gl_Position=vec4((p.x*scale.x-1.)*scale.z,(1.-p.y*scale.y)*scale.z,0,1);
+    color=rgba;uv=st;kind=int(normalMat.w);
+})";
+const char* uiFS=R"(#version 330 core
+in vec2 uv;
+in vec4 color;
+flat in int kind;
+out vec4 outputColor;
+uniform sampler2D type;
+void main(){
+    float opacity=kind==8?texture(type,uv).r:1.;
+    outputColor=vec4(color.rgb,color.a*opacity);
+})";
+string elapsed(float time){
+    int cs=int(time*100);
+    return fmt("%02d:%02d.%02d",cs/6000,cs/100%60,cs%100);
+}
+string money(int n){
+    string s=std::to_string(n);
+    for(int i=int(s.size())-3;i>0;i-=3)s.insert(i,",");
+    return "JPY "+s;
+}
+V xy(float x,float y){return {x,y,0};}
+struct Hud {
+    u32 prog;
+    Mesh m;
+    Buffer shapes;
+    const V ink=rgb(0x090d20),panel=rgb(0x171e37),mint=rgb(0x45ffcf),gold=rgb(0xffc72b),
+            pink=rgb(0xff315f),faint=rgb(0x9eaeca),blue=rgb(0x576581);
+    bool pad=false;
+    Hud(){prog=shaderProgram(uiVS,uiFS);}
+    void box(float x,float y,float w,float h,V c,float alpha=1,float slant=0){
+        m.alpha=alpha;
+        m.quad(xy(x+slant,y),xy(x+w+slant,y),xy(x+w,y+h),xy(x,y+h),c);
+    }
+    void line(V a,V b,float w,V c,float alpha=1){
+        V d=norm(b-a)*(.5f*w),e={-d.y,d.x,0};m.alpha=alpha;m.quad(a-e,b-e,b+e,a+e,c);
+    }
+    void circle(V center,float r,V c,float alpha=1,int n=42){
+        m.alpha=alpha;
+        for(int i=0;i<n;i++){
+            float a=tau*i/n,b=tau*(i+1)/n;
+            m.tri(center,center+xy(cosf(a),sinf(a))*r,center+xy(cosf(b),sinf(b))*r,c);
+        }
+    }
+    void arc(V p,float r,float w,float a,float b,V color,float alpha=1){
+        int n=std::max(3,int(fabsf(b-a)*r/6));m.alpha=alpha;
+        for(int i=0;i<n;i++){
+            float t=mix(a,b,float(i)/n),s=mix(a,b,float(i+1)/n);
+            V l=xy(cosf(t),sinf(t)),d=xy(cosf(s),sinf(s));
+            m.quad(p+l*r,p+d*r,p+d*(r+w),p+l*(r+w),color);
+        }
+    }
+    float textWidth(const string& s,float h,int font=0,float track=0){
+        float w=0;
+        for(char ch:s)w+=h*glyphs.at(ch+65536*font).width()+track;
+        return std::max(w-track,0.f);
+    }
+    void text(float x,float y,const string& s,float h,V c=white,int font=0,float align=0,float track=0,float opacity=1){
+        float start=x-textWidth(s,h,font,track)*align;
+        m.alpha=opacity;
+        for(char ch:s){
+            auto& g=glyphs.at(ch+65536*font);
+            if(ch!=' ')m.glyph(xy(start+(font?.14f:0)*h,y),xy(h,0),xy(font?-.14f*h:0,h),g,c);
+            start+=g.width()*h+track;
+        }
+    }
+    void title(float x,float y,const string& s,float h,V c=white,float align=0){
+        text(x+2,y+3,s,h,ink,1,align,.4f,.42f);
+        text(x,y,s,h,c,1,align,.4f);
+    }
+    float keycap(float x,float y,const string& key,const string& desc,V col=white){
+        float w=std::max(25.f,textWidth(key,11)+13);
+        box(x,y,w,24,col,1,3);
+        text(x+w*.5f+1.5f,y+6.5f,key,11,ink,0,.5f);
+        text(x+w+11,y+6.5f,desc,11,white,0,0,.35f);
+        return x+w+30+textWidth(desc,11,0,.35f);
+    }
+    void flag(V p,V color,float scale=1){
+        line(p+xy(-6,-8)*scale,p+xy(-6,8)*scale,2*scale,color);
+        for(int i=0;i<4;i++)for(int j=0;j<3;j++)
+            if((i+j)%2==0)box(p.x+(-5+i*3)*scale,p.y+(-8+j*3)*scale,3*scale,3*scale,color);
+    }
+    void logo(float x,float y,float s){
+        for(int i=0;i<3;i++)box(x+(i*10)*s,y,7*s,24*s,i==2?mint:pink,1,11*s);
+    }
+    void arrow(V p,float angle,float scale,V col){
+        V f=xy(sinf(angle),-cosf(angle))*scale,r=xy(cosf(angle),sinf(angle))*scale;
+        m.alpha=1;
+        m.tri(p+f*10,p-r*8-f*8,p-f*4,col);
+        m.tri(p+f*10,p-f*4,p+r*8-f*8,col);
+    }
+    Path previewRoute;
+    int previewId=-1;
+    V previewFrom{};
+    void mapDisplay(Game& g,bool big){
+        V center=big?xy(856,397):xy(141,653);
+        float zoom=big?.164f:.314f,r=101;
+        float angle=big?0:g.lookH;
+        auto proj=[&](V p){
+            if(!big)p-=g.car.p;
+            return center+xy(dot(p,right(angle)),-dot(p,fwd(angle)))*zoom;
+        };
+        auto segment=[&](V a,V b,float w,V col,float alpha=1){
+            if(!big){
+                V d=norm(b-a);
+                float mid=dot(center-a,d);
+                float disc=sq(r)-len2(a+d*mid-center);if(disc<=0)return;
+                float root=sqrtf(disc);
+                float lo=std::max(0.f,mid-root),hi=std::min(len(b-a),mid+root);
+                if(hi<=lo)return;
+                b=a+d*hi;a+=d*lo;
+            }
+            line(a,b,w,col,alpha);
+        };
+        if(big){
+            box(510,48,692,692,rgb(0x122139));
+            box(531,72,650,650,rgb(0x243650));
+            box(531,445,650,32,rgb(0x122139));box(859,476,131,123,rgb(0x122139));
+            for(auto& c:cities)box(proj(flat(c.x0,c.z0)).x,proj(flat(c.x0,c.z0)).y,c.nx*200*zoom,c.nz*200*zoom,rgb(0x304462));
+            for(int i=0;i<15;i++){
+                box(510+i*49,48,1,692,white,.04f);
+                box(510,48+i*49,692,1,white,.04f);
+            }
+        }else{
+            circle(center,r+6,ink,.88f,72);
+            circle(center,r,panel,.75f,72);
+            arc(center,r,1.8f,0,tau,white,.38f);
+        }
+        for(auto& s:g.map.segments)segment(proj(s.a),proj(s.b),big?2.45f:5.7f,big?blue:faint,big?1:.75f);
+        if((big&&g.shopMap)||(!big&&g.tracked>=0)){
+            const auto& route=big?previewRoute:g.guidance;
+            for(size_t i=1;i<route.points.size();i++){
+                if(!big&&route.dist[i]<g.routeProgress)continue;
+                V a=route.points[i-1];
+                if(!big&&route.dist[i-1]<g.routeProgress)a=route.atDistance(g.routeProgress);
+                segment(proj(a),proj(route.points[i]),big?5.f:6.f,mint);
+            }
+        }else if(big||g.activity==RACING){
+            auto& route=g.race().path;
+            for(size_t i=1;i<route.points.size();i++)segment(proj(route.points[i-1]),proj(route.points[i]),big?5:6,mint);
+        }
+        if(big||g.activity==ROAM)for(int i=0;i<workshopCount;i++){
+            V p=proj(workshops[i].apron());
+            if(!big&&len(p-center)>r-8)continue;
+            V diff=p-proj(g.car.p);
+            if(len(diff)<26){
+                V off=big?xy(-29,0):xy(-24,-16);
+                p=proj(g.car.p)+off;
+                line(proj(g.car.p),p,1.5f,mint,.8f);
+            }
+            bool selected=big?(g.shopMap&&i==g.selectedShop):g.tracked==i;
+            float radius=selected?16:big&&g.shopMap?12:9;
+            box(p.x-radius-2,p.y-radius-2,radius*2+4,radius*2+4,ink);
+            box(p.x-radius,p.y-radius,radius*2,radius*2,selected?gold:mint);
+            text(p.x,p.y-radius*.49f,big&&g.shopMap?fmt("%d",i+1):"G",radius,ink,0,.5f);
+        }
+        if((big||g.activity==ROAM)&&!(big&&g.shopMap)){
+            int i=0;
+            for(auto& race:g.map.races){
+                V p=proj(race.path.points[0]);bool selected=big&&i==g.event;
+                if(big||len(p-center)<r-8){
+                    circle(p,selected?18:12,ink);
+                    circle(p,selected?15:10,selected?mint:g.user.won[i]?gold:pink);
+                    if(big)text(p.x,p.y-5,fmt("%d",i+1),10,selected?ink:white,0,.5f);
+                    else flag(p,white,.77f);
+                }
+                i++;
+            }
+        }else if(!big&&g.mode!=RESULT){
+            V dest=proj(g.guide()),delta=dest-center;
+            if(g.activity==WORKING&&g.job.via)segment(dest,proj(g.destination()),4,gold);
+            if(len(delta)>r-8)dest=center+norm(delta)*(r-8);
+            if(g.activity==WORKING)line(center,dest,3,gold);
+            circle(dest,7,ink);circle(dest,5,gold);
+        }
+        V me=proj(g.car.p);
+        arrow(me,g.car.h-angle,1.53f,ink);
+        arrow(me,g.car.h-angle,1.2f,white);
+        if(big){
+            for(auto& c:cities){
+                V p=proj(flat(c.x0,c.z0-130));
+                text(p.x+(c.x0==-600?120:19),p.y,c.name,10,white,0,0,.7f);
+            }
+            text(861,118,"SHIRO PASS",10,faint,0,.5f,1.1f);
+            text(919,521,"BAY",10,faint,0,.5f,1);
+            text(1159,78,"N",13,white,0,.5f);arrow(xy(1159,107),0,.87f,mint);
+        }else{
+            V north=center+xy(-sinf(angle),-cosf(angle))*r;
+            circle(north,11,ink);
+            text(north.x,north.y-5,"N",10,mint,0,.5f);
+        }
+    }
+    void speed(Game& g){
+        auto& c=g.car;
+        float x=1106,y=642;
+        box(x-104,y-36,223,113,ink,.79f,19);
+        box(x-105,y+79,214,31,ink,.9f,5);
+        for(int i=0;i<21;i++){
+            V col=i<16?mint:pink;
+            box(x-75+i*9.85f,y-28,7.6f,13,col,i<c.rpm*21?1:.2f,3.8f);
+        }
+        string velocity=fmt("%03d",int(c.speed()*3.6f+.5f));
+        title(x+40,y-5,velocity,69,white,1);
+        text(x+77,y+48,"KM/H",12,white,0,.5f,.7f);
+        box(x+55,y,40,38,white,1,5);
+        text(x+76,y+7,c.gear<0?"R":fmt("%d",c.gear),24,ink,1,.5f);
+        text(x-92,y+89,"FOCUS",11,mint,0,0,.4f);
+        for(int i=0;i<12;i++)
+            box(x-24+i*10.1f,y+88,8.35f,12,mint,i<g.charge*12?1:.16f,2);
+    }
+    void location(Game& g){
+        box(27,31,274,66,ink,.86f,11);
+        box(28,31,6,66,pink,1,11);
+        logo(51,48,1.25f);
+        text(113,44,"FREE ROAM",10,mint,0,0,1.9f);
+        title(109,62,district(g.car.p),22);
+        box(32,101,183,28,ink,.8f,5);
+        text(47,109,money(g.user.wallet),12,gold,0,0,.7f);
+    }
+    void weather(Game& g){
+        int h=int(g.timeOfDay);
+        box(1028,31,208,43,ink,.84f,8);
+        V p=xy(1056,52);
+        if(g.mist>.43f){
+            for(int j=0;j<3;j++)circle(p+xy(j*6-6,j%2?-4:0),6,white);
+            if(g.rain>.1f)for(int j=-1;j<2;j++)line(p+xy(6*j,7),p+xy(6*j-2,11),1.6f,mint);
+        }else if(h>=18||h<6){circle(p,10,white);circle(p+xy(4,-3),8,ink);}
+        else{
+            circle(p,6,gold);for(int j=0;j<8;j++){V d=xy(cosf(j*tau/8),sinf(j*tau/8));line(p+d*9,p+d*12,2,gold);}
+        }
+        text(1081,45,fmt("%02d:%02d",h,int((g.timeOfDay-h)*60)),14);
+        box(1155,40,1.6f,24,white,.32f);
+        text(1197,46,pad?"MENU":"ESC",12,white,0,.5f,.7f);
+    }
+    void navigation(Game& g,Renderer& renderer){
+        bool race=g.activity==RACING;
+        box(30,31,322,95,ink,.9f,14);box(30,31,6,95,race?mint:gold,1,14);
+        if(race){
+            title(58,45,fmt("%d / 6",g.place),33,mint);
+            text(172,46,g.race().name,12);
+            text(172,70,difficulties[g.user.difficulty],10,faint,0,0,1);
+            text(54,99,elapsed(g.timer),13);
+            text(188,99,fmt("GATE  %02d / %02d",g.checkpoint+1,int(g.race().gates.size())),12);
+        }else{
+            auto& job=g.job;
+            title(56,44,job.action(),25,gold);
+            text(317,49,fmt("%d / %d",job.index+1,int(job.stops.size())),13,white,0,1);
+            string label=job.kind==BUS?fmt("%d ABOARD    %d DELIVERED",job.load,job.delivered):
+                         job.kind==TAXI?(job.index?"FARE   "+money(job.fare()):"STOP FOR THE PASSENGER"):fmt("%d / 6 BINS LOADED",job.load);
+            text(54,82,label,12);text(52,104,"STOP INSIDE THE RING",10,faint,0,0,1.1f);
+            if(job.hold>0)box(31,122,312*job.hold/1.25f,5,mint);
+        }
+        V dest=g.guide();float distance=len(dest-g.car.p);
+        V loc=renderer.vp.project(ground(dest,6));
+        float bearing=wrap(yaw(dest-g.car.p)-g.lookH);
+        float x=clamp((loc.x+1)*640,392,888),y=clamp((1-loc.y)*400-35,123,338);
+        if(loc.z<0)x=bearing>0?888:392;
+        box(x-48,y-14,96,28,ink,.93f,5);
+        text(x+1,y-6,fmt("%d M",int(distance)),12,white,0,.5f);
+        arrow(xy(x,y+30),fabsf(bearing)>1?bearing:pi,1.14f,race?mint:gold);
+        if(!race&&g.job.via){
+            float turn=wrap(yaw(g.destination()-dest)-yaw(dest-g.car.p));
+            box(x-48,y-43,96,27,gold,1,5);
+            text(x+2,y-36,turn>0?"RIGHT":"LEFT",12,ink,0,.5f);
+        }
+        if(race&&g.checkpoint+1<int(g.race().gates.size())){
+            auto& path=g.race().path;
+            float d=g.race().gates[g.checkpoint];
+            float turn=wrap(yaw(path.dir(d+15))-yaw(path.dir(d-15)));
+            if(fabsf(turn)>.45f){
+                box(x-48,y-43,96,27,pink,1,5);text(x+2,y-36,turn>0?"RIGHT":"LEFT",12,white,0,.5f);
+            }
+        }
+        if(g.countdown>0)title(640,265,fmt("%d",std::min(3,int(ceilf(g.countdown)))),103,white,.5f);
+    }
+    void garage(Game& g){
+        auto& user=g.user;
+        Build b=g.preview; int id=b[MODEL],price=user.quote(b);
+        box(0,0,391,800,ink,.96f,79);
+        box(0,0,414,103,panel,.97f,16);
+        logo(44,31,1.58f);title(119,28,"GARAGE",46);
+        text(44,125,string(workshops[g.bay].name)+"  /  GARAGE",11,mint,0,0,1.2f);
+        text(400,125,fmt("%02d / %02d",id+1,carCount),11,white,0,1);
+        for(int i=0;i<PARTS;i++){
+            int y=156+i*45;
+            bool sel=g.row==i;
+            box(32,y,361,40,sel?mint:panel,sel?1:.84f,6);
+            text(48,y+14,labels[i],11,sel?ink:faint,0,0,.24f);
+            if(i==PRIMARY||i==SECONDARY||(i==GLOW&&b[i])){
+                box(182,y+10,19,19,ink,.99f,3);
+                box(184,y+12,15,15,rgb(paints[b[i]-(i==GLOW)]),1,3);
+            }
+            text(278,y+12,partName(b,i),15,sel?ink:white,1,.5f);
+            if(sel){text(164,y+13,"<",13,ink);text(373,y+13,">",13,ink);}
+            else if(b[i]!=user.builds[id][i])circle(xy(378,y+20),3.7f,gold);
+        }
+        text(43,634,"BALANCE",11,faint);text(370,631,money(user.wallet),15,gold,0,1);
+        text(43,667,"TOTAL",11,faint);text(370,664,money(price),15,price<=user.wallet?white:pink,0,1);
+        keycap(43,711,pad?"A":"ENTER",price?"BUY & DRIVE":"DRIVE",mint);
+        keycap(244,711,pad?"B":"ESC","CANCEL");
+        text(43,761,pad?"D-PAD   SELECT  /  CHANGE":"ARROWS   SELECT  /  CHANGE",10,faint,0,0,.8f);
+        box(512,39,415,91,ink,.91f,15);
+        title(547,54,cars[id].name,37);
+        text(546,104,cars[id].kind,11,mint,0,0,1.2f);
+        text(899,104,user.owned[id]?"OWNED":money(cars[id].price),11,gold,0,1);
+        if(id>=TAXI){
+            box(978,39,251,61,ink,.91f,10);
+            text(1111,51,jobNames[id-TAXI],13,gold,0,.5f);
+            text(1111,76,pad?"Y  ON THE ROAD TO WORK":"J  ON THE ROAD TO WORK",10,white,0,.5f);
+        }
+        box(503,670,721,82,ink,.9f,12);
+        const char* names[]={"TOP SPEED","ACCEL","HANDLING","BRAKES"};
+        float stats[]={topSpeed(b)/400,acceleration(b)/19,handling(b)/1.44f,braking(b)/24};
+        for(int i=0;i<4;i++){
+            float x=533+i*171;
+            text(x,690,i?names[i]:fmt("%d KM/H",int(topSpeed(b))),12);
+            box(x-3,718,141,10,blue,.72f,2);
+            box(x-3,718,141*clamp(stats[i]),10,mint,1,2);
+        }
+    }
+    void directory(Game& g){
+        if(previewId!=g.selectedShop||len2(previewFrom-g.car.p)>.001f){
+            previewId=g.selectedShop;previewFrom=g.car.p;
+            previewRoute=g.map.directions(g.car.p,g.selectedShop);
+        }
+        box(0,0,1280,800,ink,.96f);logo(44,43,1.36f);
+        title(117,36,"GARAGES",47);
+        text(49,104,"CHOOSE A DESTINATION",11,mint,0,0,1.8f);
+        for(int i=0;i<workshopCount;i++){
+            bool sel=i==g.selectedShop;float y=145+i*55;
+            box(43,y,418,49,sel?mint:panel,1,6);
+            text(62,y+18,fmt("%02d",i+1),12,sel?ink:faint);
+            text(112,y+14,workshops[i].name,20,sel?ink:white,1);
+            if(i==g.tracked)text(440,y+18,"ROUTE",11,sel?ink:gold,0,1);
+            else if(i==g.nearbyShop())text(440,y+18,"NEARBY",11,sel?ink:faint,0,1);
+        }
+        box(43,552,418,137,panel,.86f,6);
+        text(66,575,"ROAD DISTANCE",11,faint,0,0,1);
+        text(436,568,fmt("%.2f KM",previewRoute.total/1000),20,gold,1,1);
+        text(64,615,"Follow the green route or fast-travel",13);
+        text(64,641,"directly to the garage. Travel is free.",13);
+        mapDisplay(g,true);
+        keycap(47,753,pad?"A":"ENTER",g.selectedShop==g.tracked?"CLEAR ROUTE":"SET ROUTE",mint);
+        keycap(259,753,pad?"Y":"J","FAST TRAVEL",gold);
+        keycap(543,753,pad?"X":"G","RACES");
+        keycap(728,753,pad?"B":"ESC","BACK");
+        text(1195,759,"7 GARAGES",12,faint,0,1,.6f);
+    }
+    void eventMap(Game& g){
+        if(g.shopMap){directory(g);return;}
+        box(0,0,1280,800,ink,.96f);
+        logo(44,43,1.36f);
+        title(117,36,"RACE MAP",47);
+        text(49,104,"CHOOSE YOUR EVENT",11,mint,0,0,1.8f);
+        for(int i=0;i<raceCount;i++){
+            auto& race=g.map.races[i];bool sel=i==g.event;float y=145+i*46;
+            box(43,y,418,41,sel?mint:panel,1,6);
+            text(62,y+14,fmt("%02d",i+1),12,sel?ink:faint);
+            text(112,y+11,race.name,19,sel?ink:white,1);
+            if(g.user.won[i])flag(xy(347,y+21),sel?ink:gold);
+            text(440,y+14,fmt("%.1f KM",race.path.total/1000),12,sel?ink:white,0,1);
+        }
+        box(43,534,418,44,pink,1,6);
+        text(63,550,"RIVAL DIFFICULTY",12);text(440,548,string("<   ")+difficulties[g.user.difficulty]+"   >",15,white,0,1);
+        for(int i=0;i<3;i++){
+            float x=51+i*142;
+            text(x,604,fmt("%d%s",i+1,i==0?"ST":i==1?"ND":"RD"),11,faint);
+            text(x,628,money(prize(i+1,g.user.difficulty)),18,gold,1);
+        }
+        text(49,673,"4TH - 6TH   /   NO PAYOUT",10,faint,0,0,.55f);
+        text(49,704,events[g.race().type],12,mint);
+        float record=g.user.records[g.event];
+        text(455,704,"BEST   "+(record?elapsed(record):"--:--.--"),12,white,0,1);
+        mapDisplay(g,true);
+        keycap(47,753,pad?"A":"ENTER","RACE",mint);
+        keycap(209,753,pad?"B":"ESC","BACK");
+        keycap(475,753,pad?"D-PAD":"ARROWS","EVENT  /  DIFFICULTY");
+        keycap(828,753,pad?"X":"G","GARAGES",mint);
+        text(1195,759,"5 RIVALS",12,faint,0,1,.6f);
+    }
+    void pause(Game& g){
+        box(0,0,1280,800,ink,.5f);
+        box(-110,0,535,800,ink,.94f,100);logo(50,53,1.47f);
+        title(119,42,"KAZE DRIVE",50);
+        text(51,120,"PAUSED",12,mint,0,0,2);
+        const char* choices[]={"RESUME","CONTROLS","GRAPHICS","VOLUME","MUSIC","FPS COUNTER","TIME OF DAY","WEATHER","ABANDON EVENT","QUIT TO DESKTOP"};
+        for(int i=0;i<10;i++){
+            bool sel=g.menu==i;int y=166+49*i;
+            bool disable=(i==8&&g.activity==ROAM)||((i==6||i==7)&&g.activity!=ROAM);
+            V color=disable?blue:sel?ink:white;
+            box(45,y,368,43,sel?mint:panel,1,6);
+            text(64,y+14,choices[i],14,color,1);
+            string value;
+            if(i==2)value=g.user.quality==0?"FAST":g.user.quality==1?"DECK":"FAR";
+            if(i==3)value=fmt("%d",g.user.volume);
+            if(i==4)value=g.user.music?"ON":"OFF";
+            if(i==5)value=g.user.showFPS?"ON":"OFF";
+            if(i==6)value=fmt("%02d:00",int(g.timeOfDay));
+            if(i==7)value=g.rain>.2f?"RAIN":g.mist>.2f?"CLOUDY":"CLEAR";
+            if(!value.empty())text(395,y+16,"< "+value+" >",11,color,0,1);
+        }
+        keycap(49,710,pad?"A":"ENTER","SELECT",mint);
+        keycap(238,710,pad?"B":"ESC","RESUME");
+        text(50,757,pad?"D-PAD   NAVIGATE":"ARROWS   NAVIGATE",10,faint,0,0,.8f);
+    }
+    void controls(){
+        box(0,0,1280,800,ink,.96f);
+        logo(85,67,1.53f);title(162,56,"DRIVER GUIDE",48);
+        text(91,152,"ACTION",12,mint);text(591,152,"CONTROLLER",12,mint);text(939,152,"KEYBOARD",12,mint);
+        const char* hints[][3]={
+            {"Accelerate   /   brake and reverse","RT   /   LT","W   /   S"},
+            {"Steer   /   look around","Left stick   /   Right stick","A  D   /   Q  E"},
+            {"Handbrake   /   drift","A","Space"},
+            {"Hold for slow motion and tighter steering","RB","Shift"},
+            {"Reset on road   /   change camera","LB   /   Right stick click","R   /   C"},
+            {"Enter nearby garage or open garage map","X","G"},
+            {"Race map and difficulty","View","M"},
+            {"Start work in a taxi, bus or refuse truck","Y","J"},
+            {"Pause, settings or abandon event","Menu","Esc"},
+            {"Navigate menus   /   change values","D-pad up down   /   left right","Arrow keys"},
+            {"Select   /   back","A   /   B","Enter   /   Esc"}
+        };
+        for(int i=0;i<11;i++){
+            int y=186+i*42;
+            if(i%2==0)box(80,y-12,1120,39,panel);
+            text(91,y,hints[i][0],13);text(591,y,hints[i][1],13,gold);text(939,y,hints[i][2],13);
+        }
+        text(91,675,"Stop inside a gold ring to serve passengers or load bins. Drive through the green gates in order to race.",13,faint);
+        keycap(91,728,pad?"B":"ESC","BACK",mint);
+    }
+    void result(Game& g){
+        bool race=g.activity==RACING;
+        box(0,0,1280,800,ink,.48f);
+        box(294,164,659,463,ink,.96f,63);
+        box(357,164,659,9,pink,1,1);
+        text(650,213,race?g.race().name:jobNames[g.user.car-TAXI],16,mint,0,.5f,1.9f);
+        string label=race?fmt("%d%s PLACE",g.place,g.place==1?"ST":g.place==2?"ND":g.place==3?"RD":"TH"):"JOB COMPLETE";
+        title(647,259,label,64,white,.5f);
+        string status;
+        if(race)status=string(difficulties[g.user.difficulty])+"     /     "+elapsed(g.timer);
+        else if(g.user.car==BUS)status=fmt("%d PASSENGERS   X   300 YEN",g.job.delivered);
+        else if(g.user.car==TRUCK)status=fmt("%d BINS   X   850 YEN",g.job.delivered);
+        else status="FARE TIME   "+elapsed(g.job.clock);
+        text(643,351,status,14,faint,0,.5f,1);
+        text(640,408,g.earned?"+ "+money(g.earned):"NO PAYOUT",32,gold,1,.5f);
+        text(638,464,"BALANCE    "+money(g.user.wallet),14,white,0,.5f);
+        keycap(407,547,pad?"A":"ENTER",race?"RACE AGAIN":"NEXT JOB",mint);
+        keycap(679,547,pad?"B":"ESC","FREE ROAM");
+    }
+    void draw(Game& g,Renderer& renderer,float fps){
+        pad=g.gamepad;
+        if(g.mode==GARAGE)garage(g);
+        else if(g.mode==MAP)eventMap(g);
+        else if(g.mode==PAUSE)pause(g);
+        else if(g.mode==HELP)controls();
+        else if(g.mode==RESULT)result(g);
+        else{
+            if(g.rain>0)for(int j=0;j<263;j++){
+                V a=xy(modulo(499*j+g.worldTime*161,1280),modulo(197*j+g.worldTime*(784+j),800));
+                line(a,a+xy(3,14),1.25f,white,.39f*g.rain);
+            }
+            if(g.focus||g.car.speed()>52){
+                float alpha=g.focus?.59f:smooth(52,85,g.car.speed())*.37f;
+                for(int i=0;i<54;i++){
+                    V axis=xy(765*cosf(tau*i/54),522*sinf(tau*i/54));
+                    float t=modulo(g.worldTime*1.52f+i*8.373f,1);
+                    line(xy(640,348)+axis*(.64f+t*.52f),xy(640,348)+axis*(.69f+t*.81f),
+                         1.6f,g.focus?mint:white,alpha*t);
+                }
+            }
+            if(g.activity==ROAM){
+                location(g);
+                int near=g.nearbyRace();
+                if(g.tracked>=0){
+                    box(35,151,284,52,ink,.92f,7);
+                    text(53,161,workshops[g.tracked].name,15,mint,1);
+                    float left=std::max(0.f,g.guidance.total-g.routeProgress);
+                    text(52,183,fmt("GARAGE   /   %.2f KM",left/1000),10,white,0,0,.6f);
+                    V p=g.guidance.atDistance(g.routeProgress+32);
+                    arrow(xy(287,177),yaw(p-g.car.p)-g.lookH,1.39f,mint);
+                }else if(near>=0){
+                    box(35,151,275,44,ink,.88f,7);
+                    flag(xy(58,173),pink);
+                    text(79,165,g.map.races[near].name,14,white,1);
+                    text(283,166,pad?"VIEW":"M",12,mint,0,1);
+                }
+            }else navigation(g,renderer);
+            weather(g);speed(g);mapDisplay(g,false);
+            if(g.activity==ROAM&&g.nearbyShop()>=0&&g.car.speed()>=4){
+                box(520,718,240,46,ink,.91f,8);
+                keycap(561,729,pad?"X":"G","ENTER GARAGE",mint);
+            }
+            if(g.car.speed()<4&&g.activity==ROAM){
+                bool work=g.user.car>=TAXI;
+                float x=work?321:376;
+                box(x-18,726,work?638:528,44,ink,.83f,8);
+                x=keycap(x,736,pad?"X":"G","GARAGE");
+                x=keycap(x,736,pad?"VIEW":"M","RACES");
+                x=keycap(x,736,pad?"RB":"SHIFT","FOCUS",mint);
+                x=keycap(x,736,pad?"R3":"C","CAMERA");
+                if(work)keycap(x,736,pad?"Y":"J","WORK",gold);
+            }
+            if(g.focus||g.driftLife>0){
+                box(539,37,194,41,ink,.87f,7);
+                title(640,48,g.focus?"FOCUS":fmt("DRIFT   +%d",int(g.drift)),18,mint,.5f);
+            }
+        }
+        if(g.toastLife>0&&(g.mode==DRIVE||g.mode==GARAGE)){
+            float w=textWidth(g.toast,14)+46;
+            box(640-w*.5f,164,w,40,ink,.94f,7);
+            text(640,177,g.toast,14,gold,0,.5f);
+        }
+        if(g.user.showFPS){
+            box(1158,0,122,24,ink,.87f);
+            text(1218,6,fmt("%.1f FPS",fps),11,mint,0,.5f);
+        }
+        shapes.upload(m,true);
+        glUseProgram(prog);
+        float sx=2.f/1280,sy=2.f/800,aspect=renderer.width/float(renderer.heightPx);
+        if(aspect>1.6f)sx*=1.6f/aspect;
+        else sy*=aspect/1.6f;
+        uniform(prog,"scale",V{sx,sy,1});
+        shapes.draw();
+    }
+};

@@ -1,0 +1,177 @@
+#pragma once
+#include "core.hpp"
+u32 shaderProgram(const char* vert,const char* frag){
+    u32 prog=glCreateProgram();
+    for(int s=0;s<2;s++){
+        u32 shader=glCreateShader(s?0x8b30:0x8b31);
+        glShaderSource(shader,1,s?&frag:&vert,nullptr);glCompileShader(shader);
+        int ok=0; glGetShaderiv(shader,0x8b81,&ok);
+        if(!ok){char msg[4096]{};glGetShaderInfoLog(shader,sizeof(msg),nullptr,msg);fprintf(stderr,"%s\n",msg);exit(1);}
+        glAttachShader(prog,shader);
+    }
+    glLinkProgram(prog);
+    int ok=0;glGetProgramiv(prog,0x8b82,&ok);
+    if(!ok){char msg[4096]{};glGetProgramInfoLog(prog,sizeof(msg),nullptr,msg);fprintf(stderr,"%s\n",msg);exit(1);}
+    return prog;
+}
+void uniform(u32 p,const char* name,float x){glUniform1f(glGetUniformLocation(p,name),x);}
+void uniform(u32 p,const char* name,int x){glUniform1i(glGetUniformLocation(p,name),x);}
+void uniform(u32 p,const char* name,V v){glUniform3f(glGetUniformLocation(p,name),v.x,v.y,v.z);}
+void uniform(u32 p,const char* name,Mat m){glUniformMatrix4fv(glGetUniformLocation(p,name),1,0,m.a);}
+const char* shadowVS=R"(#version 330 core
+layout(location=0) in vec3 p;
+uniform mat4 light;
+void main(){gl_Position=light*vec4(p,1);}
+)";
+const char* shadowFS=R"(#version 330 core
+void main(){}
+)";
+const char* skyVS=R"(#version 330 core
+out vec2 uv;
+void main(){
+    uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;
+    gl_Position=vec4(uv,1.,1.);
+})";
+const char* skyFS=R"(#version 330 core
+in vec2 uv;
+out vec4 outColor;
+uniform vec3 forward,side,top,lightDir,horizon,zenith;
+uniform float time,night,haze;
+float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+float noise(vec2 p){
+    vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+void main(){
+    vec3 ray=normalize(forward+uv.x*side+uv.y*top);
+    vec3 sky=mix(horizon,zenith,smoothstep(-.12,.62,ray.y));
+    float l=max(dot(ray,lightDir),0.);
+    sky+=vec3(1.,.85,.56)*(pow(l,22.)*.28+pow(l,130.)*.49+smoothstep(.998,.9983,l))*(1.-haze*.7);
+    vec2 st=ray.xz/max(.015,ray.y);
+    float stars=step(.995,hash(floor(st*26.)))*max(0.,1.-length(fract(st*26.)-.5)*4.);
+    sky+=stars*night;
+    vec2 p=st*1.72+vec2(time*.013,0);
+    float c=noise(p)*.57+noise(p*2.35)*.27+noise(p*5.7)*.12+noise(p*13.)*.04;
+    float clouds=smoothstep(.555,.57,c+haze*.24)*smoothstep(.005,.145,ray.y);
+    vec3 cloud=mix(vec3(.82,.89,1.),vec3(1.,.994,.966),smoothstep(.618,.646,c));
+    cloud=mix(cloud,vec3(.16,.18,.32),night)* (1.-.33*haze);
+    outColor=vec4(mix(sky,cloud,clouds*.94),1);
+})";
+const char* sceneVS=R"(#version 330 core
+layout(location=0) in vec3 p;
+layout(location=1) in vec4 normalMat;
+layout(location=2) in vec4 rgba;
+layout(location=3) in vec2 st;
+out vec3 pos;
+flat out vec3 n;
+flat out int kind;
+out vec4 tint,shadow;
+out vec2 uv;
+uniform mat4 camera,light;
+void main(){
+    kind=int(normalMat.w);
+    pos=p;n=normalMat.xyz/126.;
+    uv=st;tint=rgba;
+    shadow=light*vec4(p,1);
+    gl_Position=camera*vec4(p,1);
+})";
+const char* sceneFS=R"(#version 330 core
+in vec3 pos;
+flat in vec3 n;
+flat in int kind;
+in vec4 tint,shadow;
+in vec2 uv;
+out vec4 outColor;
+uniform sampler2D type;
+uniform sampler2DShadow depths;
+uniform vec3 eye,lightDir,horizon,zenith,car,dir,under,dimensions;
+uniform float night,time,haze,rain,dusk,viewRange,shadows,focus;
+float hash(vec2 v){vec3 p=fract(v.xyx*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+void main(){
+    vec3 c=tint.rgb;
+    vec3 toEye=eye-pos;
+    float d=length(toEye);
+    vec3 look=toEye/max(d,.01);
+    float sun=max(dot(n,lightDir),0.);
+    vec3 q=shadow.xyz*.5+.5;
+    float shade=1.;
+    float fade=smoothstep(.405,.498,max(abs(q.x-.5),abs(q.y-.5)));
+    if(shadows>.5 && fade<1. && q.z<1. && q.z>0.){
+        q.z-=.00048+.001*(1.-sun);
+        shade=mix(texture(depths,q),1.,fade);
+    }
+    float light=sun*shade*(1.-haze*.68);
+    vec3 ambience=mix(vec3(.695,.723,.832),vec3(.215,.237,.461),night);
+    vec3 diffuse=ambience+(.12*n.y)+mix(vec3(.47,.415,.315),vec3(.07,.093,.13),night)*light;
+    diffuse+=dusk*vec3(.185,.021,-.085)*light;
+    vec3 color=c*diffuse;
+    float distanceFog=d/viewRange;
+    float fog=smoothstep(.015,1.08,distanceFog)*.89;
+    vec3 delta=pos-car;
+    vec2 local=vec2(dot(delta,vec3(-dir.z,0.,dir.x)),dot(delta,dir));
+    if(kind==1||kind==9||kind==12){
+        if(kind==1){
+            float rough=hash(floor(pos.xz*26.));
+            color+=vec3((rough-.5)*.032*(1.-smoothstep(5.,40.,d)));
+            vec2 grid=abs(fract(pos.xz*.052)-.5);
+            color-=.023*step(max(grid.x,grid.y),.016);
+            float wet=rain*(.25+.75*smoothstep(.0,.8,1.-dot(look,n)));
+            color=mix(color,horizon,wet*.28);
+            color+=rain*pow(max(dot(reflect(-look,n),lightDir),0.),14.)*vec3(.4,.36,.33);
+            vec2 spacing=abs(mod(pos.xz+20.,40.)-20.);
+            float pool=1.-smoothstep(2.,11.,length(vec2(min(spacing.x,spacing.y)-7.,max(spacing.x,spacing.y)-13.)));
+            color+=night*vec3(.17,.117,.052)*pool;
+        }
+        vec2 box=abs(local)-dimensions.xy;
+        float dist=length(max(box,0.));
+        color*=.35+.65*smoothstep(-.09,.75,dist);
+        color+=under*(1.-smoothstep(0.,1.14,dist))*(.175+.76*night)*smoothstep(-.2,.04,max(box.x,box.y));
+        if(local.y<0.)color+=vec3(.95,.004,.03)*night*exp(-abs(box.y)*1.12-abs(abs(local.x)-.68)*3.)*.52;
+    }
+    if(kind==2){
+        float wave=sin(pos.z*.62+time*1.4+sin(pos.x*1.33))+sin(pos.z*2.3+time*.87+sin(pos.x*.3));
+        color=mix(c*diffuse,horizon,.27+.25*pow(1.-abs(look.y),4.));
+        color+=vec3(.39,.46,.39)*step(1.73,wave)*(1.-night);
+        fog=smoothstep(120.,2100.,d);
+    }
+    if(kind==5||kind==6){
+        vec3 refl=reflect(-look,n);
+        float sky=smoothstep(.06,.68,refl.y);
+        float spec=pow(max(0.,dot(refl,lightDir)),42.)*(1.-night)*shade;
+        if(kind==5){
+            color=mix(c*.58,mix(horizon,zenith,.78),sky*.35+.035);
+            color+=step(.57,sky)*vec3(.05,.037,.058)+vec3(.045,.054,.06)*smoothstep(.38,.72,abs(refl.y));
+        }else{
+            color=c*(diffuse+.10+night*.22)+vec3(.15,.16,.18)*sky*(1.-abs(dot(look,n)));
+        }
+        color+=spec*.55;
+    }
+    if(kind==7&&abs(n.y)<.2&&pos.y>3.){
+        vec2 at=vec2(abs(n.z)>.5?pos.x:pos.z,pos.y);
+        vec2 cell=at*vec2(.34,.29);
+        vec2 f=fract(cell);
+        float pattern=hash(floor(cell));
+        if(f.x>.09 && f.y>.32){
+            vec3 glass=mix(vec3(.13,.21,.38),vec3(.49,.74,.85),pattern*.34+min(1.,pos.y/98.)*.65);
+            color=mix(color*.72,glass*diffuse,.76);
+            vec3 lit=mix(vec3(.44,.9,1.),vec3(1.,.72,.35),step(.71,pattern));
+            if(pattern>.42)color=mix(color,lit,night*.97);
+        }
+    }
+    if(kind==10){color=c*mix(vec3(1.),vec3(.21,.25,.5),night);fog=.32+.63*haze;}
+    if(kind==8||kind==17){
+        if(texture(type,uv).r<.4)discard;
+        color=c*(kind==8?1.12:.9);
+    }
+    if(kind==3||kind==18)color=c*1.28+vec3(.13,.065,.037);
+    if(kind==11)color=c*(.83+night*.28);
+    if(kind==4||kind==13)color=c*(.9+night*.25);
+    if(kind==14)color=c;
+    if(local.y>1. && local.y<49. && abs(delta.y)<5.){
+        float cone=(1.-smoothstep(.6,1.,abs(abs(local.x)-.65)/(.7+local.y*.31)))*(1.-smoothstep(4.,49.,local.y));
+        color+=cone*(night+haze*.14)*vec3(.52,.46,.29)*(.42+c*.7);
+    }
+    color=mix(color,horizon,fog);
+    color=mix(color,vec3(.4*color.r,.66*color.g+.25,.82*color.b+.24),.32*focus);
+    outColor=vec4(color,tint.a);
+})";

@@ -1,0 +1,124 @@
+#pragma once
+#include "core.hpp"
+enum Body {COUPE,JEEP,MUSCLE,HATCH,SPORT,PICKUP,GT,RALLY,VAN,EXOTIC,WAGON,HYPER,TAXI,BUS,TRUCK};
+struct Model {
+    const char* name;
+    const char* kind;
+    int price;
+    float speed,accel,handling,mass,offroad;
+    float length,width,roof;
+    int paint,second,wing;
+};
+constexpr Model cars[]={
+    // km/h, m/s^2, agility, tonnes, soft ground factor, body dimensions
+    {"KAZE RS","STREET COUPE",0,242,9.7f,1,1.4f,.62f,4.52f,1.98f,1.36f,0,1,2},
+    {"SUMMIT 4X4","OFF-ROAD",14500,183,7.8f,.86f,2,1,4.4f,2,1.99f,5,1,0},
+    {"BISON V8","MUSCLE",23500,269,11,.85f,1.8f,.56f,5,2.1f,1.4f,3,10,1},
+    {"MAME S","HOT HATCH",8500,202,9.1f,1.16f,1,.71f,3.8f,1.76f,1.5f,6,2,1},
+    {"NEBULA S","SPORTS",35500,281,11.3f,1.1f,1.36f,.56f,4.46f,1.97f,1.24f,7,1,1},
+    {"KUMA XL","PICKUP",16700,199,8.5f,.82f,2.32f,.96f,5.55f,2.2f,1.83f,10,1,0},
+    {"REI GT","GRAND TOURER",43000,293,11.65f,1,1.72f,.66f,4.88f,2.04f,1.3f,4,9,0},
+    {"HAYATE RS","RALLY",28700,233,10.8f,1.18f,1.3f,.93f,4.2f,1.9f,1.5f,9,3,2},
+    {"NORU BOX","MINIVAN",11900,181,7.4f,.89f,1.82f,.7f,4.78f,1.94f,2.04f,11,2,0},
+    {"ENMA X","SUPERCAR",67000,321,12.9f,1.1f,1.41f,.5f,4.74f,2.16f,1.12f,8,1,3},
+    {"SHIKA AWD","WAGON",19300,226,9.2f,1.03f,1.65f,.83f,4.9f,1.95f,1.53f,2,6,1},
+    {"RAIJIN 01","HYPERCAR",95000,353,14.2f,1.12f,1.298f,.49f,4.88f,2.17f,1.1f,1,5,3},
+    {"HOSHI CAB","TAXI",0,221,9.4f,1.02f,1.6f,.63f,4.86f,1.88f,1.55f,0,1,0},
+    {"AOI LINER","CITY BUS",0,119,4.35f,.7f,10,.53f,10.6f,2.51f,3.22f,2,6,0},
+    {"ECO HAUL","REFUSE TRUCK",0,135,5.1f,.72f,7.8f,.69f,7.05f,2.5f,3.16f,5,2,0},
+};
+constexpr int carCount=sizeof(cars)/sizeof(cars[0]);
+constexpr u32 paints[]={0xffb514,0x151932,0xf0f6ff,0xe71932,0x7d35ed,0x5fda43,0x00d7bc,0xf9328d,0xff5617,0x1467ed,0x8394ae,0x89dcff};
+constexpr const char* paintNames[]={"SOLAR","INK","SNOW","VERMILION","IRIS","LIME","JADE","SAKURA","CITRUS","COBALT","TITANIUM","ICE"};
+constexpr const char* wings[]={"CLEAN","LIP","STREET","GT WING"};
+constexpr const char* trimNames[]={"GRAPHITE","CHROME","BRONZE","BLACK"};
+constexpr const char* patterns[]={"SOLID","TWIN STRIPE","SPORT BAND","TWO TONE"};
+constexpr u32 trims[]={0x353c53,0xe7eeff,0xd3984b,0x111222};
+constexpr const char* difficulties[]={"EASY","NORMAL","HARD"};
+constexpr const char* jobNames[]={"TAXI FARE","BUS ROUTE","WASTE COLLECTION"};
+constexpr int raceCount=8;
+enum Part {MODEL,PRIMARY,SECONDARY,LIVERY,WING,TRIM,GLOW,ENGINE,TIRES,BRAKES,PARTS};
+constexpr const char* labels[]={"VEHICLE","PRIMARY","SECONDARY","LIVERY","SPOILER","TRIM","UNDERGLOW","ENGINE","TIRES","BRAKES"};
+constexpr int counts[]={carCount,12,12,4,4,4,13,4,4,4};
+constexpr int prices[]={0,450,350,600,950,550,850,2200,1650,1450};
+struct Build {
+    int part[PARTS]{};
+    int& operator[](int n){return part[n];}
+    int operator[](int n)const{return part[n];}
+    V primary()const{return rgb(paints[part[PRIMARY]]);}
+    V second()const{return rgb(paints[part[SECONDARY]]);}
+    V light()const{return part[GLOW]?rgb(paints[part[GLOW]-1]):V{};}
+};
+Build stock(int i){
+    return {{i,cars[i].paint,cars[i].second,i==MUSCLE?1:i==RALLY?2:0,cars[i].wing,0,i==COUPE?7:0}};
+}
+float topSpeed(Build b){return cars[b[MODEL]].speed*(1+b[ENGINE]*.043f);}
+float acceleration(Build b){return cars[b[MODEL]].accel*(1+b[ENGINE]*.093f);}
+float handling(Build b){return cars[b[MODEL]].handling*(1+b[TIRES]*.061f);}
+float braking(Build b){return (17.9f-std::min(6.f,cars[b[MODEL]].mass))*(1+b[BRAKES]*.13f);}
+string partName(Build b,int i){
+    int v=b[i];
+    switch(i){
+    case MODEL:return cars[v].name;
+    case PRIMARY:case SECONDARY:return paintNames[v];
+    case WING:return wings[v];
+    case TRIM:return trimNames[v];
+    case LIVERY:return patterns[v];
+    case GLOW:return v?paintNames[v-1]:"OFF";
+    default:return v?fmt("STAGE %d",v):"STOCK";
+    }
+}
+struct Profile {
+    int wallet=6500,car=COUPE,difficulty=1,quality=1,music=0,showFPS=0,volume=7;
+    int owned[carCount]{};
+    Build builds[carCount];
+    float records[raceCount]{};
+    int won[raceCount]{},jobs[3]{};
+    Profile(){for(int i=0;i<carCount;i++){owned[i]=!cars[i].price;builds[i]=stock(i);}}
+    int quote(Build b)const{
+        int i=b[MODEL],total=owned[i]?0:cars[i].price;
+        for(int p=1;p<PARTS;p++){
+            int old=builds[i][p];
+            if(b[p]==old)continue;
+            if(p>=ENGINE){
+                for(int n=old+1;n<=b[p];n++)total+=n*prices[p];
+            }else total+=prices[p];
+        }
+        return total;
+    }
+    bool purchase(Build b){
+        int cost=quote(b);
+        if(cost>wallet)return false;
+        int i=b[MODEL];
+        for(int p=ENGINE;p<=BRAKES;p++)if(b[p]<builds[i][p])return false;
+        wallet-=cost;car=i;owned[i]=1;builds[i]=b;return true;
+    }
+    void earn(int amount){wallet=std::min(99999999,wallet+amount);}
+    bool valid()const{
+        if(wallet<0||wallet>99999999||car<0||car>=carCount||!owned[car]||difficulty<0||difficulty>2||
+            quality<0||quality>2||volume<0||volume>10)return false;
+        for(int i=0;i<carCount;i++){
+            if(builds[i][MODEL]!=i)return false;
+            for(int j=1;j<PARTS;j++)if(builds[i][j]<0||builds[i][j]>=counts[j])return false;
+        }
+        return true;
+    }
+    void save(const string& path)const{
+        if(path.empty())return;
+        string tmp=path+".tmp";
+        if(auto f=fopen(tmp.c_str(),"wb")){
+            bool ok=fwrite("KZ01",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
+            if(fclose(f)==0&&ok&&rename(tmp.c_str(),path.c_str())==0)return;
+        }
+        fprintf(stderr,"Unable to save %s\n",path.c_str());
+    }
+    bool load(const string& path){
+        if(auto f=fopen(path.c_str(),"rb")){
+            Profile next;char id[4];
+            bool ok=fread(id,4,1,f)&&!memcmp(id,"KZ01",4)&&fread(&next,sizeof(Profile),1,f)&&next.valid();
+            fclose(f);if(ok)*this=next;
+            return ok;
+        }
+        return false;
+    }
+};
