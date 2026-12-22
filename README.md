@@ -10,9 +10,9 @@ An original, single-player arcade racer set on a fictional Japanese island. Driv
 
 Extract the full ZIP and launch **KazeDrive/KazeDrive.exe**. The build targets 64-bit Windows 10 and 11 and needs an OpenGL 3.3 graphics driver. Keep SDL2.dll and the assets folder with the game. This test build is unsigned.
 
-Open **Settings → Display → Screen Mode & Resolution** from the main menu or use **Display** in Pause. Choose fullscreen or windowed, then a resolution. **Native** uses your desktop resolution. Select **Apply** and confirm within 12 seconds to save. The previous mode returns automatically if you wait. Use `--windowed` at launch to recover from a display problem.
+Open **Settings → Display → Screen Mode & Resolution** from the main menu or press **F2** while driving and switch to Display. Choose fullscreen or windowed, then a resolution. **Native** uses your desktop resolution. Select **Apply** and confirm within 12 seconds to save. The previous mode returns automatically if you wait. Use `--windowed` at launch to recover from a display problem.
 
-Drive with WASD, tap Space to drift and hold Shift for Focus. Open the map with M or pause with Esc. Use the arrow keys to navigate menus and Enter to select.
+Drive with WASD, tap Space to drift and hold Shift for Focus. Open the map with M or pause with Esc. Click menu items or use the arrow keys and Enter. Right-click or press Esc to go back.
 
 ![Display mode and resolution settings](docs/display.jpg)
 
@@ -24,18 +24,28 @@ In Desktop Mode, extract the archive and run `KazeDrive/kaze-drive`. Keep the as
 - **View** opens the island map. Aim with the left stick or snap to a symbol with the D-pad. Set a route with **A**. Press **X** on the map to find public parking.
 - **X** on the road opens a nearby race or tuning garage. To fast-travel to a workshop, select a mint G on the island map and press **Y**.
 - **Y** in free roam starts a shift in a taxi, bus or refuse truck. You keep driving from your current position. Follow the gold route to the first stop.
-- **Menu** opens the pause screen. Use **Save Game**, click the left stick or press **F5** for a manual save. Autosave runs roughly every 45 seconds and on purchases, rewards and exit.
+- **Menu** opens Pause. Press **Y** there to open Settings during free roam, a race or a job. Use **Save Game**, click the left stick or press **F5** for a manual save. Autosave runs roughly every 45 seconds and on purchases, rewards and exit.
 - **D-pad Left** or **T** cycles the three original radio stations and Off.
 
-Profiles from all three earlier builds load automatically. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+Profiles from all four earlier builds load automatically, including Custom graphics from version 4. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
 
 ## Settings
 
-Open **Settings** from the main menu or Pause. Switch between Graphics, Display and Driving & Audio with **LB / RB** or **Q / E**. Choose Fast, Deck, High or Ultra. Changing an individual graphics option creates a Custom preset. You can switch presets and return to Custom without losing those changes.
+![Pause with a dedicated Settings button](docs/pause.jpg)
 
-![Graphics settings with the Deck preset](docs/settings.jpg)
+Select **Settings** in Pause or the main menu, press **Y** while paused, or use **F2** on the road. Switch between Graphics, Display and Driving & Audio with **LB / RB** or **Q / E**. Choose Fast, Deck, High, Ultra or Extreme. You can click the tabs and arrows with a mouse. Changing an individual graphics option creates a Custom preset. You can switch presets and return to Custom without losing those changes.
 
-Deck targets 60 fps at 1280 × 800. It adapts distance and detail, shadows and then 3D resolution if performance drops. For more detail, try High at 100% scale. Ultra uses 125% scale, 4K shadows and a 2 km view distance. Check the FPS counter before deciding which settings to keep. Performance on a physical Steam Deck still needs verification.
+| Default graphics on Deck | Extreme in Hikari |
+|---|---|
+| ![Settings on Deck](docs/settings.jpg) | ![Settings in a paused game](docs/setup.jpg) |
+
+Deck targets 60 fps at 1280 × 800. It adapts distance and detail, shadows and then 3D resolution if performance drops. For more detail, try High at 100% scale. Ultra uses 125% scale, 4K shadows and a 2 km view distance. **Extreme** uses 150% scale, a 2.6 km view distance, 730 m of nearby detail, extra particles and live reflections on rainy streets. Custom lets you take the render scale up to 175%. Check **Settings → Display → FPS Counter** on your hardware. Extreme has yet to be benchmarked on a physical Steam Deck.
+
+| Ultra | Extreme |
+|---|---|
+| ![Wet street in Sakura Quay on Ultra](docs/ultra.jpg) | ![Cars and cherry trees reflected on the same road in Extreme](docs/extreme.jpg) |
+
+![Live reflections in Hikari City](docs/afterrain.jpg)
 
 ## One island map
 
@@ -48,6 +58,12 @@ Press **M** or **View** to open all 39 destinations. Move the cursor with the mo
 On the map, press **G** or **X** to focus the parking entrances in turn. Blue P symbols mark the two rooftop garages. Violet P symbols lead underground. For a first visit, follow the route to **Hikari Sky Park** just west of the bridge in Hikari City.
 
 Drive in from the south and take the first right. The first side ramp leads to the second floor. Cross the far aisle and take the opposite ramp for the third floor. Follow yellow exit signs to return to the street. Your floor and ramp position are saved.
+
+The renderer now checks the full building at every camera angle, including the rear corners of Aobane Rooftop. Cars in the bays have weight and parking brakes. Hit one at an angle and it can slide or turn before rolling to a stop.
+
+| Aobane on P2 | Parking bays at Hikari |
+|---|---|
+| ![Aobane far corner and harbour cranes](docs/aobane.jpg) | ![Pushable parked vehicles](docs/parked.jpg) |
 
 | Entering Hikari Sky Park | The first ramp to P2 |
 |---|---|
@@ -64,6 +80,8 @@ Drive in from the south and take the first right. The first side ramp leads to t
 Hit six ramps and two ground-level runs to smash all eight posters. Each pays ¥1,000 once and restores Focus. Crates break apart and return after you leave. Six gravel trails cross the countryside. Follow the tan lines on the map past cedar stands, maple trees, bamboo, rock outcrops and wildflower meadows.
 
 ![A gravel shortcut through Ume Valley](docs/country.jpg)
+
+Bushes, bamboo and saplings bend around the car and scatter leaves. Mature trunks stay rooted. A glancing hit pushes the car aside while a direct hit can stop it.
 
 ## Street duels and traffic
 
@@ -101,7 +119,7 @@ Route to a pink double chevron. When you reach the start, press **X** on the con
 
 ![Six-car starting grid on the waterfront](docs/race.jpg)
 
-There are eight checkpoint events including two city circuits. Five computer-controlled drivers steer, brake for bends and change pace with difficulty. You can ram rivals and nearby traffic. Impacts change their speed, position and heading. The island map tracks personal bests and wins. Only the top three earn money.
+There are eight checkpoint events including two city circuits. Five computer-controlled drivers steer, brake for bends and change pace with difficulty. You can ram rivals and nearby traffic. Mass, contact angle and the point of impact determine which car spins. Side contact scrubs off less speed than a direct hit. Sparks and suspension movement show the impact. The island map tracks personal bests and wins. Only the top three earn money.
 
 | Difficulty | First | Second | Third | Fourth to sixth |
 |---|---:|---:|---:|---:|
@@ -160,9 +178,9 @@ make
 
 | Command | What it checks or produces |
 |---|---|
-| `make test` | All 39 map pins, eight drive-up race starts, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
-| `make smoke` | Offscreen OpenGL checks for 66 scenes and menus, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
-| `./kaze-drive --benchmark --windowed` | Three 1280 × 800 scripted rendering runs with fixed scenery settings, average fps and frame times. Add `--fast` to test the lighter preset with a 1024 × 640 scene and 1280 × 800 HUD. |
+| `make test` | Collision response, menu inputs, all 39 map pins, eight drive-up race starts, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
+| `make smoke` | Offscreen OpenGL checks for 75 scenes and menus, 1,728 parking views, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
+| `./kaze-drive --benchmark --windowed` | Three 1280 × 800 scripted rendering runs with fixed scenery settings, average fps and frame times. Add `--fast` or `--extreme` to compare presets. |
 | `./kaze-drive --screenshots` | Writes the visual test scenes to PPM files in the current directory |
 | `make package` | Builds the Linux archive in the build directory |
 | `make windows` | Cross-compiles and packages the Windows x64 ZIP with the dependencies below |
@@ -182,6 +200,6 @@ For handheld verification, check the waterfront grid, Hikari in rain and Shiro P
 ### SHA-256 checksums
 
 ```text
-0845fd1603b415d35e227586902bbe6e70f21d661c1dd19d38455f05e5a56760  KazeDrive-Windows-x64.zip
-7469269d23bd5b675e68f52ed994116aefa03c1751bafcf16e57d9617dee8009  KazeDrive-linux-x86_64.tar.gz
+1399f417f5cb38e91ee059da1b46826a84aca550ab724f8c03899495754ea0ac  KazeDrive-Windows-x64.zip
+3a0a068d33b4041c69ca37984f2bfd41fa68f1e98e401dec73df16e009a65c57  KazeDrive-linux-x86_64.tar.gz
 ```

@@ -115,7 +115,12 @@ struct Race {
 };
 struct Road {Line pts;float width;};
 struct Segment {V a,b;float half;};
-struct Obstacle {V center;float w,d;int deck=0;};
+enum SurfaceKind {STRUCTURE,TRUNK,BRUSH};
+struct Obstacle {
+    V center;float w,d;int deck=0;
+    SurfaceKind kind=STRUCTURE;
+    u32 leaves=0;
+};
 struct Surface {float distance=1e5f,edge=1e5f;V center{},dir{};};
 constexpr int gridSize=40;
 int cell(float x){return std::clamp(int((x+2200)/110),0,gridSize-1);}
@@ -149,6 +154,14 @@ struct Map {
         p.y=0;
         V pad=flat(w*.5f+4,d*.5f+4);
         cells(p-pad,p+pad,[&](int i){solid[i].push_back({p,w*.5f,d*.5f,deck});});
+    }
+    void plant(V p,float radius,bool soft,u32 leaves){
+        p.y=0;
+        // A continuous capsule includes the ends of the longest bus.
+        V pad=flat(radius+8,radius+8);
+        cells(p-pad,p+pad,[&](int i){
+            solid[i].push_back({p,radius,radius,0,soft?BRUSH:TRUNK,leaves});
+        });
     }
     void road(Line points,float width=15){
         roads.push_back({points,width});

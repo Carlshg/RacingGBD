@@ -19,6 +19,51 @@ struct Renderer {
     u32 scaled=0,colorSurface=0,depthSurface=0;
     int sceneWidth=0,sceneHeight=0;
     bool surfaceReady=false;
+    u32 puddleTarget=0,puddleColor=0,puddleDepth=0;
+    int wetWidth=0,wetHeight=0;
+    bool liveReflections=false;
+    // Render a local, mirrored view into a separate half-resolution surface.
+    // Uncovered pixels are transparent, leaving the sky/roughness term intact.
+    bool wetRoad(float plane){
+        if(!puddleTarget){
+            glGenFramebuffers(1,&puddleTarget);
+            glGenTextures(1,&puddleColor);glGenRenderbuffers(1,&puddleDepth);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER,puddleTarget);
+        glActiveTexture(0x84c3);
+        int w=std::max(1,width/2),h=std::max(1,heightPx/2);
+        if(w!=wetWidth||h!=wetHeight){
+            glBindTexture(GL_TEXTURE_2D,puddleColor);
+            glTexImage2D(GL_TEXTURE_2D,0,0x8058,w,h,0,0x1908,0x1401,nullptr);
+            for(u32 key:{0x2800,0x2801})glTexParameteri(GL_TEXTURE_2D,key,0x2601);
+            for(u32 key:{0x2802,0x2803})glTexParameteri(GL_TEXTURE_2D,key,0x812f);
+            glFramebufferTexture2D(GL_FRAMEBUFFER,0x8ce0,GL_TEXTURE_2D,puddleColor,0);
+            glBindRenderbuffer(0x8d41,puddleDepth);
+            glRenderbufferStorage(0x8d41,0x81a6,w,h);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER,0x8d00,0x8d41,puddleDepth);
+            glBindRenderbuffer(0x8d41,0);
+            if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=0x8cd5){
+                wetWidth=wetHeight=0;
+                glActiveTexture(0x84c0);glBindFramebuffer(GL_FRAMEBUFFER,0);return false;
+            }
+            wetWidth=w;wetHeight=h;
+        }
+        glBindTexture(GL_TEXTURE_2D,0); // never sample the active draw target
+        glViewport(0,0,w,h);glClearColor(0,0,0,0);
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        Mat reflection=vp*Mat{{1,0,0,0, 0,-1,0,0, 0,0,1,0, 0,2*plane,0,1}};
+        V mirrored=eye;mirrored.y=2*plane-eye.y;
+        uniform(stage,"camera",reflection);uniform(stage,"eye",mirrored);
+        uniform(stage,"wetSurface",V{-1,0,plane});
+        actors.draw();
+        for(auto& c:world.chunks)if(c.distance2(eye)<sq(166)&&c.visible(reflection)){
+            c.distant.draw();if(c.distance2(eye)<sq(85))c.local.draw();
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER,0);
+        glBindTexture(GL_TEXTURE_2D,puddleColor);glActiveTexture(0x84c0);
+        uniform(stage,"camera",vp);uniform(stage,"eye",eye);
+        return true;
+    }
     void beginScene(float scale){
         glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,heightPx);
         if(scale==1)return;
@@ -61,9 +106,9 @@ struct Renderer {
     explicit Renderer(Map& map):world(map){
         glGenVertexArrays(1,&empty);
         loadType();
-        stage=shaderProgram(sceneVS,sceneFS);
+        stage=shaderProgram(sceneVS.c_str(),sceneFS);
         sky=shaderProgram(skyVS,skyFS);
-        shadow=shaderProgram(shadowVS,shadowFS);
+        shadow=shaderProgram(shadowVS.c_str(),shadowFS);
         glGenTextures(1,&depths);glActiveTexture(0x84c1);glBindTexture(GL_TEXTURE_2D,depths);
         glTexImage2D(GL_TEXTURE_2D,0,0x81a6,2048,2048,0,0x1902,GL_FLOAT,nullptr);
         for(u32 key:{0x2800,0x2801})glTexParameteri(GL_TEXTURE_2D,key,0x2601);
@@ -109,7 +154,7 @@ struct Renderer {
                 float t=j/9.f;
                 V q=mix(car.p,p,t);
                 bool hit=false;
-                for(auto& obj:g.map.solid[key(q)])if(car.solidHere(obj)&&(obj.w>1||obj.d>3)&&fabsf(q.x-obj.center.x)<obj.w+.15f&&fabsf(q.z-obj.center.z)<obj.d+.15f)hit=true;
+                for(auto& obj:g.map.solid[key(q)])if(obj.kind==STRUCTURE&&car.solidHere(obj)&&(obj.w>1||obj.d>3)&&fabsf(q.x-obj.center.x)<obj.w+.15f&&fabsf(q.z-obj.center.z)<obj.d+.15f)hit=true;
                 if(hit){
                     eye=mix(car.base(),eye,std::max(.23f,t-.14f));
                     eye.y=y+(car.covered()?.27f:1.6f);break;
@@ -262,6 +307,16 @@ struct Renderer {
         for(const auto& shard:g.shards){
             float a=shard.life*shard.spin;
             V x=fwd(a),y=up*cosf(a)+right(a)*sinf(a);
+            if(shard.type==SPARK){
+                V tip=shard.pos+shard.vel*.067f;
+                moving.tri(shard.pos-up*.022f,tip,shard.pos+up*.022f,shard.tint,NEON);
+                continue;
+            }
+            if(shard.type==LEAF){
+                V u=x*(.132f*clamp(shard.life*4)),v=y*.078f,p=shard.pos;
+                moving.quad(p-u,p-v,p+u,p+v,shard.tint,BLOSSOM,up);
+                continue;
+            }
             moving.m={shard.pos,x,y,cross(x,y)};
             moving.box({},{.89f*clamp(shard.life*3),.87f*clamp(shard.life*3),.052f},shard.tint,LAMP);
             moving.m={};
@@ -438,6 +493,25 @@ struct Renderer {
                 for(auto& b:g.bots)if(!b.retired)drawBot(b);
             }
             else for(auto& b:g.traffic)drawBot(b);
+            // Full geometry on the current deck, light silhouettes through
+            // the openings on adjacent floors and from the street.
+            for(auto& c:g.parked){
+                float d=len2(c.p-eye);
+                if(d>sq(228)||dot(c.base()-eye,dir)<-6)continue;
+                if(d<sq(50)&&fabsf(c.lift-car.lift)<5)vehicle(moving,c,d<sq(21));
+                else{
+                    auto& spec=c.model();V color=c.build.primary();
+                    moving.m=suspension(c);
+                    moving.box({0,.59f,0},{spec.width,.78f,spec.length},color,PAINT);
+                    moving.box({0,.5f*(spec.roof+.85f),0},{spec.width*.92f,spec.roof-.84f,spec.length*.69f},rgb(0x162139),GLASS);
+                    moving.box({0,spec.roof,0},{spec.width*.9f,.11f,spec.length*.65f},color);
+                    for(float q:{-1.f,1.f})for(float r:{-1.f,1.f}){
+                        moving.box({q*.85f,.28f,r*spec.length*.32f},{.34f,.62f,.67f},rgb(0x121323));
+                        moving.box({q*.64f,.66f,r*spec.length*.5f},{.51f,.18f,.08f},r>0?rgb(0xc63642):white);
+                    }
+                    moving.m={};
+                }
+            }
             signalHeads(g,detailRange<200);
             if(!opening)marker(g);
             world.movingLandmarks(moving,eye,opening?g.titleTime:g.worldTime,viewRange);
@@ -494,13 +568,14 @@ struct Renderer {
             glBindFramebuffer(GL_FRAMEBUFFER,framebuffer);glViewport(0,0,size,size);
             glClear(GL_DEPTH_BUFFER_BIT);
             glUseProgram(shadow);uniform(shadow,"light",light);
-            for(auto& c:world.chunks)if(len2(c.pos-center)<sq(202)){
+            uniform(shadow,"time",opening?g.titleTime:g.worldTime);
+            uniform(shadow,"car",car.base());uniform(shadow,"dir",fwd(car.h));
+            uniform(shadow,"dimensions",V{car.model().width*.53f,car.model().length*.49f,0});
+            for(auto& c:world.chunks)if(c.visible(light)){
                 c.distant.draw();c.local.draw();
             }
             actors.draw();
         }
-        beginScene(resolution);
-        glClear(GL_DEPTH_BUFFER_BIT);
         for(u32 prog:{stage,sky}){
             glUseProgram(prog);
             uniform(prog,"lightDir",lightDir);uniform(prog,"night",night);
@@ -522,25 +597,30 @@ struct Renderer {
         uniform(stage,"viewRange",viewRange);uniform(stage,"car",car.base());
         uniform(stage,"dir",fwd(car.h));uniform(stage,"under",car.build.light());
         uniform(stage,"dimensions",V{car.model().width*.53f,car.model().length*.49f,0});
+        uniform(stage,"puddles",3);
+        float plane=height(car.p)+car.lift;
+        liveReflections=options[REFLECTIONS]==3&&!reduced&&!garage&&!car.covered()&&!car.flight
+            &&car.ramp<0&&(opening||g.rain>.06f)&&wetRoad(plane);
+        beginScene(resolution);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        bool scaledScene=resolution!=1&&surfaceReady;
+        uniform(stage,"wetSurface",V{liveReflections?1.f/(scaledScene?sceneWidth:width):0.f,
+            1.f/(scaledScene?sceneHeight:heightPx),plane});
         // Opaque objects occlude distant streets and mountains. Submit the
         // nearest sectors first so the depth test can reject hidden fragments.
         actors.draw();
         std::array<std::pair<float,Chunk*>,chunkCount*chunkCount> visible;
         int count=0;
-        V forward=norm(flat(dir.x,dir.z));
-        float halfFrustum=atanf(float(width)/heightPx*.68f);
         for(auto& c:world.chunks){
-            V delta=c.pos-eye;
-            float dist=len(delta);
-            if(dist>viewRange+98)continue;
-            if(dot(delta,forward)<dist*cosf(halfFrustum)-176)continue;
-            visible[count++]={dist,&c};
+            float distance2=c.distance2(eye);
+            if(distance2>sq(viewRange)||!c.visible(vp))continue;
+            visible[count++]={distance2,&c};
         }
         std::sort(visible.begin(),visible.begin()+count);
         for(int i=0;i<count;i++){
             auto [dist,c]=visible[i];
             c->distant.draw();
-            if(dist<detailRange)c->local.draw();
+            if(dist<sq(detailRange))c->local.draw();
         }
         world.terrain.draw();world.back.draw();
         // The sky triangle is at far depth. Only pixels that are still

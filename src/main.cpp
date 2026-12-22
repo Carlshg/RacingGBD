@@ -23,6 +23,22 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
         if(!pixel[0]&&!pixel[1]&&!pixel[2])exit(1);
     };
     driveRoutes(&g.map);playSpaceChecks(&g.map);
+    // At Aobane the previous cell centre is over 160 m behind the driver
+    // in the far corner. Check the real uploaded meshes in all camera modes.
+    for(auto& lot:parking){
+        const auto& chunk=r.world.chunk(lot.center);
+        for(int floor=1;floor<=3;floor++)for(int cam=0;cam<3;cam++)
+            for(float x:{-68.f,68.f})for(float z:{-69.f,27.f})for(int a=0;a<12;a++){
+                Car test=g.car;
+                test.place(lot.center+flat(x,z),a*tau/12,floor);
+                g.lookH=test.h;g.cam=cam;
+                r.view(g,test,false);
+                assert(chunk.visible(r.vp)&&chunk.distance2(r.eye)<sq(10));
+                assert(fabsf(r.eye.y-test.base().y)<7);
+            }
+    }
+    g.cam=0;g.lookH=g.car.h;
+    puts("PASS: 1728 parking views covering all floors, corners, cameras and headings.");
     g.gamepad=true;
     g.mode=TITLE;draw("title");
     g.titleRow=5;command(g,ACCEPT);draw("settings");
@@ -62,7 +78,9 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     }
     g.teleport(course.atDistance(course.total-35),yaw(course.dir(course.total)));draw("freeroam");
     g.teleport(flat(-6,-330),0);g.timeOfDay=23;g.weather=130;g.tick(.01f,{});draw("night");
-    command(g,MENU_KEY);draw("pause");command(g,DOWN);command(g,ACCEPT);draw("guide");command(g,CANCEL);command(g,CANCEL);
+    command(g,MENU_KEY);command(g,DOWN);draw("pause");command(g,ACCEPT);
+    assert(g.mode==SETTINGS);g.user.quality=EXTREME;draw("setup");g.user.quality=DECK;
+    command(g,CANCEL);command(g,DOWN);command(g,ACCEPT);draw("guide");command(g,CANCEL);command(g,CANCEL);
     g.teleport(flat(-78,804),-pi/2);g.user.car=TRUCK;g.car.build=stock(TRUCK);g.startJob();draw("work");
     command(g,MAP_KEY);draw("shiftatlas");command(g,CANCEL);
     g.earned=g.job.paid=5100;g.job.delivered=6;g.mode=RESULT;draw("result");
@@ -91,6 +109,9 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.teleport(parking[0].center+flat(64,-24),0,2,1);draw("midramp");
     g.teleport(parking[0].center+flat(36,-56),-pi/2,2);draw("seconddeck");
     g.teleport(parking[0].center+flat(-32,21),.55f,3);draw("rooftop");
+    g.teleport(parking[2].center+flat(-66,-65),-.84f,2);draw("aobane");
+    g.teleport(parking[2].center+flat(-66,-65),-.84f,3);draw("aobaneroof");
+    g.teleport(parking[0].center+flat(-30,-19),pi,1);draw("parked");
     g.teleport(parking[1].center+flat(-47,105),.68f);g.lookUp=.36f;draw("mall");
     g.teleport(parking[3].center+flat(-44,105),.61f);g.lookUp=.29f;draw("inn");
     g.teleport(parking[1].center+flat(0,51),0);draw("downhill");
@@ -121,6 +142,13 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.teleport(flat(-4,1018),0);g.weather=128;g.timeOfDay=20.1f;g.tick(.008f,{});draw("lanterns");
     g.user.quality=ULTRA;draw("ultra");
     assert(r.sceneWidth==1600&&r.sceneHeight==1000&&r.shadowPixels==4096);
+    g.user.quality=EXTREME;draw("extreme");
+    assert(r.sceneWidth==1920&&r.sceneHeight==1200&&r.liveReflections);
+    g.teleport(flat(-3,-330),0);g.rain=1;g.mist=.3f;draw("afterrain");
+    g.rain=0;draw("dry");assert(!r.liveReflections);
+    g.teleport(flat(-4,1018),0);
+    g.user.quality=CUSTOM;g.user.custom=presets[EXTREME];g.user.custom[SCALE]=6;
+    draw("maxscale");assert(r.sceneWidth==2240&&r.sceneHeight==1400&&r.surfaceReady);
     g.user.quality=HIGH;draw("high");assert(r.shadowPixels==2048);
     g.user.quality=CUSTOM;g.user.custom=presets[FAST];g.user.custom[SCALE]=5;
     draw("supersample");assert(r.sceneWidth==1920&&r.sceneHeight==1200);
@@ -132,6 +160,8 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     assert(!r.reduction);
     g.user.quality=0;draw("fast");
     assert(r.surfaceReady&&r.sceneWidth==1024&&r.sceneHeight==640);
+    g.teleport(parking[2].center+flat(-64,-60),-.89f,1);
+    draw("aobanefast");
     printf("PASS: %d rendered scenes and menus\n",frames);
 }
 void benchmark(Game& g,Renderer& r,Hud& ui,SDL_Window* window,int frames){
@@ -186,6 +216,7 @@ int main(int argc,char** argv){
         }
         g.display.startup(window,g.user,!fullscreen);
         if(flag("--fast"))g.user.quality=0;
+        if(flag("--extreme"))g.user.quality=EXTREME;
         Renderer renderer(g.map);Hud ui;
         SDL_GL_GetDrawableSize(window,&renderer.width,&renderer.heightPx);
         if(test)smoke(g,renderer,ui,snapshots);

@@ -24,7 +24,13 @@ struct Car {
         return !obj.deck||obj.deck==deck;
     }
     float floorHeight(V point)const{
-        if(auto lot=garageFloor(p))return lot->rise(point,deck,link);
+        if(auto lot=garageFloor(p)){
+            // Only the entry lane follows the street ramp. The chase camera
+            // can be behind the front wall while the car is in a side aisle.
+            if(!link&&deck==1&&fabsf(point.x-lot->center.x)>10&&p.z<=lot->center.z+Parking::front)
+                return lot->level;
+            return lot->rise(point,deck,link);
+        }
         return lift;
     }
     V base(float offset=0)const{return ground(p,lift+offset);}
@@ -76,20 +82,73 @@ struct Car {
             }else if(d<s.toe){ramp=-1;lift=grade=0;}
         }else lift=grade=0;
     }
+    // Heading increases clockwise from north. A point on a rotating body
+    // moves along cross(offset, up) in this coordinate system.
+    float invInertia()const{
+        return 12.f/(model().mass*(sq(model().length)+sq(model().width)));
+    }
+    V velocityAt(V arm)const{return v+cross(arm,up)*spinKick;}
+    void impulse(V arm,V force){
+        V dv=force/model().mass;
+        v+=dv;
+        spinKick=clamp(spinKick+dot(cross(arm,up),force)*invInertia(),-3.5f,3.5f);
+        float strength=len(dv);
+        impact=std::max(impact,smooth(.65f,13.f,strength));
+        roll=clamp(roll-dot(dv,right(h))*.007f,-.135f,.135f);
+        pitch=clamp(pitch-dot(dv,fwd(h))*.005f,-.09f,.09f);
+    }
+    V touch;
+    u32 leaves=0;
+    float rustle=0,scrape=0;
     void hit(V normal,float depth){
         p+=normal*depth;
         float closing=-dot(v,normal);
         if(closing<=0)return;
-        v+=normal*(closing*1.22f);
-        v*=1-.15f*clamp(closing/12);
-        impact=std::max(impact,clamp(closing/11));
+        // A wall removes inward velocity, but a scrape keeps the motion
+        // down the wall. Low speed pressure does not keep bouncing the car.
+        V tangent=v+normal*closing;
+        v=tangent*(1-.055f*clamp(closing/12))+normal*(.085f*closing*smooth(1,9,closing));
+        impact=std::max(impact,smooth(.7f,17.f,closing));
     }
-    void collide(const Map& map){
+    void foliage(const Obstacle& obj,float radius,float dt){
+        if(lift>2.3f||lift<-.3f)return;
+        V axis=fwd(h);
+        float half=model().length*.48f-radius;
+        V axle=axis*clamp(dot(obj.center-p,axis),-half,half);
+        V delta=p+axle-obj.center;
+        float reach=radius+obj.w;
+        if(len2(delta)>=sq(reach))return;
+        float d=len(delta);
+        V normal=d>.001f?delta/d:-axis;
+        float depth=reach-d;
+        float speedIn=speed();
+        if(speedIn>1.3f){
+            rustle=std::max(rustle,smooth(1,18,speedIn));
+            leaves=obj.leaves;
+            touch=ground(obj.center+normal*obj.w,obj.kind==BRUSH?.84f:1.75f);
+        }
+        if(obj.kind==BRUSH){
+            // Compliant branches exert drag over time, once per plant per
+            // physics step. The same bush barely slows down a heavy bus.
+            float load=clamp(depth/reach)*clamp(speedIn*.045f,.25f,1.35f);
+            v*=expf(-dt*load*1.35f/model().mass);
+            return;
+        }
+        p+=normal*depth;
+        V arm=axle-normal*radius;
+        float closing=-dot(velocityAt(arm),normal);
+        if(closing<=0)return;
+        float lever=dot(cross(arm,up),normal);
+        float effective=1/model().mass+sq(lever)*invInertia();
+        impulse(arm,normal*(closing*1.035f/effective));
+    }
+    void collide(const Map& map,float dt=1.f/120){
         float radius=model().width*.49f;
+        for(auto& obj:map.solid[key(p)])if(obj.kind!=STRUCTURE)foliage(obj,radius,dt);
         for(int i=-1;i<=1;i++){
             V center=p+fwd(h)*(i*(model().length*.44f-radius));
             for(auto& obj:map.solid[key(center)]){
-                if(!solidHere(obj))continue;
+                if(obj.kind!=STRUCTURE||!solidHere(obj))continue;
                 V off=center-obj.center;
                 V d=off-flat(clamp(off.x,-obj.w,obj.w),clamp(off.z,-obj.d,obj.d));
                 float rr=len2(d);
@@ -121,11 +180,13 @@ struct Car {
     bool lastHand=false,brakeHeld=false;
     bool drifting()const{return fabsf(rearAngle)>.146f&&speed()>7;}
     void drive(const Map& map,Input in,float dt,float realDt,float rain,bool focus,bool driver=true){
+        leaves=0;
+        rustle=std::max(0.f,rustle-3.6f*dt);scrape=std::max(0.f,scrape-5*dt);
         const auto& spec=model();
         if(flight>0){
             V previous=p;p+=v*dt;spin+=speed()*dt/.36f;
             h=wrap(h+in.steer*dt*.29f);roll=damp(roll,in.steer*.08f,5,dt);
-            elevation(previous,dt);if(!flight)collide(map);
+            elevation(previous,dt);if(!flight)collide(map,dt);
             return;
         }
         float speedF=dot(v,fwd(h-rearAngle)),absF=fabsf(speedF);
@@ -166,7 +227,7 @@ struct Car {
         yawRate=damp(yawRate,target,focus?40:19,focus?realDt:dt);
         float turnStep=yawRate*dt;
         h=wrap(h+turnStep+rearAngle-oldAngle+spinKick*dt);
-        spinKick*=expf(-4.4f*dt);
+        spinKick*=expf(-(5.2f-impact*1.85f)*dt);
 
         // Rotate the tire contact velocity with the turn. Damp residual sideways
         // motion separately so impacts still push a car off its original line.
@@ -197,7 +258,7 @@ struct Car {
         if(in.hand)drag+=driftSide?5.4f:14.f;
         speedF=clamp(speedF,-14,top);
         speedF-=clamp(speedF,-drag*dt,drag*dt);
-        float sideForce=(focus?115.f:48.f)*grip;
+        float sideForce=(focus?115.f:48.f)*grip*(1-.64f*impact);
         float change=lateral*(1-expf(-dt*(focus?40.f:24.f)));
         lateral-=clamp(change,-sideForce*dt,sideForce*dt);
         v=forward*speedF+side*lateral;
@@ -209,7 +270,7 @@ struct Car {
             if(!water(flat(old.x,p.z)))n=flat(old.x<p.x?-1:1,0);
             p=old;hit(n,.05f);
         }
-        collide(map);
+        collide(map,dt);
         if(driver)elevation(old,dt);
         slip=fabsf(dot(v,right(h)));
         spin+=dt*speedF/.36f;
@@ -222,39 +283,76 @@ struct Car {
     }
 };
 
-// Resolve the minimum overlap of two oriented footprints. Transmit both
-// linear and angular impulses. Every vehicle keeps the result for its next step.
+// A rounded bumper on each oriented chassis lets corners slide past each
+// other. Find the shallowest separating axis, then the actual contacting
+// portion of the two faces, rather than applying a shove at their centres.
 float bump(Car& a,Car& b){
     if(a.lift>b.lift+b.model().roof||b.lift>a.lift+a.model().roof)return 0;
     V delta=b.p-a.p;
-    float la=a.model().length*.49f,wa=a.model().width*.48f;
-    float lb=b.model().length*.49f,wb=b.model().width*.48f;
-    if(len2(delta)>sq(la+lb+1.4f))return 0;
+    constexpr float round=.27f;
+    float la=a.model().length*.49f-round,wa=a.model().width*.48f-round;
+    float lb=b.model().length*.49f-round,wb=b.model().width*.48f-round;
+    if(len2(delta)>sq(la+lb+2.1f))return 0;
     V fa=fwd(a.h),fb=fwd(b.h),ra=right(a.h),rb=right(b.h);
     float depth=100;
     V n{};
-    for(auto axis:{fa,ra,fb,rb}){
+    auto axisTest=[&](V axis){
         float extent=la*fabsf(dot(axis,fa))+wa*fabsf(dot(axis,ra))+
-                     lb*fabsf(dot(axis,fb))+wb*fabsf(dot(axis,rb));
+                     lb*fabsf(dot(axis,fb))+wb*fabsf(dot(axis,rb))+2*round;
         float penetration=extent-fabsf(dot(delta,axis));
-        if(penetration<=0)return 0;
+        if(penetration<=0)return false;
         if(penetration<depth){depth=penetration;n=dot(delta,axis)>=0?axis:-axis;}
-    }
-    float ia=1/a.model().mass,ib=1/b.model().mass;
-    V offset=n*(std::max(0.f,depth-.001f)*.92f/(ia+ib));
-    a.p-=offset*ia;b.p+=offset*ib;
-    float closing=dot(a.v-b.v,n);
-    if(closing<=.01f)return 0;
-    V t=cross(n,up);
-    float friction=clamp(dot(a.v-b.v,t)*.22f,-closing*.36f,closing*.36f);
-    V impulse=(n*(closing*1.29f)+t*friction)/(ia+ib);
-    a.v-=impulse*ia;b.v+=impulse*ib;
-    float lever=dot(delta,t)*.5f;
-    auto spin=[&](Car& c,float inv,float half){
-        c.spinKick=clamp(c.spinKick-lever*closing*inv*.58f/(sq(half)*(ia+ib)),-3.6f,3.6f);
-        c.impact=std::max(c.impact,clamp(closing*.075f));
+        return true;
     };
-    spin(a,ia,la);spin(b,ib,lb);
+    for(auto axis:{fa,ra,fb,rb})if(!axisTest(axis))return 0;
+    if(depth<2*round){
+        V nearest=delta;
+        for(float x:{-la,la})for(float y:{-wa,wa})
+            for(float u:{-lb,lb})for(float v:{-wb,wb}){
+                V gap=delta+fb*u+rb*v-fa*x-ra*y;
+                if(len2(gap)<len2(nearest))nearest=gap;
+            }
+        if(len2(nearest)>.0001f&&!axisTest(norm(nearest)))return 0;
+    }
+    V t=cross(n,up);
+    // Project the contacting feature of each box onto the tangent. For
+    // parallel faces this gives the middle of the overlap, for a corner
+    // it gives the incident corner clipped to the other face.
+    struct Feature {float low,high,plane;};
+    auto feature=[&](V origin,V f,V r,float l,float w,float side){
+        float center=dot(origin,t),span=0,plane=dot(origin,n)+round*side;
+        for(V e:{f*l,r*w}){
+            float along=dot(e,n);
+            plane+=side*fabsf(along);
+            if(fabsf(along)<.075f)span+=fabsf(dot(e,t));
+            else center+=side*copysignf(1,along)*dot(e,t);
+        }
+        return Feature{center-span,center+span,plane};
+    };
+    Feature one=feature({},fa,ra,la,wa,1),two=feature(delta,fb,rb,lb,wb,-1);
+    float mid=.5f*(std::max(one.low,two.low)+std::min(one.high,two.high));
+    V armA=t*mid+n*((one.plane+two.plane)*.5f),armB=armA-delta;
+    float ia=1/a.model().mass,ib=1/b.model().mass;
+    V correction=n*(std::max(0.f,depth-.006f)*.77f/(ia+ib));
+    a.p-=correction*ia;b.p+=correction*ib;
+    V relative=a.velocityAt(armA)-b.velocityAt(armB);
+    float closing=dot(relative,n);
+    if(closing<=.01f)return 0;
+    auto effective=[&](V axis){
+        return ia+ib+sq(dot(cross(armA,up),axis))*a.invInertia()
+                    +sq(dot(cross(armB,up),axis))*b.invInertia();
+    };
+    float normal=closing*(1+.095f*smooth(1.5f,12,closing))/effective(n);
+    float slide=dot(relative,t);
+    float friction=clamp(slide/effective(t),-normal*.19f,normal*.19f);
+    V impulse=n*normal+t*friction;
+    a.impulse(armA,-impulse);b.impulse(armB,impulse);
+    if(closing>2.4f||fabsf(slide)>5.f){
+        float strength=clamp((closing+.52f*fabsf(slide))/18.f);
+        a.scrape=std::max(a.scrape,strength);b.scrape=std::max(b.scrape,strength);
+        a.touch=b.touch=a.base(.51f)+armA;
+        a.leaves=b.leaves=0;
+    }
     return closing;
 }
 constexpr int opponents=5;
@@ -475,7 +573,8 @@ const char* placeName(int i){
     return i<parkingCount?parking[i].name:stunts[i-parkingCount].name;
 }
 #include "atlas.hpp"
-struct Shard {V pos,vel,tint;float life,spin;};
+enum Debris {PANEL,LEAF,SPARK};
+struct Shard {V pos,vel,tint;float life,spin;Debris type=PANEL;};
 struct Crate {V center;float age=0;};
 // A challenge borrows a real traffic driver, including its speed and pose.
 // Its route is a randomly sized forward slice of the driver's existing loop.
@@ -498,6 +597,27 @@ struct Game {
     string savePath;
     Car car;
     vector<Bot> traffic;
+    vector<Car> parked;
+    // The parking brake is strong enough to settle a parked car after a
+    // short shove. During the impact it can still slide, yaw or hit a neighbour.
+    void moveParked(float dt){
+        if(!garageFloor(car.p))return;
+        for(auto& c:parked){
+            if(len2(c.p-car.p)>sq(190))continue;
+            if(len2(c.v)>0||fabsf(c.spinKick)>.001f){
+                V old=c.p;
+                c.p+=c.v*dt;c.h=wrap(c.h+c.spinKick*dt);
+                c.spinKick*=expf(-4.3f*dt);
+                float speed=c.speed();c.spin+=speed*dt/.36f;
+                c.v*=std::max(0.f,1-(2.4f+5.6f/std::max(.001f,speed))*dt);
+                c.collide(map,dt);c.elevation(old,dt);
+                for(auto& other:parked)if(&other!=&c&&len2(other.p-c.p)<sq(7))bump(c,other);
+            }
+            c.roll=damp(c.roll,0.f,10,dt);c.pitch=damp(c.pitch,0.f,10,dt);
+            c.impact=std::max(0.f,c.impact-3*dt);
+            bump(car,c);
+        }
+    }
     std::array<Bot,opponents> bots;
     Work job;
     Encounter encounter;
@@ -505,6 +625,24 @@ struct Game {
     Finish finish;
     vector<Prop> cones;
     vector<Shard> shards;
+    RNG fragments{258427};
+    float scattering=0;
+    void scatter(float dt){
+        scattering-=dt;
+        if(scattering>0||shards.size()>200)return;
+        bool plant=car.leaves!=0;
+        float force=plant?car.rustle:car.scrape;
+        if(force<.14f)return;
+        scattering=plant?.078f:.065f;
+        int count=int((5+user.graphics()[PARTICLES]*3)*force);
+        for(int i=0;i<count;i++){
+            V v=fwd(fragments.range(0,tau))*fragments.range(1.7f,6.1f)+up*fragments.range(1.2f,5.3f);
+            v+=car.v*fragments.range(.05f,.31f);
+            V tint=plant?mix(rgb(car.leaves),white,fragments.range(0,.35f)):rgb(i%2?0xff862e:0xffe773);
+            shards.push_back({car.touch,v,tint,fragments.range(.66f,1.3f)*(plant?1:.29f),
+                fragments.range(-15,15),plant?LEAF:SPARK});
+        }
+    }
     vector<Crate> crates;
     float nextSave=45,saveNotice=0,titleTime=0,runout=0;
     bool saveOK=false,hasProgress=false,saveBlocked=false;
@@ -566,6 +704,15 @@ struct Game {
     int nextTrail=0;
     Game(){
         car.build=user.builds[user.car];car.place(flat(-3,1048),0);
+        for(auto& lot:parking)for(int tier=1;tier<=3;tier++)
+            for(float side:{-1.f,1.f})for(float z:{-42.f,0.f})for(int j=0;j<9;j++){
+                int id=j+tier*7+(side>0?3:0)+(z<0?4:0);
+                if(id%4==0||id%7==1||(tier==2&&j>=5&&z<0))continue;
+                constexpr int models[]={VAN,HATCH,COUPE,JEEP,WAGON,SPORT};
+                Car c;c.build=stock(models[id%6]);c.build[PRIMARY]=id%12;
+                c.place(lot.center+flat((15+j*4)*side,z-4.4f),id%3?0:pi,tier);
+                parked.push_back(c);
+            }
         for(float side:{-1.f,1.f}){
             for(auto& site:stunts)for(float distance:{36.f,65.f})
                 crates.push_back({ground(site.at(distance)+right(site.heading)*(side*5.7f),.69f)});
@@ -609,6 +756,10 @@ struct Game {
         }
         auto& r=user.resume;
         car.build=user.builds[user.car];teleport(flat(r.x,r.z),r.h,user.savedDeck,user.savedLink);
+        // A bay may have been cleared by the driver before saving there.
+        if(garageFloor(car.p))parked.erase(std::remove_if(parked.begin(),parked.end(),[&](const Car& c){
+            return c.deck==car.deck&&len2(c.p-car.p)<sq((c.model().length+car.model().length)*.52f);
+        }),parked.end());
         cam=r.camera;timeOfDay=r.hour;weather=r.weather;
         updateWeather();
     }
@@ -963,7 +1114,11 @@ struct Game {
         }
     }
     void breakPanels(V previous,float dt){
-        for(auto& s:shards){s.pos+=s.vel*dt;s.vel.y-=15*dt;s.vel*=expf(-dt*.56f);s.life-=dt;}
+        for(auto& s:shards){
+            s.pos+=s.vel*dt;
+            s.vel.y-=(s.type==LEAF?7:15)*dt;
+            s.vel*=expf(-dt*(s.type==LEAF?1.86f:.56f));s.life-=dt;
+        }
         shards.erase(std::remove_if(shards.begin(),shards.end(),[](auto& a){return a.life<=0;}),shards.end());
         V base=car.base(.65f);
         for(auto& c:crates){
@@ -1064,6 +1219,7 @@ struct Game {
         updateWeather();
         V previous=car.p;
         car.drive(map,in,step,dt,rain,focus);
+        moveParked(step);
         breakPanels(previous,step);
         touchWorld(step);
         if(dueling()){updateTraffic(step);updateDuel();}
@@ -1078,6 +1234,7 @@ struct Game {
             if(activity==WORKING)updateJob(step);
             else considerChallenge(dt);
         }
+        scatter(step);
         lookH=wrap(lookH+wrap(car.h-car.rearAngle*.69f-lookH)*(1-expf(-dt*(focus?22:12))));
         for(auto& t:streaks)if(t.age>0)t.age-=step;
         if(driftLife>0&&driftLife<=step&&int(drift)>user.resume.driftBest){

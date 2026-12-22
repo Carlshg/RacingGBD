@@ -182,12 +182,11 @@ void World::parkingBlock(const Parking& lot){
                         if(floor==1)pool(lot.center+flat(top.x,z),12,warm*.72f,.22f);
                     }
                 }
-                // Painted bays and a varied mix of hatchbacks, vans and coupes.
+                // Only the markings and chargers are static. Game owns the cars.
                 for(int j=0;j<=9;j++){
                     float x=(13+j*4)*side;
                     d.box({x,y+.047f,z-4.1f},{.13f,.043f,7.88f},warm,STRIPE);
                     if(j==9)continue;
-                    int id=j+floor*7+(side>0?3:0)+(z<0?4:0);
                     x+=side*2;
                     if(j<2&&z==0){
                         d.box({x,y+.041f,z-4.1f},{3.74f,.042f,7.66f},rgb(0x218d82),STRIPE);
@@ -196,18 +195,6 @@ void World::parkingBlock(const Parking& lot){
                         d.box({x,y+1.98f,z+.43f},{.83f,.32f,.09f},hue,NEON);
                         block(x,z,1.1f,.81f,floor);
                     }
-                    if(id%4==0||id%7==1||(floor==2&&j>=5&&z<0))continue;
-                    bool van=id%6==0;
-                    V a={x,y,z-4.4f};float size=van?5.4f:4.47f;
-                    V col=rgb(paints[id%12]);
-                    m.box(a+up*.61f,{1.98f,.79f,size},col,PAINT);
-                    m.box(a+up*(van?1.45f:1.14f),{1.83f,van?1.16f:.6f,van?4.6f:2.79f},ink,GLASS);
-                    m.box(a+up*(van?2.08f:1.49f),{1.9f,.15f,van?4.7f:2.72f},col);
-                    for(float q:{-1.f,1.f})for(float r:{-1.f,1.f}){
-                        d.box(a+V{q*.85f,.31f,r*size*.32f},{.35f,.64f,.66f},ink);
-                        d.box(a+V{q*.64f,.74f,r*size*.5f},{.54f,.18f,.08f},r>0?rgb(0xc63642):white);
-                    }
-                    block(x,z-4.4f,1.98f,size,floor);
                 }
                 if(roofDeck)m.box({side*31,y+7.66f,z-2.4f},{40,.28f,11.67f},rgb(0x284474));
             }

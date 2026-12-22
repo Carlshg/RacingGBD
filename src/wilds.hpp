@@ -14,7 +14,9 @@ void World::wilds(){
                 V p=mix(a,b,verge.range(.12f,.88f))+left*(side*verge.range(7.7f,11.2f));
                 if(water(p)||map.surface(p).edge<6||stuntLane(p,5)||reserved(p))continue;
                 auto& d=chunk(p).detail;
+                size_t first=d.v.size();
                 if(verge.pick(4)==0&&map.trailGap(p)>7.1f){
+                    map.plant(p+left*.45f,1.37f,true,0x8ac93b);
                     d.rock(ground(p,.41f),{1.71f,1.36f,1.98f},rgb(0x39854c),MATTE,5);
                     d.rock(ground(p+left,.64f),{1.45f,.93f,1.75f},rgb(0x7dae3f),MATTE,5);
                 }
@@ -28,6 +30,7 @@ void World::wilds(){
                     d.tri(foot-blade,foot+blade,tip,rgb(k%2?0x5c9637:0x84b043),MATTE,up);
                     if(k%2==0)d.tri(tip-blade,tip+blade,tip+up*.29f,blossom,MATTE,up);
                 }
+                d.foliage(first,height(p)-.28f,true);
             }
             for(int j=0;j<4;j++){
                 float t=j*.25f,u=t+.25f;
@@ -80,15 +83,16 @@ void World::wilds(){
             float h=r.range(4.4f,11.4f);
             V tip=a+up*h;
             Mesh& m=chunk(p).base;
+            size_t first=m.v.size(),nearFirst=chunk(p).detail.v.size();
             if(kind==0){
                 m.tube(a,tip,.27f,.08f,rgb(0x4c3b39),4,MATTE,false);
                 m.tube(a+up*(h*.35f),tip+up*h*.43f,h*.38f,.06f,rgb(0x195958),6,MATTE,false);
                 m.tube(a+up*(h*.78f),tip+up*h*.76f,h*.29f,.05f,rgb(j%2?0x238070:0x41865c),5,MATTE,false);
-                map.block(p,.47f,.47f);
+                map.plant(p,.25f,false,0x3c9564);
             }else if(kind==1){
                 m.tube(a,tip-up*.6f,.22f,.13f,rgb(0x483337),4,MATTE,false);
                 m.rock(tip-up*.75f,V{.52f,.42f,.45f}*h,rgb(j%3==0?0xd52c22:j%3==1?0xff9632:0xbfc930),MATTE,6);
-                map.block(p,.4f,.4f);
+                map.plant(p,.21f,false,j%3==0?0xef4824:j%3==1?0xff9632:0xbfc930);
             }else{
                 auto& d=chunk(p).detail;
                 for(int k=-1;k<=1;k++){
@@ -102,7 +106,10 @@ void World::wilds(){
                     }
                 }
                 m.rock(tip,{2.9f,2.1f,2.62f},rgb(0x64ab45),MATTE,5);
+                map.plant(p,1.02f,true,0x78b951);
             }
+            m.foliage(first,a.y,kind==2);
+            chunk(p).detail.foliage(nearFirst,a.y,kind==2);
             pool(p,h*.96f,{},.6f);
         }
     }
@@ -122,6 +129,7 @@ void World::wilds(){
             V a=p+flat(r.range(-14,14),r.range(-7,7));
             if(map.surface(a).edge<1.2f||map.trailGap(a)<4.7f||stuntLane(a))continue;
             Mesh& m=chunk(a).detail;
+            size_t first=m.v.size();
             a=ground(a,-.31f);
             V side=fwd(r.range(0,tau));
             V b=a+up*r.range(.62f,1.26f)+side*.22f;
@@ -129,6 +137,7 @@ void World::wilds(){
             V crossBlade=cross(side,up)*.18f;
             m.tri(a-crossBlade,a+crossBlade,b-side*.46f,rgb(0x94b93a),MATTE,up);
             if(j%3!=0)m.tri(b-side*.27f,b+side*.27f,b+up*.29f,flower,MATTE,up);
+            m.foliage(first,a.y,true);
         }
     }
 }

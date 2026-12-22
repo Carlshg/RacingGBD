@@ -76,7 +76,7 @@ void exploreChecks(){
         assert(g.visited(i)&&g.tracked==-1&&g.collected()==i+1&&g.charge==1);
         g.tick(.01f,{});assert(g.user.wallet==balance+(i+1)*700);
     }
-    V here=g.car.p;command(g,MENU_KEY);g.menu=10;command(g,ACCEPT);
+    V here=g.car.p;command(g,MENU_KEY);g.menu=6;command(g,ACCEPT);
     assert(g.mode==DRIVE&&len2(g.car.p-here)==0&&g.timeOfDay==6.58f);
     assert(!g.finishGate());
     g.startRace();g.checkpoint=g.race().gates.size()-1;
@@ -169,6 +169,12 @@ void revisedChecks(){
     Profile current;assert(current.load(g.savePath)&&current.posters==0x9a&&current.duelsWon==2);
     assert(current.displayWidth==1920&&current.displayHeight==1080);
     assert(current.quality==CUSTOM&&current.graphics()[SHADOWS]==3&&current.savedDeck==3);
+    original=fopen(g.savePath.c_str(),"wb");assert(original);
+    legacy.quality=4;
+    fwrite("KZ04",1,4,original);fwrite(&legacy,sizeof(legacy),1,original);fclose(original);
+    assert(current.load(g.savePath)&&current.quality==CUSTOM&&current.graphics()[SHADOWS]==3);
+    current.quality=EXTREME;
+    assert(current.save(g.savePath)&&legacy.load(g.savePath)&&legacy.quality==EXTREME);
     remove(g.savePath.c_str());remove((g.savePath+".bak").c_str());
 }
 
@@ -292,7 +298,8 @@ void cityChecks(){
     g.mode=TITLE;g.titleRow=5;command(g,ACCEPT);assert(g.mode==SETTINGS);
     command(g,RIGHT);command(g,RIGHT);assert(g.user.quality==ULTRA);
     command(g,DOWN);command(g,LEFT);assert(g.user.quality==CUSTOM&&g.user.graphics()[SCALE]==3);
-    command(g,UP);command(g,LEFT);assert(g.user.quality==ULTRA&&g.user.graphics()[SCALE]==4);
+    command(g,UP);command(g,LEFT);assert(g.user.quality==EXTREME&&g.user.graphics()[SCALE]==5);
+    assert(g.user.graphics()[REFLECTIONS]==3);
     command(g,RIGHT);assert(g.user.graphics()[SCALE]==3);
     command(g,NEXT_TAB);command(g,ACCEPT);assert(g.mode==DISPLAY);
     command(g,RIGHT);command(g,DOWN);command(g,RIGHT);command(g,DOWN);command(g,ACCEPT);
@@ -398,7 +405,109 @@ void mapChecks(){
     puts("PASS: cursor, 39 pins, zoom, road waypoint, all drive-up race starts, cancel and finish visibility.");
 }
 
+void contactChecks(){
+    Car a,b;
+    a.build=b.build=stock(COUPE);
+    auto place=[&](float x,float z){
+        a.place({},0);b.place(flat(x,z),0);
+    };
+    auto impact=[&](){
+        auto momentum=[&](){return a.v*a.model().mass+b.v*b.model().mass;};
+        auto energy=[&](){return len2(a.v)*a.model().mass+sq(a.spinKick)/a.invInertia()
+                               +len2(b.v)*b.model().mass+sq(b.spinKick)/b.invInertia();};
+        V before=momentum();float kinetic=energy();
+        assert(bump(a,b)>0);
+        assert(len(before-momentum())<.001f&&energy()<=kinetic+.001f);
+    };
+    place(0,-4.33f);a.v=flat(0,-25);impact();
+    assert(a.speed()>10&&b.speed()>12&&b.speed()-a.speed()<3&&fabsf(a.spinKick)<.0001f);
+    assert(!bump(a,b));
+    place(1.86f,.11f);a.v=flat(2.7f,-32);b.v=flat(0,-13);impact();
+    assert(-a.v.z>31&&fabsf(a.v.x)<2&&a.scrape>.4f);
+    place(.86f,-4.29f);a.v=flat(0,-24);impact();float turn=a.spinKick;
+    place(-.86f,-4.29f);a.v=flat(0,-24);impact();
+    assert(fabsf(turn)>.6f&&fabsf(turn+a.spinKick)<.01f);
+    b.build=stock(BUS);
+    place(0,-(a.model().length+b.model().length)*.48f);a.v=flat(0,-20);impact();
+    assert(b.speed()<5&&a.speed()<4);
+    place(0,-2);a.v=flat(0,-20);a.lift=8;
+    assert(!bump(a,b)&&a.speed()==20);
+    Game g;V tree=flat(-3,1048);
+    g.car.build=stock(COUPE);
+    g.map.plant(tree,1,true,0xee8132);
+    auto brush=[&](float dt){
+        g.teleport(tree+flat(0,4),0);g.car.v=flat(0,-28);
+        for(int i=0;i<int(.4f/dt);i++){
+            g.car.p+=g.car.v*dt;g.car.collide(g.map,dt);g.scatter(dt);
+        }
+        assert(g.car.speed()>22&&g.car.speed()<27&&g.car.p.z<tree.z-4);
+        assert(!g.shards.empty()&&g.shards.front().type==LEAF&&!g.car.impact);
+        return g.car.speed();
+    };
+    float v=brush(1.f/60);assert(fabsf(v-brush(1.f/120))<.2f);
+    V oak=tree+flat(0,-36);
+    g.map.plant(oak,.34f,false,0x679e46);
+    g.teleport(oak+flat(1.17f,1.57f),0);g.car.v=flat(0,-28);g.car.collide(g.map);
+    assert(g.car.v.x>2&&g.car.v.z< -24&&fabsf(g.car.spinKick)>.2f);
+    g.teleport(oak+flat(0,2.38f),0);g.car.v=flat(0,-28);g.car.collide(g.map);
+    assert(g.car.speed()<2&&g.car.impact>.7f);
+    // Isolate one bay. The same bay may also be occupied on P2.
+    assert(!g.parked.empty());g.parked.resize(1);
+    auto& parked=g.parked.front();V origin=parked.p;
+    g.teleport(origin+flat(.39f,-3.9f),pi,2);g.car.v=flat(0,13);
+    g.moveParked(1.f/120);assert(!parked.speed()&&g.car.speed()==13);
+    g.teleport(origin+flat(.39f,-3.9f),pi,1);g.car.v=flat(0,13);
+    g.moveParked(1.f/120);assert(parked.speed()>3&&fabsf(parked.spinKick)>.1f);
+    g.teleport(parking[0].center,0);
+    for(int i=0;i<240;i++)g.moveParked(1.f/120);
+    assert(!parked.speed()&&len(parked.p-origin)>.45f);
+    puts("PASS: momentum, yaw, sideswipes, bus mass, separate floors, soft foliage and trunk deflection.");
+}
+void menuChecks(){
+    Game g;Controls c;
+    auto press=[&](int button){c.button(g,button,true);c.button(g,button,true);c.button(g,button,false);};
+    auto point=[&](Menu::Rect r,float off=0){
+        SDL_Event evt{};evt.type=0x401;evt.mouse.button=1;
+        evt.mouse.x=int(r.mid()+off);evt.mouse.y=int(r.cy());c.mouse(g,evt);
+    };
+    for(Activity a:{ROAM,RACING,WORKING}){
+        g.mode=DRIVE;g.activity=a;
+        press(6);assert(g.mode==PAUSE);
+        press(12);press(0);assert(g.mode==SETTINGS&&g.options.page==0);
+        press(10);press(0);assert(g.mode==DISPLAY);
+        press(1);press(10);assert(g.mode==SETTINGS&&g.options.page==2);
+        press(11);press(0);assert(g.mode==HELP);press(1);
+        int diff=g.user.difficulty;
+        g.options.row=2;press(14);assert((diff==g.user.difficulty)==(a!=ROAM));
+        press(1);assert(g.mode==PAUSE);
+        press(3);assert(g.mode==SETTINGS);
+        press(1);press(1);assert(g.mode==DRIVE&&g.activity==a);
+        c.keyboard(g,F2);assert(g.mode==SETTINGS);
+        c.keyboard(g,E);assert(g.options.page==1);c.keyboard(g,ESC);assert(g.mode==DRIVE);
+        c.keyboard(g,ESC);point(Menu::pause(1));assert(g.mode==SETTINGS);
+        point(Menu::tab(1));point(Menu::setting(0));assert(g.mode==DISPLAY);
+        point(Menu::display(0));point(Menu::display(2));assert(g.display.confirm>0);
+        point(Menu::restore);point(Menu::back);point(Menu::back);point(Menu::back);
+        assert(g.mode==DRIVE&&g.activity==a);
+    }
+    g.activity=ROAM;g.mode=TITLE;point(Menu::title(5));assert(g.mode==SETTINGS);
+    point(Menu::setting(0));assert(g.user.quality==HIGH);
+    point(Menu::setting(0),151);assert(g.user.quality==DECK);
+    point(Menu::back);point(Menu::title(2));assert(g.mode==GARAGE);
+    point(Menu::part(0),168);assert(g.preview[MODEL]==JEEP);
+    point(Menu::back);assert(g.mode==TITLE);
+    point(Menu::title(0));g.prepareRace(0);point(Menu::difficulty(2));
+    assert(g.user.difficulty==2&&g.mode==EVENT);point(Menu::start);
+    assert(g.mode==DRIVE&&g.activity==RACING);
+    c.keyboard(g,ESC);c.keyboard(g,AD);c.keyboard(g,ENTER);
+    assert(g.mode==SETTINGS);float countdown=g.countdown;g.tick(.1f,{});
+    assert(g.countdown==countdown);
+    c.keyboard(g,ESC);c.keyboard(g,ESC);assert(g.activity==RACING&&g.mode==DRIVE);
+    puts("PASS: keyboard, mouse and controller settings in free roam, races and jobs, nested display and help.");
+}
 void checks(){
+    menuChecks();
+    contactChecks();
     mapChecks();cityChecks();playSpaceChecks();
     exploreChecks();
     revisedChecks();

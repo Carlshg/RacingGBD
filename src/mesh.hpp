@@ -42,7 +42,7 @@ void loadType(){
 
 enum Material {
     MATTE=0, ROAD, SEA, NEON, LAMP, GLASS, PAINT, OFFICES, SIGN, STRIPE, MOUNTAIN,
-    BRAKE, GRASS, HEADLAMP, SHADE, CLOUD, RUBBER, DECAL, BEACON, BLOSSOM, HALO
+    BRAKE, GRASS, HEADLAMP, SHADE, CLOUD, RUBBER, DECAL, BEACON, BLOSSOM, HALO, CANOPY, FLEXIBLE
 };
 struct Vertex {
     V p;
@@ -61,6 +61,14 @@ Basis at(V p,float heading=0){return {p,right(heading),up,-fwd(heading)};}
 // Geometry builders are shared by streamed cars, static scenery and effects.
 struct Mesh {
     vector<Vertex> v;
+    void foliage(size_t first,float floor,bool flexible){
+        // Unused UVs hold the height above the root and original shading.
+        for(size_t i=first;i<v.size();i++){
+            auto& pt=v[i];
+            pt.u=std::max(0.f,pt.p.y-floor);pt.v=pt.mat;
+            pt.mat=flexible?FLEXIBLE:CANOPY;
+        }
+    }
     Basis m;
     float alpha=1;
     void put(V p,V n,V c,int mat,float u=0,float w=0){

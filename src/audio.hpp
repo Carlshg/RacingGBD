@@ -4,6 +4,7 @@
 struct Audio {
     u32 device=0;
     std::atomic<float> pitch{0},power{0},slide{0},crash{0},wind{0},volume{0};
+    std::atomic<float> leaves{0},metal{0};
     std::atomic<int> station{0};
     float tone=0,phase=0,beat=0,noise=0,level=0,bass=0,lead=0;
     unsigned bar=0;
@@ -22,7 +23,9 @@ struct Audio {
         pitch=(33+g.car.rpm*116)*(g.focus?.59f:1)*(g.user.car>=BUS?.65f:1);
         power=drive?.065f+.125f*input.throttle+.055f*input.brake:0;
         slide=drive?clamp((g.car.slip-3)/12.f)*.21f:0;
-        crash=drive?g.car.impact*.4f:0;
+        crash=drive?g.car.impact*.32f:0;
+        leaves=drive?g.car.rustle*.074f:0;
+        metal=drive?g.car.scrape*.059f:0;
         wind=drive?g.rain*.043f+g.car.speed()*.00054f:0;
         station=g.user.music;
         volume=g.user.volume*.094f;
@@ -32,7 +35,7 @@ struct Audio {
     }
     void fill(float* stream,int n){
         float hz=pitch.load(),amount=power.load(),skid=slide.load(),hit=crash.load();
-        float gain=volume.load(),hiss=wind.load();
+        float gain=volume.load(),hiss=wind.load(),rustle=leaves.load(),scrape=metal.load();
         int tune=station.load();
         // Fade through silence before changing the sequencer. Three original
         // eight-bar patterns, with their own tempo, voicing and drum grooves.
@@ -56,6 +59,8 @@ struct Audio {
             noise+=.122f*(whiteNoise-noise);
             float motor=sinf(phase)+.48f*sinf(2*phase)+.27f*sinf(3.5f*phase)+noise*.59f;
             float sample=motor*level+noise*hit+whiteNoise*hiss+skid*(.45f*sinf(phase*8+noise)+noise);
+            sample+=rustle*(whiteNoise-noise)*(.62f+.37f*sinf(phase*.5f))
+                    +scrape*(whiteNoise+.58f*sinf(phase*12+noise*4));
             if(tune!=playing&&mixLevel<=0){
                 playing=tune;bar=0;beat=bass=lead=pad=0;
             }

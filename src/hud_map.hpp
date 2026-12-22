@@ -227,8 +227,8 @@ void eventMap(Game& g){
     }
     V accent=markerColor(id);
     box(-1000,-1000,3300,2800,ink,.98f);
-    logo(42,43,1.31f);title(101,35,"ISLAND MAP",44);
-    text(43,107,"KAZE   /   JAPAN",11,mint,0,0,1.48f);
+    menuMark(42,37,"ISLAND MAP",41);
+    text(43,107,"KAZE   /   JAPAN",11,amber,0,0,1.48f);
     text(394,107,fmt("%d LOCATIONS",pinCount),11,faint,0,1,1);
     box(35,145,367,318,panel);box(35,145,367,4,accent);
     if(id>=0)symbol(xy(65,181),id,12);
@@ -289,27 +289,25 @@ void eventMap(Game& g){
     keycap(418,751,pad?"D-PAD":"ARROWS","SNAP");
     keycap(620,751,pad?"X":"G",g.directGarage?"CLOSE":"FIND PARKING",rgb(0x71c8ff));
     keycap(868,751,pad?"L3":"R","RECENTER");
-    keycap(1115,751,pad?"B":"ESC","BACK");
+    action(Menu::back,pad?"B":"ESC","BACK");
 }
 void eventEntry(Game& g){
     int i=g.event;
     auto& race=g.map.races[i];int diff=g.user.difficulty;
-    box(-1000,-1000,3300,2800,ink,.56f);
-    box(303,141,650,513,ink,.97f,25);
-    box(328,141,650,6,pink);logo(367,192,1.12f);
-    text(426,200,"ISLAND SERIES    /    "+string(events[race.type]),13,pink,0,0,1.23f);
-    title(369,236,race.name,45);
-    text(370,304,fmt("%.2f KM     /     6 DRIVERS",race.path.total/1000),14,faint);
-    text(898,304,g.user.records[i]?"BEST  "+elapsed(g.user.records[i]):"NO TIME SET",13,faint,0,1);
-    box(351,348,557,50,mint,1,6);
-    text(372,365,"DIFFICULTY",15,ink,1);
-    text(882,365,"<   "+string(difficulties[diff])+"   >",15,ink,0,1);
-    for(int rank=1;rank<=3;rank++){
-        float x=368+(rank-1)*188;
-        text(x,432,rank==1?"1ST":rank==2?"2ND":"3RD",12,faint);
-        text(x,457,money(prize(rank,diff)),19,rank==1?gold:white,1);
+    modal();
+    text(246,175,"ISLAND SERIES    /    "+string(events[race.type]),13,amber,0,0,1.23f);
+    text(244,210,race.name,43,paper,1);
+    text(246,281,fmt("%.2f KM     /     6 DRIVERS",race.path.total/1000),13,mist);
+    text(1029,281,g.user.records[i]?"BEST  "+elapsed(g.user.records[i]):"NO TIME SET",13,mist,0,1);
+    for(int k=0;k<3;k++){
+        auto r=Menu::difficulty(k);
+        fill(r,k==diff?amber:slate);
+        text(r.mid(),r.cy()-10,difficulties[k],20,k==diff?ink:paper,1,.5f,.5f);
+        if(k==diff){chevron(xy(r.x+22,r.cy()),-1,6,ink);chevron(xy(r.x+r.w-22,r.cy()),1,6,ink);}
+        text(r.mid(),415,k==0?"1ST":k==1?"2ND":"3RD",12,mist,0,.5f,.75f);
+        text(r.mid(),442,money(prize(k+1,diff)),24,k==0?amber:paper,1,.5f);
     }
-    text(368,504,"4th to 6th receive no prize.",12,faint);
-    keycap(369,574,pad?"A":"ENTER","START RACE",mint);
-    keycap(676,574,pad?"B":"ESC","BACK");
+    text(640,505,"Finish in the top three to earn a payout.",13,mist,0,.5f);
+    action(Menu::start,pad?"A":"ENTER","START RACE",true);
+    action(Menu::leave,pad?"B":"ESC","BACK");
 }

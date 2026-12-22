@@ -6,8 +6,37 @@ constexpr int chunkCount=32;
 struct Chunk {
     Mesh detail,base;
     Buffer local,distant;
-    V pos;
-    void finish(){local.upload(detail);distant.upload(base);detail=Mesh();base=Mesh();}
+    V pos,extent;
+    void finish(){
+        // A sector owns entire structures, including ramps, towers and floors
+        // that extend well past the grid cell in which they were generated.
+        V lo{1e6f,1e6f,1e6f},hi=-lo;
+        if(base.v.empty()&&detail.v.empty())return;
+        for(auto mesh:{&base,&detail})for(auto& pt:mesh->v){
+            V v=pt.p;
+            lo={std::min(v.x,lo.x),std::min(v.y,lo.y),std::min(v.z,lo.z)};
+            hi={std::max(v.x,hi.x),std::max(v.y,hi.y),std::max(v.z,hi.z)};
+        }
+        pos=(lo+hi)*.5f;extent=(hi-lo)*.5f+V{2,2,2};
+        local.upload(detail);distant.upload(base);detail=Mesh();base=Mesh();
+    }
+    float distance2(V eye)const{
+        V d=eye-pos;
+        return sq(std::max(0.f,fabsf(d.x)-extent.x))+sq(std::max(0.f,fabsf(d.y)-extent.y))
+              +sq(std::max(0.f,fabsf(d.z)-extent.z));
+    }
+    // Test the most positive corner against each clip plane. This also
+    // works for the orthographic shadow camera and wide monitor ratios.
+    bool visible(const Mat& clip)const{
+        if(!distant.size&&!local.size)return false;
+        for(int i=0;i<3;i++)for(float s:{-1.f,1.f}){
+            auto& m=clip.a;
+            V n{m[3]+s*m[i],m[7]+s*m[4+i],m[11]+s*m[8+i]};
+            float radius=dot(extent,{fabsf(n.x),fabsf(n.y),fabsf(n.z)});
+            if(dot(pos,n)+radius+m[15]+s*m[12+i]<0)return false;
+        }
+        return true;
+    }
 };
 struct World {
     Map& map;
@@ -45,8 +74,7 @@ struct World {
     World(Map& map):map(map){}
     Chunk& chunk(V p){
         int x=std::clamp(int(p.x/128+16),0,31),z=std::clamp(int(p.z/128+16),0,31);
-        auto& ch=chunks[z*32+x];
-        ch.pos=ground(flat(x*128-1984,z*128-1984));return ch;
+        return chunks[z*32+x];
     }
     void landscape(){
         // Faceted ridgelines ring the island. A fluted, snow-capped volcano to the north.
@@ -190,6 +218,7 @@ struct World {
     void tree(V p,float size,int kind){
         if(stuntLane(p,3)||map.trailGap(p)<6.6f)return;
         auto& ch=chunk(p);Mesh& m=ch.base;
+        size_t first=m.v.size(),nearFirst=ch.detail.v.size();
         V b=ground(p,-.3f),h=b+up*size;
         V trunk=rgb(0x57393c);
         m.tube(b,h,.095f*size,.036f*size,trunk,5,MATTE,false);
@@ -212,7 +241,11 @@ struct World {
                 ch.detail.rock(k,{size*.54f,size*.38f,size*.6f},mix(tint,sak?rgb(0xffdfed):rgb(0xf4ef61),rng.range(.05f,.65f)),MATTE,6);
             }
         }
-        if(size>3.1f)map.block(p,.35f,.35f);
+        bool sapling=size<3.86f;
+        map.plant(p,sapling?.48f:clamp(size*.065f,.22f,.44f),sapling,
+            kind==2?0xff94be:kind==3?0xff7c28:kind==0?0x35966c:0x9aca4b);
+        m.foliage(first,b.y,sapling);
+        ch.detail.foliage(nearFirst,b.y,sapling);
     }
     void torii(V p,float angle,float s){
         Mesh& m=chunk(p).base;m.m=at(ground(p,-.28f),angle);

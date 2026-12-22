@@ -134,7 +134,7 @@ struct Profile {
         string tmp=path+".tmp",bak=path+".bak";
         auto f=openGameFile(tmp,true);
         if(!f)return false;
-        bool written=fwrite("KZ04",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
+        bool written=fwrite("KZ05",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
         if(fclose(f)!=0||!written){removeGameFile(tmp);return false;}
         // Preserve the last readable profile before replacing the main file.
         Profile old;
@@ -149,8 +149,11 @@ struct Profile {
             size_t bytes=!memcmp(id,"KZ01",4)?offsetof(Profile,resume):
                          !memcmp(id,"KZ02",4)?offsetof(Profile,posters):
                          !memcmp(id,"KZ03",4)?offsetof(Profile,custom):
-                         !memcmp(id,"KZ04",4)?sizeof(Profile):0;
-            ok=ok&&bytes&&fread(&next,bytes,1,f)&&next.valid();
+                         (!memcmp(id,"KZ04",4)||!memcmp(id,"KZ05",4))?sizeof(Profile):0;
+            ok=ok&&bytes&&fread(&next,bytes,1,f);
+            // Version 4 used the slot now occupied by Extreme for Custom.
+            if(!memcmp(id,"KZ04",4)&&next.quality==4)next.quality=CUSTOM;
+            ok=ok&&next.valid();
             fclose(f);if(ok)*this=next;
             return ok;
         }

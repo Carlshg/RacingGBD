@@ -1,5 +1,6 @@
 #pragma once
 #include "render.hpp"
+#include "menu_layout.hpp"
 const char* uiVS=R"(#version 330 core
 layout(location=0) in vec3 p;
 layout(location=1) in vec4 normalMat;
@@ -96,6 +97,8 @@ struct Hud {
         m.tri(p+f*10,p-r*8-f*8,p-f*4,col);
         m.tri(p+f*10,p-f*4,p+r*8-f*8,col);
     }
+    #include "hud_menus.hpp"
+    #include "hud_settings.hpp"
     #include "hud_map.hpp"
     void speed(Game& g){
         auto& c=g.car;
@@ -181,78 +184,6 @@ struct Hud {
         }
         if(g.countdown>0)title(640,265,fmt("%d",std::min(3,int(ceilf(g.countdown)))),103,white,.5f);
     }
-    void garage(Game& g){
-        auto& user=g.user;
-        Build b=g.preview; int id=b[MODEL],price=user.quote(b);
-        box(0,0,391,800,ink,.96f,79);
-        box(0,0,414,103,panel,.97f,16);
-        logo(44,31,1.58f);title(119,28,"GARAGE",46);
-        text(44,125,string(workshops[g.bay].name)+"  /  GARAGE",11,mint,0,0,1.2f);
-        text(400,125,fmt("%02d / %02d",id+1,carCount),11,white,0,1);
-        for(int i=0;i<PARTS;i++){
-            int y=156+i*45;
-            bool sel=g.row==i;
-            box(32,y,361,40,sel?mint:panel,sel?1:.84f,6);
-            text(48,y+14,labels[i],11,sel?ink:faint,0,0,.24f);
-            if(i==PRIMARY||i==SECONDARY||(i==GLOW&&b[i])){
-                box(182,y+10,19,19,ink,.99f,3);
-                box(184,y+12,15,15,rgb(paints[b[i]-(i==GLOW)]),1,3);
-            }
-            text(278,y+12,partName(b,i),15,sel?ink:white,1,.5f);
-            if(sel){text(164,y+13,"<",13,ink);text(373,y+13,">",13,ink);}
-            else if(b[i]!=user.builds[id][i])circle(xy(378,y+20),3.7f,gold);
-        }
-        text(43,634,"BALANCE",11,faint);text(370,631,money(user.wallet),15,gold,0,1);
-        text(43,667,"TOTAL",11,faint);text(370,664,money(price),15,price<=user.wallet?white:pink,0,1);
-        keycap(43,711,pad?"A":"ENTER",price?"BUY & DRIVE":"DRIVE",mint);
-        keycap(244,711,pad?"B":"ESC","CANCEL");
-        text(43,761,pad?"D-PAD   SELECT  /  CHANGE":"ARROWS   SELECT  /  CHANGE",10,faint,0,0,.8f);
-        box(512,39,415,91,ink,.91f,15);
-        title(547,54,cars[id].name,37);
-        text(546,104,cars[id].kind,11,mint,0,0,1.2f);
-        text(899,104,user.owned[id]?"OWNED":money(cars[id].price),11,gold,0,1);
-        if(id>=TAXI){
-            box(978,39,251,61,ink,.91f,10);
-            text(1111,51,jobNames[id-TAXI],13,gold,0,.5f);
-            text(1111,76,pad?"Y  ON THE ROAD TO WORK":"J  ON THE ROAD TO WORK",10,white,0,.5f);
-        }
-        box(503,670,721,82,ink,.9f,12);
-        const char* names[]={"TOP SPEED","ACCEL","HANDLING","BRAKES"};
-        float stats[]={topSpeed(b)/400,acceleration(b)/19,handling(b)/1.44f,braking(b)/24};
-        for(int i=0;i<4;i++){
-            float x=533+i*171;
-            text(x,690,i?names[i]:fmt("%d KM/H",int(topSpeed(b))),12);
-            box(x-3,718,141,10,blue,.72f,2);
-            box(x-3,718,141*clamp(stats[i]),10,mint,1,2);
-        }
-    }
-    void mainMenu(Game& g){
-        // Keep the live sunrise and car visible to the right of the navigation.
-        box(-182,0,594,800,ink,.88f,121);
-        box(414,0,4,800,pink,.97f,121);
-        box(425,0,1.5f,800,white,.49f,121);
-        logo(65,49,1.22f);
-        text(126,58,"SAKURA QUAY    /    JAPAN",11,mint,0,0,1.42f);
-        title(57,110,"KAZE",99,white);
-        title(93,220,"DRIVE",74,pink);
-        for(int i=0;i<3;i++)box(63+i*6,229,4,59,pink,.6f+.13f*i,9);
-        const char* names[]={g.hasProgress?"CONTINUE":"START DRIVING","SUNRISE DRIVE","GARAGE","ISLAND MAP","CONTROLS","SETTINGS","QUIT"};
-        for(int i=0;i<7;i++){
-            int y=336+i*48;bool selected=i==g.titleRow;
-            if(selected){
-                box(48,y,337,43,mint,1,7);
-                text(345,y+12,">",17,ink,1);
-            }
-            text(72,y+12,names[i],19,selected?ink:white,1,0,.81f);
-        }
-        keycap(57,706,pad?"A":"ENTER","SELECT",mint);
-        keycap(215,706,pad?"D-PAD":"ARROWS","MOVE");
-        text(58,764,"KAZE DRIVE    /    04",10,faint,0,0,1.2f);
-        box(914,696,326,75,ink,.87f,11);
-        text(949,712,"YOUR CAR",10,faint,0,0,1.1f);
-        text(945,734,g.car.model().name,20,white,1);
-        text(1215,736,money(g.user.wallet),14,gold,0,1);
-    }
     void finishBanner(Game& g){
         auto& f=g.finish;
         float age=f.age;
@@ -303,108 +234,6 @@ struct Hud {
         keycap(x+17,443,pad?"Y":"J","REPLAY",mint);
         keycap(x+173,443,pad?"B":"ESC","HIDE");
         box(x,490,318*(1-age/11),3,mint);
-    }
-    void pause(Game& g){
-        box(0,0,1280,800,ink,.5f);
-        box(-110,0,562,800,ink,.94f,100);logo(50,43,1.47f);
-        title(119,36,"PAUSED",44);
-        text(49,105,fmt("ISLAND STAMPS   %d / %d      BEST DRIFT   %d",g.collected(),stampCount,g.user.resume.driftBest),11,mint);
-        const char* choices[]={"RESUME","CONTROLS","SETTINGS","VOLUME","RADIO","FPS COUNTER","TIME OF DAY","WEATHER",
-                               "ABANDON EVENT","SAVE GAME","SUNRISE HERE","MAIN MENU","DISPLAY","SAVE & QUIT"};
-        for(int i=0;i<14;i++){
-            bool sel=g.menu==i;int y=136+40*i;
-            bool disable=(i==8&&g.activity==ROAM)||((i==6||i==7||i==10)&&g.activity!=ROAM);
-            V color=disable?blue:sel?ink:white;
-            box(45,y,385,37,sel?mint:panel,1,6);
-            text(64,y+11,choices[i],14,color,1);
-            string value;
-            if(i==2)value=qualityNames[g.user.quality];
-            if(i==3)value=fmt("%d",g.user.volume);
-            if(i==4)value=stations[g.user.music];
-            if(i==5)value=g.user.showFPS?"ON":"OFF";
-            if(i==6)value=fmt("%02d:%02d",int(g.timeOfDay),int(modulo(g.timeOfDay,1)*60));
-            if(i==7)value=g.rain>.2f?"RAIN":g.mist>.2f?"CLOUDY":"CLEAR";
-            if(!value.empty())text(410,y+12,"< "+value+" >",11,color,0,1);
-        }
-        keycap(49,714,pad?"A":"ENTER","SELECT",mint);
-        keycap(239,714,pad?"B":"ESC","RESUME");
-        text(50,762,pad?"L3   SAVE GAME":"F5   SAVE GAME",10,faint,0,0,.8f);
-    }
-    #include "hud_settings.hpp"
-    void display(Game& g){
-        const auto& d=g.display;
-        box(0,0,1280,800,ink,.68f);
-        box(253,164,748,459,ink,.95f,29);
-        logo(314,206,1.31f);title(387,196,"DISPLAY",45);
-        if(d.confirm>0){
-            title(640,312,"KEEP THESE SETTINGS?",38,white,.5f);
-            text(640,390,fmt("Restoring previous display in %d seconds",int(ceilf(d.confirm))),15,gold,0,.5f);
-            box(330,452,605,5,panel);box(330,452,605*d.confirm/12,5,mint);
-            keycap(331,521,pad?"A":"ENTER","KEEP",mint);
-            keycap(631,521,pad?"B":"ESC","RESTORE");
-            return;
-        }
-        const char* labels[]={"SCREEN MODE","RESOLUTION","APPLY"};
-        for(int i=0;i<3;i++){
-            bool sel=i==d.row;float y=285+i*67;
-            box(316,y,638,56,sel?mint:panel,1,6);
-            text(338,y+19,labels[i],17,sel?ink:white,1);
-            string value;
-            if(!i)value=d.edit.windowed?"WINDOWED":"FULLSCREEN";
-            if(i==1)value=d.edit.w?fmt("%d x %d",d.edit.w,d.edit.h):fmt("NATIVE   %d x %d",d.desktop.w,d.desktop.h);
-            if(i<2)text(931,y+19,"<   "+value+"   >",15,sel?ink:white,0,1);
-        }
-        text(325,499,d.failed?"This mode is unavailable. Try a different resolution.":"Apply to preview for 12 seconds. Confirm to save.",13,d.failed?pink:faint);
-        keycap(323,553,pad?"A":"ENTER","SELECT",mint);
-        keycap(551,553,pad?"D-PAD":"ARROWS","CHANGE");
-        keycap(795,553,pad?"B":"ESC","BACK");
-    }
-    void controls(){
-        box(0,0,1280,800,ink,.96f);
-        logo(85,67,1.53f);title(162,56,"DRIVER GUIDE",48);
-        text(91,152,"ACTION",12,mint);text(591,152,"CONTROLLER",12,mint);text(939,152,"KEYBOARD",12,mint);
-        const char* hints[][3]={
-            {"Accelerate   /   brake and reverse","RT   /   LT","W   /   S"},
-            {"Steer   /   look around","Left stick   /   Right stick","A  D   /   Q E I K"},
-            {"Tap while turning, then power out to drift","A","Space"},
-            {"Hold for slow motion and tighter steering","RB","Shift"},
-            {"Reset on road   /   change camera","LB   /   Right stick click","R   /   C"},
-            {"Enter or locate a tuning garage","X","G"},
-            {"Island map   /   focus parking","View   /   X","M   /   G"},
-            {"Map cursor   /   zoom","Left stick   /   LB RB","WASD   /   Q E"},
-            {"Enter a race at the roadside start","X","G   /   Enter"},
-            {"Start work in a taxi, bus or refuse truck","Y","J"},
-            {"Pause, settings or abandon event","Menu","Esc"},
-            {"Navigate menus   /   change values","D-pad up down   /   left right","Arrow keys"},
-            {"Select   /   back","A   /   B","Enter   /   Esc"},
-            {"Quick save   /   change radio station","L3   /   D-pad Left","F5   /   T"}
-        };
-        for(int i=0;i<14;i++){
-            int y=183+i*34;
-            if(i%2==0)box(80,y-10,1120,34,panel);
-            text(91,y,hints[i][0],13);text(591,y,hints[i][1],13,gold);text(939,y,hints[i][2],13);
-        }
-        text(91,675,"Stop inside a gold ring to serve passengers or load bins. Drive through the green gates in order to race.",13,faint);
-        keycap(91,728,pad?"B":"ESC","BACK",mint);
-    }
-    void result(Game& g){
-        bool race=g.activity==RACING;
-        box(0,0,1280,800,ink,.48f);
-        box(294,164,659,463,ink,.96f,63);
-        box(357,164,659,9,pink,1,1);
-        text(650,213,race?g.race().name:jobNames[g.user.car-TAXI],16,mint,0,.5f,1.9f);
-        string label=race?fmt("%d%s PLACE",g.place,g.place==1?"ST":g.place==2?"ND":g.place==3?"RD":"TH"):"JOB COMPLETE";
-        title(647,259,label,64,white,.5f);
-        string status;
-        if(race)status=string(difficulties[g.user.difficulty])+"     /     "+elapsed(g.timer);
-        else if(g.user.car==BUS)status=fmt("%d PASSENGERS   X   300 YEN",g.job.delivered);
-        else if(g.user.car==TRUCK)status=fmt("%d BINS   X   850 YEN",g.job.delivered);
-        else status="FARE TIME   "+elapsed(g.job.clock);
-        text(643,351,status,14,faint,0,.5f,1);
-        text(640,408,g.earned?"+ "+money(g.earned):"NO PAYOUT",32,gold,1,.5f);
-        text(638,464,"BALANCE    "+money(g.user.wallet),14,white,0,.5f);
-        keycap(407,547,pad?"A":"ENTER",race?"RACE AGAIN":"NEXT JOB",mint);
-        keycap(679,547,pad?"B":"ESC","FREE ROAM");
     }
     void draw(Game& g,Renderer& renderer,float fps){
         pad=g.gamepad;

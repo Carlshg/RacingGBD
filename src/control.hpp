@@ -1,10 +1,15 @@
 #pragma once
-#include "simulation.hpp"
-enum Command {ACCEPT,CANCEL,UP,DOWN,LEFT,RIGHT,GARAGE_KEY,MAP_KEY,JOB_KEY,RESET_KEY,CAMERA_KEY,MENU_KEY,GUIDE_KEY,SAVE_KEY,RADIO_KEY,PREVIOUS_TAB,NEXT_TAB};
+#include "menu_layout.hpp"
+enum Command {ACCEPT,CANCEL,UP,DOWN,LEFT,RIGHT,GARAGE_KEY,MAP_KEY,JOB_KEY,RESET_KEY,CAMERA_KEY,MENU_KEY,GUIDE_KEY,SAVE_KEY,RADIO_KEY,PREVIOUS_TAB,NEXT_TAB,SETTINGS_KEY};
 void command(Game& g,Command key){
     auto& user=g.user;
     int x=(key==RIGHT)-(key==LEFT),y=(key==DOWN)-(key==UP);
     bool confirm=key==ACCEPT,back=key==CANCEL||key==MENU_KEY;
+    if(key==SETTINGS_KEY){
+        if(g.mode==SETTINGS){g.mode=g.optionsBack;g.save();}
+        else if(g.mode==DRIVE||g.mode==PAUSE||g.mode==TITLE)g.settings();
+        return;
+    }
     if(key==SAVE_KEY&&(g.mode==DRIVE||g.mode==PAUSE)){g.save();return;}
     if(key==RADIO_KEY&&g.mode==DRIVE){
         user.music=cycle(user.music+1,4);g.message(string("RADIO   /   ")+stations[user.music]);
@@ -138,38 +143,34 @@ void command(Game& g,Command key){
         }
         break;
     }
-    case PAUSE:
+    case PAUSE:{
         if(back){g.mode=DRIVE;break;}
-        g.menu=cycle(g.menu+y,14);
-        while(y&&((g.menu==8&&g.activity==ROAM)||((g.menu==6||g.menu==7||g.menu==10)&&g.activity!=ROAM)))
-            g.menu=cycle(g.menu+y,14);
-        if(x||confirm){
-            int step=x?x:1;
-            switch(g.menu){
-            case 0:if(confirm)g.mode=DRIVE;break;
-            case 1:if(confirm){g.mode=HELP;g.back=PAUSE;}break;
-            case 2:if(confirm){g.settings();return;}user.adjustGraphics(0,step);break;
-            case 3:user.volume=cycle(user.volume+step,11);break;
-            case 4:user.music=cycle(user.music+step,4);break;
-            case 5:user.showFPS=!user.showFPS;break;
-            case 6:if(g.activity==ROAM)g.timeOfDay=modulo(g.timeOfDay+step*3+24,24);break;
-            case 7:if(g.activity==ROAM){
-                int cur=g.rain>.2f?2:g.mist>.2f?1:0;
-                int next=cycle(cur+step,3);
-                g.weather=next==0?0:next==1?80:124;g.mist=next!=0;g.rain=next==2;
-            }break;
-            case 8:if(confirm&&g.activity!=ROAM)g.finishActivity();break;
-            case 9:if(confirm)g.save();return;
-            case 10:if(confirm&&g.activity==ROAM){g.sunrise(false);g.mode=DRIVE;}break;
-            case 11:if(confirm){
-                g.save();g.finishActivity();g.mode=TITLE;g.titleRow=0;g.titleTime=0;
-            }return;
-            case 12:if(confirm){g.display.begin();g.back=PAUSE;g.mode=DISPLAY;}return;
-            case 13:if(confirm)g.quit=true;break;
-            }
-            g.save();
+        if(key==JOB_KEY){g.settings();break;}
+        if(key==GUIDE_KEY){g.mode=HELP;g.back=PAUSE;break;}
+        g.menu=cycle(g.menu+y,Menu::rows(g));
+        if(!x&&!confirm)break;
+        int step=x?x:1;
+        switch(Menu::item(g,g.menu)){
+        case Menu::RESUME:if(confirm)g.mode=DRIVE;break;
+        case Menu::OPTIONS:g.settings();break;
+        case Menu::GUIDE:if(confirm){g.mode=HELP;g.back=PAUSE;}break;
+        case Menu::SAVE:if(confirm)g.save();break;
+        case Menu::CLOCK:
+            g.timeOfDay=modulo(g.timeOfDay+step*3+24,24);g.save();break;
+        case Menu::WEATHER:{
+            int cur=g.rain>.2f?2:g.mist>.2f?1:0;
+            int next=cycle(cur+step,3);
+            g.weather=next==0?0:next==1?80:124;g.updateWeather();g.save();break;
+        }
+        case Menu::DAWN:if(confirm){g.sunrise(false);g.mode=DRIVE;g.save();}break;
+        case Menu::ABANDON:if(confirm)g.finishActivity();break;
+        case Menu::HOME:if(confirm){
+            g.save();g.finishActivity();g.mode=TITLE;g.titleRow=0;g.titleTime=0;
+        }break;
+        case Menu::QUIT:if(confirm)g.quit=true;break;
         }
         break;
+    }
     case DISPLAY:{
         auto& d=g.display;
         if(d.confirm>0){
@@ -191,7 +192,7 @@ void command(Game& g,Command key){
     }
 }
 enum Scan {A=4,C=6,D=7,E=8,G=10,I=12,J=13,K=14,M=16,N=17,Q=20,R=21,S=22,W=26,ENTER=40,ESC=41,
-           SPACE=44,F1=58,F5=62,F11=68,T=23,AR=79,AL=80,AD=81,AU=82,LSHIFT=225,RSHIFT=229};
+           SPACE=44,F1=58,F2=59,F5=62,F11=68,T=23,AR=79,AL=80,AD=81,AU=82,LSHIFT=225,RSHIFT=229};
 struct Controls {
     SDL_GameController* pad=nullptr;
     SDL_Window* window=nullptr;
@@ -213,7 +214,7 @@ struct Controls {
     void keyboard(Game& g,int code){
         static const std::pair<int,Command> keys[]={
             {ESC,MENU_KEY},{N,CANCEL},{ENTER,ACCEPT},{AU,UP},{AD,DOWN},{AR,RIGHT},{AL,LEFT},
-            {F5,SAVE_KEY},{T,RADIO_KEY},{G,GARAGE_KEY},{M,MAP_KEY},{J,JOB_KEY},{C,CAMERA_KEY},{R,RESET_KEY},{F1,GUIDE_KEY}};
+            {F2,SETTINGS_KEY},{F5,SAVE_KEY},{T,RADIO_KEY},{G,GARAGE_KEY},{M,MAP_KEY},{J,JOB_KEY},{C,CAMERA_KEY},{R,RESET_KEY},{F1,GUIDE_KEY}};
         if(g.mode==MAP||g.mode==SETTINGS){
             if(code==Q||code==45){command(g,PREVIOUS_TAB);return;}
             if(code==E||code==46){command(g,NEXT_TAB);return;}
@@ -278,6 +279,11 @@ struct Controls {
         if(window)SDL_GetWindowSize(window,&w,&h);
         auto& map=g.atlas;
         if(evt.type==0x403){
+            if(g.mode!=MAP){
+                int y=evt.wheel.y*(evt.wheel.direction==1?-1:1);
+                if(y&&(g.mode==GARAGE||g.mode==SETTINGS||g.mode==DISPLAY||g.mode==EVENT))command(g,y>0?LEFT:RIGHT);
+                return;
+            }
             int delta=evt.wheel.y*(evt.wheel.direction==1?-1:1);
             if(delta)map.magnify(g.map,delta>0?1:-1);
             return;
@@ -285,6 +291,64 @@ struct Controls {
         bool motion=evt.type==0x400;
         V p=motion?uiCoordinates(evt.motion.x,evt.motion.y,w,h):uiCoordinates(evt.mouse.x,evt.mouse.y,w,h);
         if(!motion&&evt.mouse.button==3){command(g,CANCEL);return;}
+        if(!motion&&evt.mouse.button!=1)return;
+        auto click=[&](Menu::Rect r){return !motion&&r.has(p);};
+        auto rows=[&](int count,int& selected,Menu::Rect (*rect)(int)){
+            for(int i=0;i<count;i++){
+                auto r=rect(i);
+                if(!r.has(p))continue;
+                selected=i;
+                if(motion)return;
+                bool edit=g.mode==GARAGE||(g.mode==DISPLAY&&i<2)||
+                    (g.mode==SETTINGS&&!(g.options.page==1&&!i)&&!(g.options.page==2&&i==4));
+                if(g.mode==PAUSE){
+                    auto item=Menu::item(g,i);
+                    edit=item==Menu::CLOCK||item==Menu::WEATHER;
+                }
+                command(g,edit?(r.previous(p)?LEFT:RIGHT):ACCEPT);
+                return;
+            }
+        };
+        if(g.mode!=TITLE&&click(Menu::back)){command(g,CANCEL);return;}
+        switch(g.mode){
+        case TITLE:
+            if(click(Menu::accept))command(g,ACCEPT);
+            else rows(7,g.titleRow,Menu::title);
+            return;
+        case PAUSE:
+            if(click(Menu::shortcut))command(g,SETTINGS_KEY);
+            else if(click(Menu::accept))command(g,ACCEPT);
+            else rows(Menu::rows(g),g.menu,Menu::pause);
+            return;
+        case SETTINGS:
+            for(int i=0;i<3;i++)if(click(Menu::tab(i))){g.options={i,0};return;}
+            if(click(Menu::accept))command(g,ACCEPT);
+            else rows(g.options.rows(),g.options.row,Menu::setting);
+            return;
+        case GARAGE:
+            if(click(Menu::accept))command(g,ACCEPT);
+            else rows(PARTS,g.row,Menu::part);
+            return;
+        case DISPLAY:
+            if(g.display.confirm>0){
+                if(click(Menu::keep))command(g,ACCEPT);
+                else if(click(Menu::restore))command(g,CANCEL);
+            }else if(click(Menu::accept))command(g,ACCEPT);
+            else rows(3,g.display.row,Menu::display);
+            return;
+        case EVENT:
+            for(int i=0;i<3;i++)if(click(Menu::difficulty(i))){g.user.difficulty=i;g.save();return;}
+            [[fallthrough]];
+        case RESULT:
+            if(click(Menu::start))command(g,ACCEPT);
+            else if(click(Menu::leave))command(g,CANCEL);
+            return;
+        case MAP:
+            if(click({603,738,224,48})){command(g,GARAGE_KEY);return;}
+            if(click({836,738,168,48})){command(g,RESET_KEY);return;}
+            break;
+        default:return;
+        }
         if(!motion&&evt.mouse.button==1&&p.x>=42&&p.x<=390){
             if(p.y>=373&&p.y<=409)command(g,ACCEPT);
             if(p.y>=414&&p.y<=454)command(g,JOB_KEY);
@@ -302,7 +366,7 @@ struct Controls {
         SDL_Event evt{};
         while(SDL_PollEvent(&evt)){
             if(evt.type==0x100)g.quit=true;
-            if(g.mode==MAP&&(evt.type==0x400||evt.type==0x401||evt.type==0x403)){
+            if(g.mode!=DRIVE&&(evt.type==0x400||evt.type==0x401||evt.type==0x403)){
                 g.gamepad=false;usingMouse=true;mouse(g,evt);continue;
             }
             if(evt.type==0x200&&evt.window.event==13&&g.mode==DRIVE){g.mode=PAUSE;g.menu=0;}
@@ -332,7 +396,7 @@ struct Controls {
         look=clamp(axis(2)+k[E]-k[Q],-1,1);
         pitch=clamp(k[I]-k[K]-axis(3),-1,1);
         if(g.gamepad)usingMouse=false;
-        bool wantMouse=g.mode==MAP&&usingMouse;
+        bool wantMouse=g.mode!=DRIVE&&usingMouse;
         if(wantMouse!=showMouse){SDL_ShowCursor(wantMouse);showMouse=wantMouse;}
         bool hand=k[SPACE]||tapHand||((held&1)&&!blockHand);
         // A gentle center gives precise corrections without sacrificing full lock.

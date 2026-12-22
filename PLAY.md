@@ -6,20 +6,20 @@ Choose **Start Driving** at the main menu to begin in Sakura Quay with a Kaze RS
 
 1. On a 64-bit Windows 10 or 11 PC, extract the full ZIP to a folder you can write to.
 2. Open **KazeDrive** and run **KazeDrive.exe**. Keep the included SDL2.dll and assets folder beside the executable. This test build is unsigned.
-3. Use the arrow keys to navigate, Enter to select and Esc to go back. A controller also works. The game requires an OpenGL 3.3 graphics driver.
+3. Click a menu item or use the arrow keys and Enter. Right-click or press Esc to go back. A controller also works. The game requires an OpenGL 3.3 graphics driver.
 
 ## Launch on Steam Deck
 
 1. Switch to Desktop Mode. Extract the entire Linux archive, for example into a Games folder in your home directory. Keep the executable and the assets folder together.
 2. Run `kaze-drive` to play. If your extractor removed its execution permission, open its properties in Dolphin and enable **Is executable** in Permissions.
 3. For Gaming Mode, add the executable to Steam as a non-Steam game. Leave forced compatibility tools off. Use a standard gamepad layout with analog triggers. Set the display to 1280 × 800.
-4. Launch from Steam. Press Menu and open Controls for the in-game guide. For frame rates, enable FPS Counter in the same pause menu.
+4. Launch from Steam. Press Menu and open Controls for the in-game guide. To show your frame rate, press Menu, then Y, then RB. Turn on **FPS Counter** in Display.
 
 The executable targets x86-64 Linux. It uses SDL2, desktop OpenGL 3.3, the GNU C++ runtime and zlib. It runs offline and launches fullscreen. To launch in a window, add `--windowed` to the launch options.
 
 ## Choose a resolution
 
-Open **Settings** from the main menu or Pause. Switch to **Display** with RB or E and choose **Screen Mode & Resolution**. Pause also has a direct Display shortcut. Use Left and Right on **Screen Mode** and **Resolution**. Fullscreen offers **Native** for a borderless desktop view and the modes reported by your monitor. Windowed offers common sizes up to your desktop resolution. Select **Apply**, then press Enter or A within 12 seconds to save. Esc or B restores the old settings. The preview also reverts automatically if you wait.
+Open **Settings** from the main menu, press **Y** in Pause or use **F2** while driving. Switch to **Display** with RB or E and choose **Screen Mode & Resolution**. Use Left and Right on **Screen Mode** and **Resolution**. Fullscreen offers **Native** for a borderless desktop view and the modes reported by your monitor. Windowed offers common sizes up to your desktop resolution. Select **Apply**, then press Enter or A within 12 seconds to save. Esc or B restores the old settings. The preview also reverts automatically if you wait.
 
 F11 switches modes for this session. To recover from a display problem, start with `KazeDrive.exe --windowed` on Windows or `./kaze-drive --windowed` on Linux and select Settings → Display again.
 
@@ -52,7 +52,8 @@ F11 switches modes for this session. To recover from a display problem, start wi
 | Quick save | Click left stick | F5 |
 | Change radio station | D-pad Left | T |
 | Start work | Y | J |
-| Pause and settings | Menu | Esc |
+| Pause | Menu | Esc |
+| Open Settings while playing | Menu, then Y | F2 or Esc, then Settings |
 | Select row or event | D-pad or left stick Up and Down | Up and Down |
 | Change item or difficulty | D-pad Left and Right | Left and Right |
 | Accept | A | Enter |
@@ -66,6 +67,12 @@ For a clean corner, brake before the turn and ease onto the throttle as you stra
 To drift, enter a bend above 31 km/h, steer and **tap A or Space**. Leave the throttle on and keep some steering input to hold the slide. You can also tap the brake while accelerating into a bend. Countersteer, straighten the wheel or lift to recover grip. The brush strokes and tire marks follow the rear wheels. Chain slides less than 1.35 seconds apart to build a score. Pause shows your best.
 
 Hold RB or Shift to use Focus. A full meter lasts about 8.7 seconds. The world runs at 23.5% speed, the tires grip and the car turns more sharply. Release the button to recharge. Drifting helps recharge it faster.
+
+## Contact on the road and off it
+
+A sideswipe can move you across a lane while preserving much of your forward speed. A hit near a bumper can spin a car. Keep steering through the contact and ease off the throttle if the rear steps out. Buses and refuse trucks are much harder to push than hatchbacks. Parked cars can be nudged out of a bay and their brakes will slow them down again.
+
+Bushes, bamboo and saplings bend as you pass and take a little speed off. A glancing impact can deflect you around a mature tree. Hitting a trunk head-on can still stop the car.
 
 ## Using the island map
 
@@ -138,13 +145,15 @@ The total includes the car if unowned, any finish changes and all new upgrade st
 
 Use **Save Game** in Pause, click the left stick or press F5. The game also saves automatically about every 45 seconds of driving, when you quit, and after purchases, payments, stamps, results and settings changes. **Continue** restores your free-roam position, heading, car, camera, time and weather. It keeps your wallet, builds, job counts, stamps and records. An unfinished race or shift returns you to the last saved free-roam position.
 
-The game reads all three earlier save formats and stores your current parking floor or ramp. Your first save in this version upgrades the profile. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
+The game reads all four earlier save formats, including version 4 Custom graphics settings, and stores your current parking floor or ramp. Your first save in this version upgrades the profile. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
 
 On Windows the save is normally in `%APPDATA%\KazeDrive\KazeDrive\driver.bin`. On Linux the default is `~/.local/share/KazeDrive/KazeDrive/driver.bin`, with SDL following XDG_DATA_HOME if set. To transfer progress manually, close the game on both machines, back up any existing saves and copy driver.bin into the target save folder. Screen settings carry over too. Use Native when changing monitors.
 
 ## Graphics and controls
 
-Open **Settings** in the main menu or Pause and use LB and RB or Q and E to change tabs. Move up and down to select a row. Change it with Left and Right. Back saves the settings.
+Open **Settings** in the main menu or Pause. In a race or job the timer stops while the menu is open. Use **LB / RB** or **Q / E** to change tabs. Move up and down to select a row. Change it with Left and Right. You can also click a tab, click a value or turn the mouse wheel. **Save & Back** returns to the previous screen. Race difficulty is locked while an event is active.
+
+For a first run on Deck, try **Extreme** at 1280 × 800. Set Weather to Rain in Pause and drive past the lit buildings in Hikari City. If the frame rate dips, change **Wet Reflections** from Live to High or lower Render Scale to 125%. Deck is still the default for new saves.
 
 | Preset | Rendering |
 |---|---|
@@ -152,10 +161,11 @@ Open **Settings** in the main menu or Pause and use LB and RB or Q and E to chan
 | Deck | 100% scale, 1,120 m range and soft shadows. Adaptive quality reduces detail, shadows and then 3D resolution if performance drops. |
 | High | 100% scale, 1,510 m range, more detail, stronger light glow, reflections and particles |
 | Ultra | 125% scale, 2,000 m range and a 4,096 × 4,096 shadow map |
+| Extreme | 150% scale, 2,600 m range, 730 m scenery detail, live wet-road reflections and extra particles |
 | Custom | Adjust any graphics row to copy the active preset into Custom. Switching to a preset and back preserves your custom values. |
 
-Render scale changes the 3D scene from 70% to 150%. The HUD stays at display resolution. Higher scales need more GPU time. Use Display for resolution, field of view, impact shake and the FPS counter. Driving & Audio includes stick response, volume, radio, race difficulty and the control guide.
+Render scale changes the 3D scene from 70% to 175%. The HUD stays at display resolution. Higher scales need more GPU time. Use Display for resolution, field of view, impact shake and the FPS counter. Driving & Audio includes stick response, volume, radio, race difficulty and the control guide.
 
-Use `--fast` for a lower-load launch. Pause lets you change time and weather in free roam. D-pad Left or T cycles through Neon FM, Coast FM, Summit FM and Off. The three stations use original synthesized music. To listen to your own music, turn the radio off and play audio in a separate app. Engine and tire sounds stay on.
+Use `--fast` for a lower-load launch. Add `--extreme` to the benchmark command to measure the highest preset. Pause lets you change time and weather in free roam. D-pad Left or T cycles through Neon FM, Coast FM, Summit FM and Off. The three stations use original synthesized music. To listen to your own music, turn the radio off and play audio in a separate app. Engine and tire sounds stay on.
 
 Run `./kaze-drive --benchmark --windowed` in a terminal to measure three 1280 × 800 rendering runs. It prints average fps, 99th-percentile frame time and worst frame time. At 60 fps each frame has about 16.67 ms. The benchmark uses scripted camera positions without adaptive reductions and does not change saves. Check sustained gameplay on the actual device as well.

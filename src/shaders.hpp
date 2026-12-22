@@ -18,10 +18,35 @@ void uniform(u32 p,const char* name,float x){glUniform1f(glGetUniformLocation(p,
 void uniform(u32 p,const char* name,int x){glUniform1i(glGetUniformLocation(p,name),x);}
 void uniform(u32 p,const char* name,V v){glUniform3f(glGetUniformLocation(p,name),v.x,v.y,v.z);}
 void uniform(u32 p,const char* name,Mat m){glUniformMatrix4fv(glGetUniformLocation(p,name),1,0,m.a);}
-const char* shadowVS=R"(#version 330 core
+const string plantMotion=R"(#version 330 core
 layout(location=0) in vec3 p;
+layout(location=1) in vec4 normalMat;
+layout(location=3) in vec2 st;
+uniform vec3 car,dir,dimensions;
+uniform float time;
+vec3 wind(){
+    if(normalMat.w<20.5)return p;
+    vec3 v=p;
+    vec2 delta=p.xz-car.xz;
+    float dist=dot(delta,delta);
+    if(dist>160000.)return p;
+    float sway=sin(p.x*.31+p.z*.17+time*1.63)+.46*sin(time*3.1+p.z*.54);
+    v.xz+=vec2(.024,.012)*sway*min(8.,st.x)*(1.-smoothstep(60000.,160000.,dist));
+    if(normalMat.w>21.5 && dist<80. && abs(p.y-car.y-st.x)<2.){
+        vec2 lateral=vec2(-dir.z,dir.x);
+        float side=dot(delta,lateral);
+        vec2 gap=abs(vec2(side,dot(delta,dir.xz)))-dimensions.xy;
+        float touch=1.-smoothstep(-.2,1.3,max(gap.x,gap.y));
+        float bend=touch*smoothstep(.0,1.3,st.x);
+        v.xz+=lateral*sign(side)*bend*1.28;
+        v.y-=min(1.7,st.x)*bend*.8;
+    }
+    return v;
+}
+)";
+const string shadowVS=plantMotion+R"(
 uniform mat4 light;
-void main(){gl_Position=light*vec4(p,1);}
+void main(){gl_Position=light*vec4(wind(),1);}
 )";
 const char* shadowFS=R"(#version 330 core
 void main(){}
@@ -67,11 +92,8 @@ void main(){
     finalSky=mix(finalSky,vec3(1.,.995,.79),disc*(1.-haze*.9)*(1.-night));
     outColor=vec4(finalSky,1);
 })";
-const char* sceneVS=R"(#version 330 core
-layout(location=0) in vec3 p;
-layout(location=1) in vec4 normalMat;
+const string sceneVS=plantMotion+R"(
 layout(location=2) in vec4 rgba;
-layout(location=3) in vec2 st;
 out vec3 pos;
 flat out vec3 n;
 flat out int kind;
@@ -79,11 +101,11 @@ out vec4 tint,shadow;
 out vec2 uv;
 uniform mat4 camera,light;
 void main(){
-    kind=int(normalMat.w);
-    pos=p;n=normalMat.xyz/126.;
+    kind=int(normalMat.w>20.5?st.y:normalMat.w);
+    pos=wind();n=normalMat.xyz/126.;
     uv=st;tint=rgba;
-    shadow=light*vec4(p,1);
-    gl_Position=camera*vec4(p,1);
+    shadow=light*vec4(pos,1);
+    gl_Position=camera*vec4(pos,1);
 })";
 const char* sceneFS=R"(#version 330 core
 in vec3 pos;
@@ -95,6 +117,8 @@ out vec4 outColor;
 uniform sampler2D type;
 uniform sampler2DShadow depths;
 uniform sampler2D lightMap;
+uniform sampler2D puddles;
+uniform vec3 wetSurface;
 uniform vec3 beam;
 uniform float lamps,polish;
 uniform vec3 otherPos[4],otherDir[4];
@@ -102,6 +126,7 @@ uniform vec3 eye,lightDir,horizon,zenith,car,dir,under,dimensions;
 uniform float night,time,haze,rain,dusk,viewRange,shadows,focus;
 float hash(vec2 v){vec3 p=fract(v.xyx*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 void main(){
+    if(wetSurface.x<0. && (pos.y<wetSurface.z+.12 || kind==1 || kind==9))discard;
     if(kind==20){
         float r=dot(uv,uv);
         float spread=exp(-r*4.8)*.26+exp(-r*27.)*.52;
@@ -169,6 +194,19 @@ void main(){
                 vec2 smear=pos.xz+look.xz*(2.+rough*1.6);
                 color+=texture(lightMap,smear/4096.+.5).rgb*evening*(.14+rain*.34)*(.87+.26*rough);
                 color+=vec3(1.,.38,.14)*pow(reflection,26.)*dusk*(.32+.6*rain);
+                if(wetSurface.x>0. && d<92.){
+                    // Bound the mirror to nearly level, wet asphalt. Perturb
+                    // the image vertically to break it into rain streaks.
+                    vec2 st=gl_FragCoord.xy*wetSurface.xy;
+                    float nearPlane=1.-smoothstep(.15,.83,abs(pos.y-wetSurface.z));
+                    float stripe=hash(floor(pos.xz*vec2(16.,21.)))-.5;
+                    st+=vec2(stripe*.003,(rough-.5)*.021);
+                    vec2 dy=vec2(0.,.004+abs(stripe)*.018);
+                    vec4 mirror=texture(puddles,st)*.50+
+                        (texture(puddles,st-dy)+texture(puddles,st+dy))*.25;
+                    float strength=nearPlane*wet*(.66-.22*rough)*(1.-smoothstep(50.,92.,d));
+                    color=color*(1.-strength*mirror.a)+mirror.rgb*strength*(1.+night*.22);
+                }
                 if(d<105.&&rain+interior>0.){
                     vec2 offset=look.xz*(.6+rough*2.);
                     vec3 streak=texture(lightMap,(smear+offset*2.)/4096.+.5).rgb;
@@ -183,8 +221,15 @@ void main(){
         }
         vec2 box=abs(local)-dimensions.xy;
         float dist=length(max(box,0.));
-        color*=.35+.65*smoothstep(-.09,.75,dist);
-        color+=under*(1.-smoothstep(0.,1.14,dist))*(.175+.76*night)*smoothstep(-.2,.04,max(box.x,box.y));
+        float contact=1.-smoothstep(.55,2.4,abs(delta.y));
+        color*=1.-.65*contact*(1.-smoothstep(-.09,.75,dist));
+        color+=contact*under*(1.-smoothstep(0.,1.14,dist))*(.175+.76*night)*smoothstep(-.2,.04,max(box.x,box.y));
+        if(d<80. && shadows>1.5)for(int j=0;j<4;j++){
+            vec3 diff=pos-otherPos[j];
+            vec2 nearCar=abs(vec2(dot(diff,vec3(-otherDir[j].z,0.,otherDir[j].x)),dot(diff,otherDir[j])));
+            float gap=length(max(vec2(0.),nearCar-vec2(.81,1.87)));
+            color*=1.-.48*(1.-smoothstep(.0,.68,gap))*(1.-smoothstep(.38,1.25,abs(diff.y)));
+        }
         if(local.y<0.)color+=vec3(1.,.012,.045)*(.17+evening)*exp(-abs(box.y)*(.9-.42*rain)-abs(abs(local.x)-.68)*2.7)*(.48+1.32*lamps);
     }
     if(kind==2){
