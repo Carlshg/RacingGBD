@@ -140,19 +140,40 @@ struct Hud {
             arc(center,r,1.8f,0,tau,white,.38f);
         }
         for(auto& s:g.map.segments)segment(proj(s.a),proj(s.b),big?2.45f:5.7f,big?blue:faint,big?1:.75f);
-        if((big&&g.shopMap)||(!big&&g.tracked>=0)){
+        if((big&&(g.shopMap||g.places))||(!big&&(g.tracked>=0||g.activity==WORKING))){
             const auto& route=big?previewRoute:g.guidance;
             for(size_t i=1;i<route.points.size();i++){
                 if(!big&&route.dist[i]<g.routeProgress)continue;
                 V a=route.points[i-1];
                 if(!big&&route.dist[i-1]<g.routeProgress)a=route.atDistance(g.routeProgress);
-                segment(proj(a),proj(route.points[i]),big?5.f:6.f,mint);
+                segment(proj(a),proj(route.points[i]),big?5.f:6.f,g.activity==WORKING?gold:mint);
             }
         }else if(big||g.activity==RACING){
             auto& route=g.race().path;
             for(size_t i=1;i<route.points.size();i++)segment(proj(route.points[i-1]),proj(route.points[i]),big?5:6,mint);
         }
-        if(big||g.activity==ROAM)for(int i=0;i<workshopCount;i++){
+        if(big&&g.places){
+            for(int i=0;i<stampCount;i++){
+                V a=proj(stamps[i].p);
+                V you=proj(g.car.p);
+                if(len(a-you)<23){
+                    a=you+xy(31,0);line(you,a,2,gold);
+                }
+                bool selected=g.selectedPlace==i;
+                float size=selected?16:11;
+                circle(a,size+2,ink);
+                circle(a,size,selected?mint:g.visited(i)?blue:gold);
+                text(a.x,a.y-5,fmt("%d",i+1),10,(selected||!g.visited(i))?ink:white,0,.5f);
+            }
+        }else if(!big&&g.activity==ROAM){
+            for(int i=0;i<stampCount;i++){
+                V a=proj(stamps[i].p);
+                if(!(g.user.resume.stamps&(1<<i))&&len(a-center)<r-7){
+                    circle(a,6.8f,ink);circle(a,5.5f,gold);circle(a,2,ink);
+                }
+            }
+        }
+        if(!g.places&&(big||g.activity==ROAM))for(int i=0;i<workshopCount;i++){
             V p=proj(workshops[i].apron());
             if(!big&&len(p-center)>r-8)continue;
             V diff=p-proj(g.car.p);
@@ -167,7 +188,7 @@ struct Hud {
             box(p.x-radius,p.y-radius,radius*2,radius*2,selected?gold:mint);
             text(p.x,p.y-radius*.49f,big&&g.shopMap?fmt("%d",i+1):"G",radius,ink,0,.5f);
         }
-        if((big||g.activity==ROAM)&&!(big&&g.shopMap)){
+        if((big||g.activity==ROAM)&&!(big&&(g.shopMap||g.places))){
             int i=0;
             for(auto& race:g.map.races){
                 V p=proj(race.path.points[0]);bool selected=big&&i==g.event;
@@ -181,9 +202,9 @@ struct Hud {
             }
         }else if(!big&&g.mode!=RESULT){
             V dest=proj(g.guide()),delta=dest-center;
-            if(g.activity==WORKING&&g.job.via)segment(dest,proj(g.destination()),4,gold);
+
             if(len(delta)>r-8)dest=center+norm(delta)*(r-8);
-            if(g.activity==WORKING)line(center,dest,3,gold);
+
             circle(dest,7,ink);circle(dest,5,gold);
         }
         V me=proj(g.car.p);
@@ -260,7 +281,7 @@ struct Hud {
             text(317,49,fmt("%d / %d",job.index+1,int(job.stops.size())),13,white,0,1);
             string label=job.kind==BUS?fmt("%d ABOARD    %d DELIVERED",job.load,job.delivered):
                          job.kind==TAXI?(job.index?"FARE   "+money(job.fare()):"STOP FOR THE PASSENGER"):fmt("%d / 6 BINS LOADED",job.load);
-            text(54,82,label,12);text(52,104,"STOP INSIDE THE RING",10,faint,0,0,1.1f);
+            text(54,82,label,12);text(52,104,len(g.destination()-g.car.p)<35?"STOP INSIDE THE RING":fmt("ROUTE   %.2f KM",std::max(0.f,g.guidance.total-g.routeProgress)/1000),10,faint,0,0,1.1f);
             if(job.hold>0)box(31,122,312*job.hold/1.25f,5,mint);
         }
         V dest=g.guide();float distance=len(dest-g.car.p);
@@ -272,7 +293,7 @@ struct Hud {
         text(x+1,y-6,fmt("%d M",int(distance)),12,white,0,.5f);
         arrow(xy(x,y+30),fabsf(bearing)>1?bearing:pi,1.14f,race?mint:gold);
         if(!race&&g.job.via){
-            float turn=wrap(yaw(g.destination()-dest)-yaw(dest-g.car.p));
+            float turn=g.job.changeHeading;
             box(x-48,y-43,96,27,gold,1,5);
             text(x+2,y-36,turn>0?"RIGHT":"LEFT",12,ink,0,.5f);
         }
@@ -332,11 +353,31 @@ struct Hud {
         }
     }
     void directory(Game& g){
-        if(previewId!=g.selectedShop||len2(previewFrom-g.car.p)>.001f){
-            previewId=g.selectedShop;previewFrom=g.car.p;
-            previewRoute=g.map.directions(g.car.p,g.selectedShop);
+        if(previewId!=g.selectedTarget()||len2(previewFrom-g.car.p)>.001f){
+            previewId=g.selectedTarget();previewFrom=g.car.p;
+            previewRoute=g.map.directions(g.car.p,routeTarget(previewId));
         }
         box(0,0,1280,800,ink,.96f);logo(44,43,1.36f);
+        if(g.places){
+            title(117,36,"PLACES",47);
+            text(49,104,fmt("ISLAND STAMPS   %d / %d",g.collected(),stampCount),11,mint,0,0,1.8f);
+            for(int i=0;i<stampCount;i++){
+                bool sel=i==g.selectedPlace;float y=136+i*39;
+                box(43,y,418,35,sel?mint:panel,1,5);
+                text(62,y+12,fmt("%02d",i+1),11,sel?ink:faint);
+                text(110,y+9,stamps[i].name,17,sel?ink:white,1);
+                text(441,y+12,g.tracked==i+workshopCount?"ROUTE":g.visited(i)?"VISITED":"+700",10,sel?ink:g.visited(i)?faint:gold,0,1);
+            }
+            box(43,616,418,104,panel,1,6);
+            text(60,632,stamps[g.selectedPlace].sight,12);
+            text(60,664,fmt("ROAD DISTANCE   %.2f KM",previewRoute.total/1000),12,mint);
+            text(60,692,"Drive through the gold stamp for yen and Focus.",11,faint);
+            mapDisplay(g,true);
+            keycap(47,753,pad?"A":"ENTER",g.selectedTarget()==g.tracked?"CLEAR ROUTE":"SET ROUTE",mint);
+            keycap(301,753,pad?"Y":"J","RACES",gold);
+            keycap(530,753,pad?"B":"ESC","BACK");
+            return;
+        }
         title(117,36,"GARAGES",47);
         text(49,104,"CHOOSE A DESTINATION",11,mint,0,0,1.8f);
         for(int i=0;i<workshopCount;i++){
@@ -355,12 +396,12 @@ struct Hud {
         mapDisplay(g,true);
         keycap(47,753,pad?"A":"ENTER",g.selectedShop==g.tracked?"CLEAR ROUTE":"SET ROUTE",mint);
         keycap(259,753,pad?"Y":"J","FAST TRAVEL",gold);
-        keycap(543,753,pad?"X":"G","RACES");
+        keycap(543,753,pad?"X":"G",g.directGarage?"CLOSE":"RACES");
         keycap(728,753,pad?"B":"ESC","BACK");
         text(1195,759,"7 GARAGES",12,faint,0,1,.6f);
     }
     void eventMap(Game& g){
-        if(g.shopMap){directory(g);return;}
+        if(g.shopMap||g.places){directory(g);return;}
         box(0,0,1280,800,ink,.96f);
         logo(44,43,1.36f);
         title(117,36,"RACE MAP",47);
@@ -389,32 +430,100 @@ struct Hud {
         keycap(209,753,pad?"B":"ESC","BACK");
         keycap(475,753,pad?"D-PAD":"ARROWS","EVENT  /  DIFFICULTY");
         keycap(828,753,pad?"X":"G","GARAGES",mint);
-        text(1195,759,"5 RIVALS",12,faint,0,1,.6f);
+        keycap(1048,753,pad?"Y":"J","PLACES",gold);
+    }
+    void mainMenu(Game& g){
+        // Keep the live sunrise and car visible to the right of the navigation.
+        box(-182,0,594,800,ink,.88f,121);
+        box(414,0,4,800,pink,.97f,121);
+        box(425,0,1.5f,800,white,.49f,121);
+        logo(65,49,1.22f);
+        text(126,58,"SAKURA QUAY    /    JAPAN",11,mint,0,0,1.42f);
+        title(57,110,"KAZE",99,white);
+        title(93,220,"DRIVE",74,pink);
+        for(int i=0;i<3;i++)box(63+i*6,229,4,59,pink,.6f+.13f*i,9);
+        const char* names[]={g.hasProgress?"CONTINUE":"START DRIVING","SUNRISE DRIVE","GARAGE","RACE MAP","CONTROLS","QUIT"};
+        for(int i=0;i<6;i++){
+            int y=355+i*49;bool selected=i==g.titleRow;
+            if(selected){
+                box(48,y,337,43,mint,1,7);
+                text(345,y+12,">",17,ink,1);
+            }
+            text(72,y+12,names[i],19,selected?ink:white,1,0,.81f);
+        }
+        keycap(57,706,pad?"A":"ENTER","SELECT",mint);
+        keycap(215,706,pad?"D-PAD":"ARROWS","MOVE");
+        text(58,764,"KAZE DRIVE    /    02",10,faint,0,0,1.2f);
+        box(914,696,326,75,ink,.87f,11);
+        text(949,712,"YOUR CAR",10,faint,0,0,1.1f);
+        text(945,734,g.car.model().name,20,white,1);
+        text(1215,736,money(g.user.wallet),14,gold,0,1);
+    }
+    void finishBanner(Game& g){
+        auto& f=g.finish;
+        float age=f.age;
+        string rank=fmt("%d%s",f.rank,f.rank==1?"ST":f.rank==2?"ND":f.rank==3?"RD":"TH");
+        if(age<1.85f){
+            float x=640+710*(smooth(1.48f,1.85f,age)-1+smooth(0,.27f,age));
+            box(x-169,112,317,79,ink,.9f,16);
+            box(x-168,190,317,5,f.rank<=3?gold:pink);
+            title(x,128,"FINISH   "+rank,43,f.rank<=3?gold:white,.5f);
+            return;
+        }
+        float x=926+385*(1-smooth(1.85f,2.24f,age)+smooth(10.5f,11,age));
+        box(x,96,318,397,ink,.94f);
+        box(x,96,318,5,pink);
+        title(x+20,118,g.map.races[f.race].name,22);
+        text(x+21,156,f.best?"NEW BEST":"RACE TIME",11,mint,0,0,.37f);
+        text(x+294,153,elapsed(f.time),14,white,0,1);
+        for(int i=0;i<=opponents;i++){
+            if(age<2.1f+.092f*i)continue;
+            bool player=f.rank==i+1;
+            float y=186+32*i;
+            V color=player?ink:white;
+            if(player)box(x+9,y,299,29,mint);
+            text(x+18,y+9,fmt("%02d",i+1),11,color);
+            if(player){
+                text(x+58,y+9,"YOU",11,ink);
+                text(x+291,y+9,elapsed(f.time),11,ink,0,1);
+            }else{
+                int id=f.order[i-(i>=f.rank)];auto& b=g.bots[id];
+                text(x+57,y+8,b.car.model().name,13,white,1);
+                string delta=f.gap[id]?fmt("-%d M",f.gap[id]):elapsed(b.arrived);
+                text(x+291,y+9,delta,11,faint,0,1);
+            }
+        }
+        text(x+18,394,"PAYOUT",12,faint);
+        text(x+293,388,f.payout?"+ "+money(int(f.payout*smooth(2.6f,3.3f,age))):"NO PAYOUT",21,gold,1,1);
+        keycap(x+17,443,pad?"Y":"J","REPLAY",mint);
+        keycap(x+173,443,pad?"B":"ESC","HIDE");
+        box(x,490,318*(1-age/11),3,mint);
     }
     void pause(Game& g){
         box(0,0,1280,800,ink,.5f);
-        box(-110,0,535,800,ink,.94f,100);logo(50,53,1.47f);
-        title(119,42,"KAZE DRIVE",50);
-        text(51,120,"PAUSED",12,mint,0,0,2);
-        const char* choices[]={"RESUME","CONTROLS","GRAPHICS","VOLUME","MUSIC","FPS COUNTER","TIME OF DAY","WEATHER","ABANDON EVENT","QUIT TO DESKTOP"};
-        for(int i=0;i<10;i++){
-            bool sel=g.menu==i;int y=166+49*i;
-            bool disable=(i==8&&g.activity==ROAM)||((i==6||i==7)&&g.activity!=ROAM);
+        box(-110,0,562,800,ink,.94f,100);logo(50,43,1.47f);
+        title(119,36,"PAUSED",44);
+        text(49,105,fmt("ISLAND STAMPS   %d / %d      BEST DRIFT   %d",g.collected(),stampCount,g.user.resume.driftBest),11,mint);
+        const char* choices[]={"RESUME","CONTROLS","GRAPHICS","VOLUME","RADIO","FPS COUNTER","TIME OF DAY","WEATHER",
+                               "ABANDON EVENT","SAVE GAME","SUNRISE HERE","MAIN MENU","SAVE & QUIT"};
+        for(int i=0;i<13;i++){
+            bool sel=g.menu==i;int y=140+42*i;
+            bool disable=(i==8&&g.activity==ROAM)||((i==6||i==7||i==10)&&g.activity!=ROAM);
             V color=disable?blue:sel?ink:white;
-            box(45,y,368,43,sel?mint:panel,1,6);
-            text(64,y+14,choices[i],14,color,1);
+            box(45,y,385,37,sel?mint:panel,1,6);
+            text(64,y+11,choices[i],14,color,1);
             string value;
             if(i==2)value=g.user.quality==0?"FAST":g.user.quality==1?"DECK":"FAR";
             if(i==3)value=fmt("%d",g.user.volume);
-            if(i==4)value=g.user.music?"ON":"OFF";
+            if(i==4)value=stations[g.user.music];
             if(i==5)value=g.user.showFPS?"ON":"OFF";
-            if(i==6)value=fmt("%02d:00",int(g.timeOfDay));
+            if(i==6)value=fmt("%02d:%02d",int(g.timeOfDay),int(modulo(g.timeOfDay,1)*60));
             if(i==7)value=g.rain>.2f?"RAIN":g.mist>.2f?"CLOUDY":"CLEAR";
-            if(!value.empty())text(395,y+16,"< "+value+" >",11,color,0,1);
+            if(!value.empty())text(410,y+12,"< "+value+" >",11,color,0,1);
         }
-        keycap(49,710,pad?"A":"ENTER","SELECT",mint);
-        keycap(238,710,pad?"B":"ESC","RESUME");
-        text(50,757,pad?"D-PAD   NAVIGATE":"ARROWS   NAVIGATE",10,faint,0,0,.8f);
+        keycap(49,714,pad?"A":"ENTER","SELECT",mint);
+        keycap(239,714,pad?"B":"ESC","RESUME");
+        text(50,762,pad?"L3   SAVE GAME":"F5   SAVE GAME",10,faint,0,0,.8f);
     }
     void controls(){
         box(0,0,1280,800,ink,.96f);
@@ -422,19 +531,20 @@ struct Hud {
         text(91,152,"ACTION",12,mint);text(591,152,"CONTROLLER",12,mint);text(939,152,"KEYBOARD",12,mint);
         const char* hints[][3]={
             {"Accelerate   /   brake and reverse","RT   /   LT","W   /   S"},
-            {"Steer   /   look around","Left stick   /   Right stick","A  D   /   Q  E"},
-            {"Handbrake   /   drift","A","Space"},
+            {"Steer   /   look around","Left stick   /   Right stick","A  D   /   Q E I K"},
+            {"Tap while turning, then power out to drift","A","Space"},
             {"Hold for slow motion and tighter steering","RB","Shift"},
             {"Reset on road   /   change camera","LB   /   Right stick click","R   /   C"},
             {"Enter nearby garage or open garage map","X","G"},
-            {"Race map and difficulty","View","M"},
+            {"Race map   /   places on the map","View   /   Y","M   /   J"},
             {"Start work in a taxi, bus or refuse truck","Y","J"},
             {"Pause, settings or abandon event","Menu","Esc"},
             {"Navigate menus   /   change values","D-pad up down   /   left right","Arrow keys"},
-            {"Select   /   back","A   /   B","Enter   /   Esc"}
+            {"Select   /   back","A   /   B","Enter   /   Esc"},
+            {"Quick save   /   change radio station","L3   /   D-pad Left","F5   /   T"}
         };
-        for(int i=0;i<11;i++){
-            int y=186+i*42;
+        for(int i=0;i<12;i++){
+            int y=186+i*38;
             if(i%2==0)box(80,y-12,1120,39,panel);
             text(91,y,hints[i][0],13);text(591,y,hints[i][1],13,gold);text(939,y,hints[i][2],13);
         }
@@ -462,7 +572,8 @@ struct Hud {
     }
     void draw(Game& g,Renderer& renderer,float fps){
         pad=g.gamepad;
-        if(g.mode==GARAGE)garage(g);
+        if(g.mode==TITLE)mainMenu(g);
+        else if(g.mode==GARAGE)garage(g);
         else if(g.mode==MAP)eventMap(g);
         else if(g.mode==PAUSE)pause(g);
         else if(g.mode==HELP)controls();
@@ -486,9 +597,9 @@ struct Hud {
                 int near=g.nearbyRace();
                 if(g.tracked>=0){
                     box(35,151,284,52,ink,.92f,7);
-                    text(53,161,workshops[g.tracked].name,15,mint,1);
+                    text(53,161,g.visiting()?stamps[g.tracked-workshopCount].name:workshops[g.tracked].name,15,mint,1);
                     float left=std::max(0.f,g.guidance.total-g.routeProgress);
-                    text(52,183,fmt("GARAGE   /   %.2f KM",left/1000),10,white,0,0,.6f);
+                    text(52,183,fmt("%s   /   %.2f KM",g.visiting()?"PLACE":"GARAGE",left/1000),10,white,0,0,.6f);
                     V p=g.guidance.atDistance(g.routeProgress+32);
                     arrow(xy(287,177),yaw(p-g.car.p)-g.lookH,1.39f,mint);
                 }else if(near>=0){
@@ -508,20 +619,28 @@ struct Hud {
                 float x=work?321:376;
                 box(x-18,726,work?638:528,44,ink,.83f,8);
                 x=keycap(x,736,pad?"X":"G","GARAGE");
-                x=keycap(x,736,pad?"VIEW":"M","RACES");
+                x=keycap(x,736,pad?"VIEW":"M","MAP");
                 x=keycap(x,736,pad?"RB":"SHIFT","FOCUS",mint);
                 x=keycap(x,736,pad?"R3":"C","CAMERA");
                 if(work)keycap(x,736,pad?"Y":"J","WORK",gold);
             }
             if(g.focus||g.driftLife>0){
-                box(539,37,194,41,ink,.87f,7);
-                title(640,48,g.focus?"FOCUS":fmt("DRIFT   +%d",int(g.drift)),18,mint,.5f);
+                box(502,49,258,55,ink,.9f,11);
+                title(640,60,g.focus?"FOCUS":fmt("DRIFT    %d",int(g.drift)),22,g.focus?mint:gold,.5f);
+                box(502,99,258*(g.focus?g.charge:clamp(g.driftLife/1.35f)),5,g.focus?mint:pink);
+                if(!g.focus)for(float side:{-1.f,1.f})for(int i=0;i<3;i++)
+                    box(634+side*(149+i*13),60+i*3,8,35-i*6,i==0?mint:pink,1,12);
             }
         }
         if(g.toastLife>0&&(g.mode==DRIVE||g.mode==GARAGE)){
             float w=textWidth(g.toast,14)+46;
             box(640-w*.5f,164,w,40,ink,.94f,7);
             text(640,177,g.toast,14,gold,0,.5f);
+        }
+        if(g.mode==DRIVE&&g.finish.visible())finishBanner(g);
+        if(g.saveNotice>0){
+            box(532,10,212,29,ink,.91f,5);
+            text(640,19,g.saveOK?"GAME SAVED":"SAVE FAILED",11,g.saveOK?mint:pink,0,.5f,1);
         }
         if(g.user.showFPS){
             box(1158,0,122,24,ink,.87f);

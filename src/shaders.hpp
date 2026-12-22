@@ -36,7 +36,7 @@ const char* skyFS=R"(#version 330 core
 in vec2 uv;
 out vec4 outColor;
 uniform vec3 forward,side,top,lightDir,horizon,zenith;
-uniform float time,night,haze;
+uniform float time,night,haze,dusk;
 float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 float noise(vec2 p){
     vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -46,7 +46,11 @@ void main(){
     vec3 ray=normalize(forward+uv.x*side+uv.y*top);
     vec3 sky=mix(horizon,zenith,smoothstep(-.12,.62,ray.y));
     float l=max(dot(ray,lightDir),0.);
-    sky+=vec3(1.,.85,.56)*(pow(l,22.)*.28+pow(l,130.)*.49+smoothstep(.998,.9983,l))*(1.-haze*.7);
+    float warm=dusk*(1.-haze);
+    vec3 sunrise=mix(vec3(1.,.57,.35),vec3(.97,.37,.45),smoothstep(.04,.31,ray.y));
+    sunrise=mix(sunrise,vec3(.24,.18,.52),smoothstep(.24,.71,ray.y));
+    sky=mix(sky,sunrise,warm*(1.-night*.78));
+    sky+=vec3(1.,.7,.26)*pow(l,17.)*.35*(1.-haze*.7);
     vec2 st=ray.xz/max(.015,ray.y);
     float stars=step(.995,hash(floor(st*26.)))*max(0.,1.-length(fract(st*26.)-.5)*4.);
     sky+=stars*night;
@@ -55,7 +59,13 @@ void main(){
     float clouds=smoothstep(.555,.57,c+haze*.24)*smoothstep(.005,.145,ray.y);
     vec3 cloud=mix(vec3(.82,.89,1.),vec3(1.,.994,.966),smoothstep(.618,.646,c));
     cloud=mix(cloud,vec3(.16,.18,.32),night)* (1.-.33*haze);
-    outColor=vec4(mix(sky,cloud,clouds*.94),1);
+    cloud=mix(cloud,mix(vec3(.49,.27,.54),vec3(1.,.66,.47),pow(l,6.)),warm*.82);
+    vec3 finalSky=mix(sky,cloud,clouds*(.94-warm*.32));
+    float glow=pow(l,135.)*.5+pow(l,610.)*.34;
+    finalSky+=vec3(1.,.65,.32)*glow*(1.-haze);
+    float disc=smoothstep(.9986-.00045*warm,.9988-.00045*warm,l);
+    finalSky=mix(finalSky,vec3(1.,.995,.79),disc*(1.-haze*.9)*(1.-night));
+    outColor=vec4(finalSky,1);
 })";
 const char* sceneVS=R"(#version 330 core
 layout(location=0) in vec3 p;
@@ -84,6 +94,10 @@ in vec2 uv;
 out vec4 outColor;
 uniform sampler2D type;
 uniform sampler2DShadow depths;
+uniform sampler2D lightMap;
+uniform vec3 beam;
+uniform float lamps;
+uniform vec3 otherPos[4],otherDir[4];
 uniform vec3 eye,lightDir,horizon,zenith,car,dir,under,dimensions;
 uniform float night,time,haze,rain,dusk,viewRange,shadows,focus;
 float hash(vec2 v){vec3 p=fract(v.xyx*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
@@ -103,7 +117,12 @@ void main(){
     float light=sun*shade*(1.-haze*.68);
     vec3 ambience=mix(vec3(.695,.723,.832),vec3(.215,.237,.461),night);
     vec3 diffuse=ambience+(.12*n.y)+mix(vec3(.47,.415,.315),vec3(.07,.093,.13),night)*light;
-    diffuse+=dusk*vec3(.185,.021,-.085)*light;
+    diffuse+=dusk*vec3(.35,.03,-.103)*light;
+    diffuse*=mix(vec3(1.),vec3(1.02,.86,.92),dusk);
+    vec4 pool=texture(lightMap,pos.xz/4096.+.5);
+    float evening=max(night,dusk*.52);
+    diffuse*=1.-pool.a*.43;
+    diffuse+=pool.rgb*evening*(.3+.64*max(0.,n.y));
     vec3 color=c*diffuse;
     float distanceFog=d/viewRange;
     float fog=smoothstep(.015,1.08,distanceFog)*.89;
@@ -115,23 +134,29 @@ void main(){
             color+=vec3((rough-.5)*.032*(1.-smoothstep(5.,40.,d)));
             vec2 grid=abs(fract(pos.xz*.052)-.5);
             color-=.023*step(max(grid.x,grid.y),.016);
-            float wet=rain*(.25+.75*smoothstep(.0,.8,1.-dot(look,n)));
-            color=mix(color,horizon,wet*.28);
-            color+=rain*pow(max(dot(reflect(-look,n),lightDir),0.),14.)*vec3(.4,.36,.33);
-            vec2 spacing=abs(mod(pos.xz+20.,40.)-20.);
-            float pool=1.-smoothstep(2.,11.,length(vec2(min(spacing.x,spacing.y)-7.,max(spacing.x,spacing.y)-13.)));
-            color+=night*vec3(.17,.117,.052)*pool;
+            if(rain+evening>0.){
+                float wet=rain*(.25+.75*smoothstep(.0,.8,1.-dot(look,n)));
+                color=mix(color,horizon,wet*.28);
+                float reflection=max(dot(reflect(-look,n),lightDir),0.);
+                color+=rain*pow(reflection,14.)*vec3(.4,.36,.33);
+                // Road paint and pools of light stretch into wet specular streaks.
+                vec2 smear=pos.xz+look.xz*(2.+rough*1.6);
+                color+=texture(lightMap,smear/4096.+.5).rgb*evening*(.14+rain*.34)*(.87+.26*rough);
+                color+=vec3(1.,.38,.14)*pow(reflection,26.)*dusk*(.32+.6*rain);
+            }
         }
         vec2 box=abs(local)-dimensions.xy;
         float dist=length(max(box,0.));
         color*=.35+.65*smoothstep(-.09,.75,dist);
         color+=under*(1.-smoothstep(0.,1.14,dist))*(.175+.76*night)*smoothstep(-.2,.04,max(box.x,box.y));
-        if(local.y<0.)color+=vec3(.95,.004,.03)*night*exp(-abs(box.y)*1.12-abs(abs(local.x)-.68)*3.)*.52;
+        if(local.y<0.)color+=vec3(1.,.012,.045)*(.17+evening)*exp(-abs(box.y)*(.9-.42*rain)-abs(abs(local.x)-.68)*2.7)*(.48+1.32*lamps);
     }
     if(kind==2){
         float wave=sin(pos.z*.62+time*1.4+sin(pos.x*1.33))+sin(pos.z*2.3+time*.87+sin(pos.x*.3));
         color=mix(c*diffuse,horizon,.27+.25*pow(1.-abs(look.y),4.));
         color+=vec3(.39,.46,.39)*step(1.73,wave)*(1.-night);
+        float trail=pow(max(0.,dot(normalize(-look.xz),normalize(lightDir.xz))),90.);
+        color+=vec3(1.,.59,.25)*trail*(.37+max(0.,wave)*.58)*dusk*(1.-haze);
         fog=smoothstep(120.,2100.,d);
     }
     if(kind==5||kind==6){
@@ -148,17 +173,23 @@ void main(){
     }
     if(kind==7&&abs(n.y)<.2&&pos.y>3.){
         vec2 at=vec2(abs(n.z)>.5?pos.x:pos.z,pos.y);
-        vec2 cell=at*vec2(.34,.29);
+        // Group window proportions and lighting by facade.
+        float style=hash(floor(c.rb*64.));
+        vec2 cell=at*vec2(style<.34?.23:style<.66?.34:.47,style<.5?.27:.31);
         vec2 f=fract(cell);
         float pattern=hash(floor(cell));
-        if(f.x>.09 && f.y>.32){
+        if(f.x>(style<.4?.04:.17) && f.y>(style>.69?.49:.27)){
             vec3 glass=mix(vec3(.13,.21,.38),vec3(.49,.74,.85),pattern*.34+min(1.,pos.y/98.)*.65);
             color=mix(color*.72,glass*diffuse,.76);
             vec3 lit=mix(vec3(.44,.9,1.),vec3(1.,.72,.35),step(.71,pattern));
             if(pattern>.42)color=mix(color,lit,night*.97);
         }
     }
-    if(kind==10){color=c*mix(vec3(1.),vec3(.21,.25,.5),night);fog=.32+.63*haze;}
+    if(kind==10){
+        color=c*mix(vec3(1.),vec3(.21,.25,.5),night);
+        color=mix(color,color*vec3(1.18,.79,.92)+vec3(.12,.014,.08),dusk);
+        fog=.22+.64*haze+.16*dusk;
+    }
     if(kind==8||kind==17){
         if(texture(type,uv).r<.4)discard;
         color=c*(kind==8?1.12:.9);
@@ -167,9 +198,26 @@ void main(){
     if(kind==11)color=c*(.83+night*.28);
     if(kind==4||kind==13)color=c*(.9+night*.25);
     if(kind==14)color=c;
-    if(local.y>1. && local.y<49. && abs(delta.y)<5.){
-        float cone=(1.-smoothstep(.6,1.,abs(abs(local.x)-.65)/(.7+local.y*.31)))*(1.-smoothstep(4.,49.,local.y));
-        color+=cone*(night+haze*.14)*vec3(.52,.46,.29)*(.42+c*.7);
+    if(kind==19)color=c*(diffuse*.66+vec3(.51,.42,.45)*(1.-.56*night)) + vec3(.07,.01,.025);
+    if(d<95. && evening+haze>.02 && kind!=14){
+        float ahead=dot(delta,beam);
+        float lateral=abs(dot(delta,vec3(-beam.z,0.,beam.x)));
+        if(ahead>1.3 && ahead<61. && abs(delta.y)<8.){
+            float spread=.72+ahead*.265;
+            float cone=exp(-pow(abs(lateral-.72)/spread,2.));
+            float falloff=smoothstep(1.4,4.,ahead)*(1.-smoothstep(6.,61.,ahead));
+            falloff*=1.-smoothstep(1.,6.,abs(delta.y));
+            color+=cone*falloff*(evening+haze*.19)*vec3(.72,.67,.47)*(.46+c*.7);
+        }
+        if(kind==1||kind==9)for(int j=0;j<4;j++){
+            vec3 diff=pos-otherPos[j];
+            float along=dot(diff,otherDir[j]);
+            float across=abs(dot(diff,vec3(-otherDir[j].z,0.,otherDir[j].x)));
+            if(abs(diff.y)<4. && along>1.2 && along<27.)
+                color+=vec3(.50,.45,.32)*evening*(1.-smoothstep(.1,1.,across/(.9+along*.22)))*(1.-smoothstep(2.,27.,along));
+            if(abs(diff.y)<4. && along< -1. && along> -9.)
+                color+=vec3(.55,.015,.045)*evening*(1.-smoothstep(.2,2.,across))*(1.-smoothstep(2.,9.,-along));
+        }
     }
     color=mix(color,horizon,fog);
     color=mix(color,vec3(.4*color.r,.66*color.g+.25,.82*color.b+.24),.32*focus);

@@ -12,7 +12,9 @@ void capture(const char* path,int w,int h){
 }
 double seconds(){return double(SDL_GetPerformanceCounter())/double(SDL_GetPerformanceFrequency());}
 void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
+    int frames=0;
     auto draw=[&](const char* name){
+        frames++;
         r.render(g);ui.draw(g,r,0);glFinish();
         if(snapshots)capture(fmt("%s.ppm",name).c_str(),r.width,r.heightPx);
         if(auto err=glGetError()){fprintf(stderr,"Render error %x on %s\n",err,name);exit(1);}
@@ -22,20 +24,51 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     };
     driveRoutes(&g.map);
     g.gamepad=true;
-    draw("start");
+    g.mode=TITLE;draw("title");command(g,ACCEPT);draw("sunrise");
+    g.timeOfDay=14.75f;draw("start");
     command(g,GARAGE_KEY);draw("garage");
     g.preview=stock(BUS);draw("bus");command(g,CANCEL);
-    command(g,MAP_KEY);draw("map");command(g,GARAGE_KEY);command(g,DOWN);draw("directory");command(g,GARAGE_KEY);command(g,ACCEPT);draw("race");
+    command(g,MAP_KEY);draw("map");command(g,JOB_KEY);command(g,DOWN);draw("places");
+    command(g,JOB_KEY);command(g,GARAGE_KEY);command(g,DOWN);draw("directory");command(g,GARAGE_KEY);command(g,ACCEPT);draw("race");
     g.countdown=0;g.teleport(flat(-3,485),0);g.checkpoint=9;draw("bridge");
+    g.checkpoint=int(g.race().gates.size())-1;g.timer=93.12f;
+    g.teleport(g.race().path.points.back(),pi);g.car.v=flat(0,37);
+    for(int i=0;i<opponents;i++){
+        auto& b=g.bots[i];auto& r=g.race().path;
+        b.grid(r,r.total-(i?12+i*24:0),32);
+        if(!i){b.arrived=91.83f;b.car.p+=flat(0,42);}
+    }
+    g.tick(.008f,{});
+    g.finish.age=4;draw("finish");
     g.finishActivity();g.teleport(flat(-6,-330),0);g.timeOfDay=23;g.weather=130;g.tick(.01f,{});draw("night");
     command(g,MENU_KEY);draw("pause");command(g,DOWN);command(g,ACCEPT);draw("guide");command(g,CANCEL);command(g,CANCEL);
-    g.user.car=TRUCK;g.car.build=stock(TRUCK);g.startJob();draw("work");
+    g.teleport(flat(-78,804),-pi/2);g.user.car=TRUCK;g.car.build=stock(TRUCK);g.startJob();draw("work");
     g.earned=g.job.paid=5100;g.job.delivered=6;g.mode=RESULT;draw("result");
     g.finishActivity();g.car.build=stock(EXOTIC);g.user.car=EXOTIC;
     g.timeOfDay=11;g.weather=0;g.tick(.01f,{});
     auto& path=g.map.races[2].path;
     g.teleport(path.atDistance(3400),yaw(path.dir(3400)));draw("pass");
-    puts("PASS: 13 rendered scenes and menus");
+    g.teleport(flat(-4,1010),0);g.car.v=flat(0,-29);g.car.build=stock(COUPE);g.user.car=COUPE;
+    for(int i=0;i<46;i++)g.tick(.008f,{.88f,0,.58f,i==0,false});
+    draw("drift");
+    g.driftLife=0;g.car.rearAngle=0;g.timeOfDay=17.2f;
+    g.teleport(flat(-4,717),.20f);g.lookUp=.061f;g.navigate(workshopCount+1);draw("wheel");
+    g.tracked=-1;
+    g.teleport(flat(-1196,1100),-pi/2);g.lookUp=.181f;g.timeOfDay=17.94f;draw("market");
+    g.teleport(flat(800,1404),-pi/2);g.orbit=-.62f;g.timeOfDay=15.3f;draw("homes");
+    g.teleport(flat(200,-29),-.92f);g.lookUp=.687f;g.timeOfDay=18.22f;draw("tower");
+    g.teleport(flat(1196,797),-.74f);g.lookUp=.148f;g.timeOfDay=10;draw("docks");
+    g.teleport(flat(97,1703),pi-.21f);g.lookUp=.107f;draw("coast");
+    g.teleport(g.map.surface(flat(-754,-1735),true).center,-.87f);g.lookUp=.19f;draw("dome");
+    g.user.quality=1;
+    for(int i=0;i<8;i++)r.adapt(34,1);
+    draw("adaptive");
+    assert(r.surfaceReady&&r.sceneWidth==896&&r.sceneHeight==560);
+    for(int i=0;i<80;i++)r.adapt(60,1);
+    assert(!r.reduction);
+    g.user.quality=0;draw("fast");
+    assert(r.surfaceReady&&r.sceneWidth==1024&&r.sceneHeight==640);
+    printf("PASS: %d rendered scenes and menus\n",frames);
 }
 void benchmark(Game& g,Renderer& r,Hud& ui,SDL_Window* window,int frames){
     printf("Benchmark %dx%d, quality %d\n",r.width,r.heightPx,g.user.quality);
@@ -50,7 +83,7 @@ void benchmark(Game& g,Renderer& r,Hud& ui,SDL_Window* window,int frames){
             float d=path.total*std::max(0,j)/frames;
             g.teleport(path.atDistance(d),yaw(path.dir(d,14)));
             g.checkpoint=std::upper_bound(g.race().gates.begin(),g.race().gates.end(),d)-g.race().gates.begin();
-            for(auto& b:g.bots){b.along=std::min(path.total,d+42+b.lane*9);b.follow(path,0,0,0,false);}
+            for(auto& b:g.bots){b.grid(path,std::min(path.total,d+42+b.lane*9),26);}
             r.render(g);ui.draw(g,r,0);SDL_GL_SwapWindow(window);glFinish();
             if(j>=0)frameTimes.push_back(seconds()-begin);
         }
@@ -78,7 +111,7 @@ int main(int argc,char** argv){
         Game g;
         if(!test&&!bench&&!flag("--autoclose")){
             char* pref=SDL_GetPrefPath("KazeDrive","KazeDrive");
-            if(pref){g.savePath=string(pref)+"driver.bin";SDL_free(pref);g.user.load(g.savePath);}
+            if(pref){g.savePath=string(pref)+"driver.bin";SDL_free(pref);g.loadProfile();}
             g.car.build=g.user.builds[g.user.car];
         }
         if(flag("--fast"))g.user.quality=0;
@@ -87,6 +120,7 @@ int main(int argc,char** argv){
         if(test)smoke(g,renderer,ui,snapshots);
         else if(bench)benchmark(g,renderer,ui,window,flag("--quick")?18:360);
         else{
+            if(!flag("--autoclose"))g.mode=TITLE;
             Audio sound;sound.start();
             Controls controls{};controls.window=window;controls.fullscreen=fullscreen;controls.connect();
             g.gamepad=controls.pad;
@@ -101,18 +135,21 @@ int main(int argc,char** argv){
                     fps=frames/avg;frames=0;avg=0;
                     if(g.mode==DRIVE)renderer.adapt(fps,g.user.quality);
                 }
-                Input in=controls.read(g);
-                g.orbit=damp(g.orbit,controls.look*2.88f,9,dt);
+                Input in=controls.read(g,dt);
+                if(g.mode==DRIVE){
+                    g.orbit=damp(g.orbit,controls.look*2.88f,9,dt);
+                    g.lookUp=damp(g.lookUp,controls.pitch*(controls.pitch>0?.96f:.25f),8,dt);
+                }
                 if(g.mode==GARAGE){g.showroom+=dt*(controls.look*2.45f+.164f);g.toastLife-=dt;}
                 accum+=dt;
-                while(accum>=fixed){g.tick(fixed,in);accum-=fixed;}
+                while(accum>=fixed){g.tick(fixed,in);accum-=fixed;controls.tapHand=false;}
                 sound.update(g,in);
                 SDL_GL_GetDrawableSize(window,&renderer.width,&renderer.heightPx);
                 if(renderer.width<=0||renderer.heightPx<=0){SDL_Delay(50);continue;}
                 renderer.render(g);ui.draw(g,renderer,fps);SDL_GL_SwapWindow(window);
                 if(flag("--autoclose")&&g.worldTime>1.3f)g.quit=true;
             }
-            g.save();
+            if(g.mode!=TITLE)g.save();
         }
     }
     SDL_GL_DeleteContext(context);SDL_DestroyWindow(window);SDL_Quit();

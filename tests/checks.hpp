@@ -1,6 +1,7 @@
 #pragma once
 #include "../src/control.hpp"
 #include <cassert>
+#include "../src/audio.hpp"
 
 // A test driver uses the public throttle, brake and steering inputs. Unlike
 // the isolated reward tests, these runs must travel the full routes.
@@ -13,7 +14,7 @@ void driveRoutes(const Map* scenery=nullptr){
         g.startRace();
         auto& path=g.race().path;
         float d=0;
-        while(g.mode==DRIVE&&g.timer<600){
+        while(g.mode==DRIVE&&g.activity==RACING&&g.timer<600){
             float speed=g.car.speed();
             while(d<path.total-1&&len(g.car.p-path.atDistance(d+1))<len(g.car.p-path.atDistance(d)))d++;
             float t=wrap(yaw(path.atDistance(d+6+.32f*speed)-g.car.p)-g.car.h);
@@ -29,12 +30,12 @@ void driveRoutes(const Map* scenery=nullptr){
             Input in={clamp((goal-speed)*1.3f),clamp((speed-goal)*1.1f),clamp(t*2.7f,-1,1)};
             g.tick(1.f/120,in);
         }
-        assert(g.mode==RESULT&&g.checkpoint==int(g.race().gates.size()));
+        assert(g.mode==DRIVE&&g.finish.visible()&&g.checkpoint==int(g.race().gates.size()));
     }
 
     for(int id=TAXI;id<=TRUCK;id++){
         Game g; if(scenery)g.map=*scenery; g.user.car=id;g.car.build=stock(id);g.startJob();
-        while(g.mode==DRIVE&&g.timer<260){
+        while(g.mode==DRIVE&&g.timer<380){
             auto& c=g.car;auto goal=g.guide();
             float t=wrap(yaw(goal-c.p)-c.h);
             float distance=len(goal-c.p),gap=len(g.destination()-c.p);
@@ -52,7 +53,115 @@ void driveRoutes(const Map* scenery=nullptr){
     }
 }
 
+void exploreChecks(){
+    Game g;
+    g.teleport(flat(-4,220),0);
+    g.mode=TITLE;g.titleRow=2;command(g,ACCEPT);assert(g.mode==GARAGE);
+    command(g,CANCEL);assert(g.mode==TITLE&&len2(g.car.p-flat(-4,220))==0);
+    g.titleRow=0;command(g,ACCEPT);
+    command(g,GARAGE_KEY);assert(g.mode==MAP&&g.shopMap);
+    command(g,GARAGE_KEY);assert(g.mode==DRIVE);
+    int balance=g.user.wallet;
+    for(int i=0;i<stampCount;i++){
+        command(g,MAP_KEY);command(g,JOB_KEY);
+        assert(g.mode==MAP&&g.places);
+        if(i)command(g,DOWN);
+        V from=g.car.p;
+        command(g,ACCEPT);
+        assert(g.mode==DRIVE&&g.visiting()&&len2(g.car.p-from)==0);
+        const auto& route=g.guidance;
+        assert(len2(route.points.back()-stamps[i].p)<.01f);
+        for(float d=0;d<route.total-7;d+=3)assert(g.map.surface(route.atDistance(d)).edge<.1f);
+        g.teleport(stamps[i].p,0);g.charge=.2f;g.tick(.01f,{});
+        assert(g.visited(i)&&g.tracked==-1&&g.collected()==i+1&&g.charge==1);
+        g.tick(.01f,{});assert(g.user.wallet==balance+(i+1)*700);
+    }
+    V here=g.car.p;command(g,MENU_KEY);g.menu=10;command(g,ACCEPT);
+    assert(g.mode==DRIVE&&len2(g.car.p-here)==0&&g.timeOfDay==6.58f);
+    assert(!g.finishGate());
+    g.startRace();g.checkpoint=g.race().gates.size()-1;
+    assert(!g.finishGate());g.countdown=0;assert(g.finishGate());
+    auto& path=g.race().path;
+    V end=path.points.back();
+    g.teleport(end,pi);g.car.v=flat(0,20);
+    g.tick(.008f,{});assert(g.finish.visible()&&!g.finishGate());
+    int after=g.user.wallet;
+    for(int i=0;i<240;i++)g.tick(1.f/120,{.4f});
+    assert(g.finish.visible()&&g.activity==ROAM&&len(g.car.p-end)>20);
+    for(int i=0;i<1100;i++)g.tick(1.f/120,{});
+    assert(!g.finish.visible()&&g.mode==DRIVE&&g.user.wallet==after);
+
+    Audio music;float samples[4096];
+    for(int i=1;i<=4;i++){
+        command(g,RADIO_KEY);
+        music.station=g.user.music;music.volume=1;
+        for(int j=0;j<20;j++)music.fill(samples,2048);
+        float peak=0;
+        for(float v:samples){assert(std::isfinite(v));peak=std::max(peak,fabsf(v));}
+        assert(music.playing==i%4&&(i==4?peak==0:peak>.005f));
+    }
+    puts("PASS: 12 place routes and one-time rewards, menu toggles, moving race finish and three radio stations.");
+}
+
+void revisedChecks(){
+    Game g;
+    // A very short A press enters once and cannot pull the handbrake.
+    Controls controls{};
+    g.mode=TITLE;
+    controls.button(g,0,true);assert(g.mode==DRIVE&&controls.blockHand&&!controls.tapHand);
+    controls.button(g,0,false);assert(!controls.blockHand);
+    controls.button(g,6,true);controls.button(g,6,false);assert(g.mode==PAUSE);
+    controls.stick(g,0,1,.016f);assert(g.menu==1);
+    controls.stick(g,0,1,.016f);assert(g.menu==1);
+    controls.button(g,1,true);controls.button(g,1,false);assert(g.mode==DRIVE);
+    controls.button(g,4,true);controls.button(g,4,false);assert(g.mode==MAP);
+    controls.button(g,4,true);controls.button(g,4,false);assert(g.mode==DRIVE);
+    controls.button(g,0,true);controls.button(g,0,false);assert(controls.tapHand);
+    g.car.v=flat(0,-24);
+    for(int i=0;i<40;i++)g.car.drive(g.map,{.7f,0,.8f},1.f/120,1.f/120,0,false);
+    assert(g.car.slip<1&&g.car.h>.25f&&!g.car.drifting());
+    for(int i=0;i<48;i++)g.car.drive(g.map,{.87f,0,.8f,i==0},1.f/120,1.f/120,0,false);
+    assert(g.car.drifting()&&g.car.slip>6);
+    for(int i=0;i<83;i++)g.car.drive(g.map,{1},1.f/120,1.f/120,0,false);
+    assert(!g.car.drifting()&&g.car.slip<.5f);
+    Car a=g.car,b=g.car;
+    a.place(flat(0,0),0);b.place(flat(.6f,-4),0);a.v=flat(0,-32);
+    assert(bump(a,b)>30&&b.speed()>10&&a.speed()<25&&fabsf(b.spinKick)>.1f);
+    for(int id:{COUPE,JEEP}){
+        a.build=stock(id);a.place(flat(760,-70),pi/2);
+        for(int i=0;i<1320;i++)a.drive(g.map,{1},1.f/120,1.f/120,0,false);
+        float speed=a.speed()*3.6f;
+        printf("Off-road %s: %.1f km/h\n",a.model().name,speed);
+        assert(id==COUPE?(speed>96&&speed<104):speed>112);
+    }
+    assert(g.traffic.size()>350);
+    g.startRace();g.countdown=0;
+    Bot& rival=g.bots.front();
+    g.teleport(rival.car.p-flat(0,-4),0);g.car.v=flat(0,-32);
+    g.tick(.008f,{});assert(rival.car.speed()>9&&rival.stun>0);
+    V after=rival.car.p;
+    g.tick(.008f,{});assert(len(rival.car.p-after)>.05f);
+    g.finishActivity();g.teleport(stamps[0].p,0);g.tick(.01f,{});
+    assert(g.collected()==1);int paid=g.user.wallet;g.tick(.01f,{});assert(g.user.wallet==paid);
+    g.teleport(g.cones[0].p,0);g.car.v=flat(0,-19);g.tick(.01f,{});
+    assert(g.cones[0].lift>0);
+    g.savePath="build/check-save.bin";
+    g.nextSave=.01f;g.tick(.02f,{});assert(g.saveOK);
+    Game other;other.savePath=g.savePath;other.loadProfile();
+    assert(other.collected()==1&&len(other.car.p-g.car.p)<2&&other.user.wallet==paid);
+    int prior=other.user.wallet;other.user.earn(40);command(other,SAVE_KEY);
+    assert(other.saveOK);
+    FILE* damaged=fopen(g.savePath.c_str(),"wb");assert(damaged);fclose(damaged);
+    g.loadProfile();assert(g.user.wallet==prior&&g.hasProgress);
+    FILE* original=fopen(g.savePath.c_str(),"wb");assert(original);
+    fwrite("KZ01",1,4,original);fwrite(&g.user,764,1,original);fclose(original);
+    Profile legacy;assert(legacy.load(g.savePath)&&legacy.wallet==paid&&legacy.resume.stamps==0);
+    remove(g.savePath.c_str());remove((g.savePath+".bak").c_str());
+}
+
 void checks(){
+    exploreChecks();
+    revisedChecks();
     driveRoutes();
     Game g;
     assert(g.map.races.size()==raceCount);
@@ -111,7 +220,7 @@ void checks(){
             for(int i=0;i<pos-1;i++)g.bots[i].along=path.total;
             int before=g.user.wallet;
             g.tick(.01f,{});g.tick(.01f,{});
-            assert(g.mode==RESULT&&g.place==pos&&g.user.wallet-before==prize(pos,d));
+            assert(g.mode==DRIVE&&g.finish.visible()&&g.place==pos&&g.user.wallet-before==prize(pos,d));
             if(pos>=4)assert(g.earned==0);
             command(g,CANCEL);assert(g.activity==ROAM);
         }
@@ -122,9 +231,10 @@ void checks(){
             g.user.difficulty=d;g.startRace();
             auto& path=g.race().path;
             float t=0;
-            while(g.bots.back().along<path.total&&t<600){
-                g.updateRace(.05f);t+=.05f;
+            while(std::any_of(g.bots.begin(),g.bots.end(),[&](const Bot& b){return b.along<path.total;})&&t<600){
+                g.updateRace(1.f/60);t+=1.f/60;
             }
+            if(t>=last||t>=600)fprintf(stderr,"Race %d difficulty %d took %.1f vs %.1f\n",i,d,t,last);
             assert(t<last&&t<600);last=t;
             for(auto& b:g.bots)assert(b.along==path.total);
         }
@@ -132,7 +242,10 @@ void checks(){
     g.finishActivity();
     for(int id=TAXI;id<=TRUCK;id++){
         g.user.car=id;g.car.build=stock(id);
+        V startPos=g.car.p,velocity=g.car.v;float facing=g.car.h;
         command(g,JOB_KEY);assert(g.activity==WORKING);
+        assert(len(startPos-g.car.p)==0&&len(g.car.v-velocity)==0&&facing==g.car.h);
+        assert(len(g.guidance.points.back()-g.destination())<.1f);
         int start=g.user.wallet;
         for(auto& stop:g.job.stops){
             g.teleport(stop.p,0);

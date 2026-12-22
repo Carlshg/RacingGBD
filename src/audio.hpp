@@ -3,9 +3,12 @@
 // All synthesis runs on SDL's audio callback. Only atomic targets cross threads.
 struct Audio {
     u32 device=0;
-    std::atomic<float> pitch{0},power{0},slide{0},crash{0},wind{0},volume{0},music{0};
+    std::atomic<float> pitch{0},power{0},slide{0},crash{0},wind{0},volume{0};
+    std::atomic<int> station{0};
     float tone=0,phase=0,beat=0,noise=0,level=0,bass=0,lead=0;
     unsigned bar=0;
+    int playing=0;
+    float mixLevel=0,pad=0;
     RNG rng;
     void start(){
         if(SDL_InitSubSystem(0x10))return;
@@ -21,7 +24,7 @@ struct Audio {
         slide=drive?clamp((g.car.slip-3)/12.f)*.21f:0;
         crash=drive?g.car.impact*.4f:0;
         wind=drive?g.rain*.043f+g.car.speed()*.00054f:0;
-        music=g.user.music?.072f:0.f;
+        station=g.user.music;
         volume=g.user.volume*.094f;
     }
     static void generate(void* state,u8* output,int size){
@@ -29,9 +32,21 @@ struct Audio {
     }
     void fill(float* stream,int n){
         float hz=pitch.load(),amount=power.load(),skid=slide.load(),hit=crash.load();
-        float gain=volume.load(),hiss=wind.load(),song=music.load();
-        static constexpr float notes[]={55,43.654f,65.406f,49};
-        static constexpr float ratios[]={4,6,8,9,6,4,8,6};
+        float gain=volume.load(),hiss=wind.load();
+        int tune=station.load();
+        // Fade through silence before changing the sequencer. Three original
+        // eight-bar patterns, with their own tempo, voicing and drum grooves.
+        static constexpr float bpm[]={0,119,86,151};
+        static constexpr float roots[][8]={
+            {},{55,43.654f,65.406f,49,55,43.654f,73.416f,49},
+            {65.406f,82.407f,55,43.654f,65.406f,49,55,43.654f},
+            {73.416f,55,58.27f,65.406f,73.416f,65.406f,58.27f,49}
+        };
+        static constexpr float melody[][16]={
+            {},{4,6,8,9,6,4,8,6,4,6,8,12,10,9,6,8},
+            {6,0,9,0,0,8,0,4,6,0,0,8,9,0,8,0},
+            {4,4,8,6,4,6,8,4,3,6,9,6,8,4,6,8}
+        };
         for(int i=0;i<n;i++){
             tone+=.0023f*(hz-tone);
             level+=.003f*(amount-level);
@@ -41,15 +56,29 @@ struct Audio {
             noise+=.122f*(whiteNoise-noise);
             float motor=sinf(phase)+.48f*sinf(2*phase)+.27f*sinf(3.5f*phase)+noise*.59f;
             float sample=motor*level+noise*hit+whiteNoise*hiss+skid*(.45f*sinf(phase*8+noise)+noise);
-            if(song>0){
-                float root=notes[(bar/16)%4];
-                beat+=7.6f/48000;
+            if(tune!=playing&&mixLevel<=0){
+                playing=tune;bar=0;beat=bass=lead=pad=0;
+            }
+            if(playing){
+                mixLevel=clamp(mixLevel+(tune==playing?.00056f:-.00056f));
+                beat+=bpm[playing]/(15*48000);
                 if(beat>=1){beat-=1;bar++;}
+                float root=roots[playing][(bar/16)%8];
+                float ratio=melody[playing][(bar/2+bar/64*4)%16];
+                unsigned step=bar%16;
                 bass=modulo(bass+tau*root/48000,tau);
-                lead=modulo(lead+tau*root*ratios[bar%8]/48000,tau);
-                float kick=bar%4==0?1.8f*sinf(beat*56)*expf(-beat*7):0;
-                sample+=(kick+sinf(bass)+.54f*sinf(lead)*(1-beat)+
-                    whiteNoise*expf(-beat*14)*(bar%8==4?1.6f:.37f))*song;
+                lead=modulo(lead+tau*root*ratio/48000,tau);
+                pad=modulo(pad+tau*root*3.012f/48000,tau);
+                float t=beat+bar%2;
+                float pluck=smooth(0,.044f,t)*expf(-t*1.76f)*(1-smooth(1.8f,2,t));
+                float line=ratio?pluck*(sinf(lead)+.23f*sinf(lead*2)):0;
+                bool down=playing==2?(step==0||step==7||step==10):step%4==0;
+                float kick=down?1.35f*sinf(beat*35+4*(1-expf(-beat*20)))*expf(-beat*5):0;
+                float drum=whiteNoise*(step%8==4?1.2f*expf(-beat*6):.4f*expf(-t*16));
+                float low=.77f*sinf(bass)+.2f*sinf(2*bass);
+                if(playing==2){low*=.7f;line+=.41f*sinf(pad)+.28f*sinf(bass*2);}
+                if(playing==3){low+=.23f*sinf(3*bass);line+=.42f*pluck*sinf(lead*1.5f);}
+                sample+=(kick+drum+low+.8f*line)*.077f*mixLevel;
             }
             stream[i*2]=stream[i*2+1]=clamp(sample*gain,-1,1);
         }

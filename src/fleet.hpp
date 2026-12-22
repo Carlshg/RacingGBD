@@ -1,5 +1,7 @@
 #pragma once
 #include "core.hpp"
+#include <cstddef>
+#include <cerrno>
 enum Body {COUPE,JEEP,MUSCLE,HATCH,SPORT,PICKUP,GT,RALLY,VAN,EXOTIC,WAGON,HYPER,TAXI,BUS,TRUCK};
 struct Model {
     const char* name;
@@ -68,12 +70,18 @@ string partName(Build b,int i){
     default:return v?fmt("STAGE %d",v):"STOCK";
     }
 }
+constexpr const char* stations[]={"OFF","NEON FM","COAST FM","SUMMIT FM"};
+struct Resume {
+    float x=-3,z=1048,h=0,hour=6.58f,weather=0;
+    int camera=0,stamps=0,driftBest=0;
+};
 struct Profile {
     int wallet=6500,car=COUPE,difficulty=1,quality=1,music=0,showFPS=0,volume=7;
     int owned[carCount]{};
     Build builds[carCount];
     float records[raceCount]{};
     int won[raceCount]{},jobs[3]{};
+    Resume resume;
     Profile(){for(int i=0;i<carCount;i++){owned[i]=!cars[i].price;builds[i]=stock(i);}}
     int quote(Build b)const{
         int i=b[MODEL],total=owned[i]?0:cars[i].price;
@@ -96,29 +104,40 @@ struct Profile {
     void earn(int amount){wallet=std::min(99999999,wallet+amount);}
     bool valid()const{
         if(wallet<0||wallet>99999999||car<0||car>=carCount||!owned[car]||difficulty<0||difficulty>2||
-            quality<0||quality>2||volume<0||volume>10)return false;
+            quality<0||quality>2||volume<0||volume>10||music<0||music>3||
+            !(fabsf(resume.x)<1981&&fabsf(resume.z)<1981&&fabsf(resume.h)<=pi+.01f&&
+              resume.hour>=0&&resume.hour<24&&resume.weather>=0&&resume.weather<240)||
+            resume.camera<0||resume.camera>2||resume.stamps<0||resume.stamps>0xfff||resume.driftBest<0)return false;
         for(int i=0;i<carCount;i++){
             if(builds[i][MODEL]!=i)return false;
             for(int j=1;j<PARTS;j++)if(builds[i][j]<0||builds[i][j]>=counts[j])return false;
         }
         return true;
     }
-    void save(const string& path)const{
-        if(path.empty())return;
-        string tmp=path+".tmp";
-        if(auto f=fopen(tmp.c_str(),"wb")){
-            bool ok=fwrite("KZ01",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
-            if(fclose(f)==0&&ok&&rename(tmp.c_str(),path.c_str())==0)return;
-        }
-        fprintf(stderr,"Unable to save %s\n",path.c_str());
+    bool save(const string& path)const{
+        if(path.empty()||!valid())return false;
+        string tmp=path+".tmp",bak=path+".bak";
+        auto f=fopen(tmp.c_str(),"wb");
+        if(!f)return false;
+        bool written=fwrite("KZ02",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
+        if(fclose(f)!=0||!written){remove(tmp.c_str());return false;}
+        // Preserve the last readable profile before replacing the main file.
+        Profile old;
+        if(old.load(path)&&rename(path.c_str(),bak.c_str())!=0){remove(tmp.c_str());return false;}
+        return rename(tmp.c_str(),path.c_str())==0;
     }
     bool load(const string& path){
         if(auto f=fopen(path.c_str(),"rb")){
-            Profile next;char id[4];
-            bool ok=fread(id,4,1,f)&&!memcmp(id,"KZ01",4)&&fread(&next,sizeof(Profile),1,f)&&next.valid();
+            Profile next;char id[4]{};
+            bool ok=fread(id,4,1,f);
+            // KZ01 is the same prefix without the new resume data.
+            size_t bytes=!memcmp(id,"KZ01",4)?offsetof(Profile,resume):
+                         !memcmp(id,"KZ02",4)?sizeof(Profile):0;
+            ok=ok&&bytes&&fread(&next,bytes,1,f)&&next.valid();
             fclose(f);if(ok)*this=next;
             return ok;
         }
         return false;
     }
 };
+static_assert(offsetof(Profile,resume)==764,"Keep the original KZ01 layout stable");

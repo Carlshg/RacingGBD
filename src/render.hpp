@@ -13,13 +13,48 @@ struct Renderer {
     int width=1280,heightPx=800;
     float night=0;
     int reduction=0,slowWindows=0,fastWindows=0;
-    // Deck preset adjusts sector count first. Only drop the shadow pass
-    // under sustained load. Hysteresis prevents toggling near 60 Hz.
+    // The HUD always runs at native resolution. Allocate a smaller 3D
+    // surface only after distance and shadow reductions prove insufficient.
+    u32 scaled=0,colorSurface=0,depthSurface=0;
+    int sceneWidth=0,sceneHeight=0;
+    bool surfaceReady=false;
+    void beginScene(float scale){
+        glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,heightPx);
+        if(scale>=1)return;
+        constexpr u32 renderbuffer=0x8d41;
+        if(!scaled){
+            glGenFramebuffers(1,&scaled);
+            glGenRenderbuffers(1,&colorSurface);glGenRenderbuffers(1,&depthSurface);
+        }
+        int w=std::max(1,int(width*scale+.5f)),h=std::max(1,int(heightPx*scale+.5f));
+        glBindFramebuffer(GL_FRAMEBUFFER,scaled);
+        if(w!=sceneWidth||h!=sceneHeight){
+            sceneWidth=w;sceneHeight=h;
+            auto attach=[&](u32 surface,u32 format,u32 point){
+                glBindRenderbuffer(renderbuffer,surface);
+                glRenderbufferStorage(renderbuffer,format,w,h);
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER,point,renderbuffer,surface);
+            };
+            attach(colorSurface,0x8058,0x8ce0); // RGBA8
+            attach(depthSurface,0x81a6,0x8d00); // Depth 24
+            glBindRenderbuffer(renderbuffer,0);
+            surfaceReady=glCheckFramebufferStatus(GL_FRAMEBUFFER)==0x8cd5;
+        }
+        if(surfaceReady)glViewport(0,0,w,h);
+        else glBindFramebuffer(GL_FRAMEBUFFER,0);
+    }
+    void presentScene(float scale){
+        if(scale>=1||!surfaceReady)return;
+        glBindFramebuffer(0x8ca9,0); // draw to the window, read from scaled
+        glBlitFramebuffer(0,0,sceneWidth,sceneHeight,0,0,width,heightPx,GL_COLOR_BUFFER_BIT,0x2601);
+        glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,heightPx);
+    }
+    // Require a sustained slowdown and allow time for recovery between steps.
     void adapt(float fps,int preset){
         if(preset!=1){reduction=slowWindows=fastWindows=0;return;}
         slowWindows=fps<57?slowWindows+1:0;
         fastWindows=fps>59?fastWindows+1:0;
-        if(slowWindows>=2){reduction=std::min(2,reduction+1);slowWindows=0;}
+        if(slowWindows>=2){reduction=std::min(4,reduction+1);slowWindows=0;}
         if(fastWindows>=20){reduction=std::max(0,reduction-1);fastWindows=0;}
     }
     explicit Renderer(Map& map):world(map){
@@ -45,14 +80,20 @@ struct Renderer {
         float aspect=float(width)/heightPx;
         float angle=g.lookH+g.orbit;
         float fov=.945f+smooth(6,76,car.speed())*.184f-(g.focus?.079f:0);
-        if(garage){
+        if(g.mode==TITLE){
+            float a=.13f+.05f*sinf(g.titleTime*.21f);
+            V center=ground(car.p,.52f*tall);
+            eye=center-fwd(a)*(dist*2.44f+2.06f)+up*(1.44f+.32f*tall);
+            dir=norm(fwd(a)-right(a)*.215f-up*.111f);
+            fov=.864f;
+        }else if(garage){
             V center=ground(car.p,tall*.52f);
             float a=car.h+g.showroom;
             eye=center-fwd(a)*(dist*2.99f+1.29f)+up*(1.23f+.31f*tall);
             dir=norm(center-eye-right(a)*(dist*.67f));fov=.774f;
         }else if(g.cam==2){
             eye=ground(car.p+fwd(car.h)*dist*.47f,tall+.18f);
-            dir=norm(fwd(angle)+up*(-.081f+car.pitch));
+            dir=norm(fwd(angle)+up*tanf(-.081f+car.pitch+g.lookUp));
         }else{
             float gap=dist+(g.cam?7.4f:4.47f)+std::max(0.f,tall-1.36f)*1.61f+smooth(4,70,car.speed())*.86f;
             V p=car.p-fwd(angle)*gap;
@@ -75,7 +116,7 @@ struct Renderer {
             float rearY=height(car.p-fwd(angle)*dist)+.1f;
             float pitch=std::max(atan2f(eye.y-aim.y,len(flat(aim.x-eye.x,aim.z-eye.z))),
                                  atan2f(eye.y-rearY,nearEdge)-fov*.388f);
-            dir=norm(fwd(angle)-up*tanf(pitch));
+            dir=norm(fwd(angle)-up*tanf(pitch-g.lookUp));
             eye.x+=sinf(g.worldTime*93)*car.impact*.07f;
         }
         vp=perspective(fov,aspect)*look(eye,dir);
@@ -85,33 +126,19 @@ struct Renderer {
         uniform(sky,"top",cross(r,dir)*tanf(fov*.5f));
     }
     void marker(Game& g){
-        if(g.mode==RESULT)return;
-        if(g.activity==ROAM){
-            if(g.tracked>=0){
+        if(g.mode==RESULT||g.countdown>0)return;
+        if(g.activity!=RACING){
+            if(g.tracked>=0||g.activity==WORKING){
                 const auto& road=g.guidance;
                 for(float d=ceilf((g.routeProgress+5)/13)*13;d<std::min(road.total,g.routeProgress+120);d+=13){
                     V p=road.atDistance(d),f=road.dir(d,3),r=cross(f,up);
                     for(float side:{-1.f,1.f}){
                         V a=ground(p-r*3+f*.79f,.16f),b=ground(p-r*(3+1.1f*side),.16f);
-                        moving.beam(a,b,.12f,rgb(0x2defc8),NEON);
+                        moving.beam(a,b,.12f,rgb(g.activity==WORKING?0xffbe24:0x2defc8),NEON);
                     }
                 }
             }
-            // Roadside start flags match the pink race markers on the minimap.
-            for(auto& race:g.map.races){
-                V p=race.path.points.front();
-                if(len2(p-g.car.p)>sq(210))continue;
-                moving.m=at(ground(p),yaw(race.path.dir(0)));
-                for(float s:{-1.f,1.f}){
-                    V red=rgb(0xff255d);
-                    moving.box({s*7.8f,2.38f,0},{.083f,5.25f,.083f},rgb(0x13182c));
-                    moving.box({s*7.2f,3.39f,0},{1.17f,3.19f,.048f},red,LAMP);
-                    for(int i=0;i<4;i++)for(int j=0;j<4;j++)if((i+j)%2==0)
-                        moving.box({s*7.2f+(i-1.5f)*.284f,4.76f-j*.28f,0},{.287f,.28f,.063f},white,LAMP);
-                }
-                moving.m={};
-            }
-            return;
+            if(g.activity==ROAM)return;
         }
         V p=g.destination();if(len(p-g.car.p)>450)return;
         bool race=g.activity==RACING;
@@ -119,7 +146,7 @@ struct Renderer {
         if(race){
             float d=g.race().gates[g.checkpoint];
             V f=g.race().path.dir(d,12);
-            bool finish=g.checkpoint+1==int(g.race().gates.size());
+            bool finish=g.finishGate();
             V col=finish?hot:mint;
             moving.m=at(ground(p),yaw(f));
             for(float s:{-1.f,1.f}){
@@ -156,10 +183,81 @@ struct Renderer {
             }
         }
     }
+    void roadside(Game& g){
+        for(auto& c:g.cones)if(len2(c.p-eye)<sq(110)){
+            V lean=norm(c.v);
+            if(len2(lean)<.5f)lean=flat(1,0);
+            V y=up*cosf(c.angle)+lean*sinf(c.angle);
+            V x=cross(y,lean);
+            moving.m={ground(c.p,.13f+c.lift+.125f*sinf(c.angle)),x,y,cross(x,y)};
+            moving.box({0,.035f,0},{.46f,.09f,.46f},rgb(0x261835));
+            moving.tube({0,.07f,0},{0,.8f,0},.2f,.046f,rgb(0xff4a14),7,LAMP);
+            moving.tube({0,.38f,0},{0,.54f,0},.146f,.11f,white,7,LAMP);
+            moving.m={};
+        }
+        if(g.activity==ROAM)for(int i=0;i<stampCount;i++){
+            V p=stamps[i].p;
+            if((g.user.resume.stamps&(1<<i))||len2(p-eye)>sq(142))continue;
+            float t=g.worldTime*2+i;
+            V a=ground(p,1.58f+.16f*sinf(t));
+            moving.m=at(a,t*.69f);
+            V gold=rgb(0xffbe28);
+            for(int j=0;j<20;j++){
+                auto point=[](float s){return V{cosf(s),sinf(s),0}*.73f;};
+                moving.beam(point(j*tau/20),point((j+1)*tau/20),.075f,gold,NEON);
+            }
+            for(float s:{-1.f,1.f})moving.kanji({0,0,s*.035f},{s,0,0},U"風",.91f,gold);
+            moving.m={};
+        }
+    }
+    void driftArt(const Car& car,float time,bool fast){
+        // Ink-like strips grow from the rear wheels, with smoke and angular
+        // sparks in world space. Keep the strips in the Fast preset too.
+        if(!car.drifting())return;
+        V travel=norm(car.v),side=cross(travel,up);
+        float strength=clamp(car.slip/15.f,.38f,1);
+        for(float s:{-1.f,1.f}){
+            V color=rgb(s<0?0xff2856:0x25ffcf);
+            V start=car.p-fwd(car.h)*(car.model().length*.31f)+right(car.h)*(car.model().width*.48f*s);
+            auto ink=[&](float t,int layer){
+                V p=start-travel*(t*4.77f)+side*(s*(1.9f*t+.095f*layer));
+                float curl=.24f*sinf(9*t-14*time+layer*.8f);
+                return ground(p,.25f+t*(.68f+layer*.24f+curl));
+            };
+            for(int k=0;k<3;k++)for(int j=0;j<12;j++){
+                float t=j/12.f;
+                V a=ink(t,k),b=ink(t+.083f,k);
+                effects.alpha=clamp((1-t)*strength*1.65f);
+                V w=up*((k==1?.17f:.073f)*(1-t));
+                effects.quad(a,b,b+w,a+w,k==1?color:white,SHADE);
+            }
+            for(int i=0;i<(fast?6:15);i++){
+                float t=modulo(i*.377f+time*1.82f,1);
+                V p=start-car.v*(t*.213f)+side*(s*(.14f+1.9f*t+.18f*sinf(i*7)));
+                V b=ground(p,.23f+1.2f*t);
+                effects.alpha=(1-t)*.52f*strength;
+                float r=.18f+t*.72f;
+                effects.rock(b,{r,r*.83f,r},mix(color,white,.32f+t*.48f),SHADE,5);
+                V spark=ground(p,.33f+t*(1.5f+sinf(i*7)));
+                V tip=spark+side*(s*.63f)-travel*.62f+up*(.11f+.26f*cosf(i*19));
+                effects.alpha=1-t;
+                effects.tri(spark,tip,spark+up*.083f,i%3?color:white,NEON);
+            }
+            // Segmented wheel halo, offset outside the tire with the same axle.
+            Basis m=suspension(car);
+            for(int k=0;k<14;k++){
+                if((k+int(time*16))%5==0)continue;
+                auto rim=[&](float a){return m({s*(car.model().width*.5f+.09f),.37f+.373f*cosf(a),car.model().length*.32f+.373f*sinf(a)});};
+                moving.beam(rim(k*tau/14),rim((k+1)*tau/14),.036f,color,NEON);
+            }
+        }
+        effects.alpha=1;
+    }
     void render(Game& g){
         auto& user=g.user;
-        bool garage=g.mode==GARAGE;
+        bool garage=g.mode==GARAGE,opening=g.mode==TITLE;
         Car car=g.car;
+        if(opening){car.build=user.builds[user.car];car.place(flat(-3,1048),-.57f);}
         if(garage){
             car.build=g.preview;car.place(flat(245,960),0);
             // The showroom has clear sight lines even for the full-length city bus.
@@ -178,28 +276,39 @@ struct Renderer {
             moving.m={};
         }
         view(g,car,garage);
-        float hour=garage?15.f:g.timeOfDay;
+        float hour=opening?6.65f+.08f*sinf(g.titleTime*.15f):garage?15.f:g.timeOfDay;
         float phase=(hour-6)*pi/12;
-        float altitude=sinf(phase),haze=garage?0:g.mist*.85f;
+        float altitude=sinf(phase),haze=garage||opening?0:g.mist*.85f;
         night=1-smooth(-.21f,.22f,altitude);
         float dusk=1-smooth(0,.52f,fabsf(altitude));
-        V lightDir=norm({-cosf(phase),std::max(.23f,fabsf(altitude)),.56f});
+        V lightDir=norm({.135f*cosf(phase)+.53f*altitude,std::max(.064f,fabsf(altitude)),.99f*altitude-.95f*cosf(phase)});
         V horizon=mix(mix(rgb(0xaceaff),rgb(0xff9571),dusk),rgb(0x383261),night);
         V zenith=mix(mix(rgb(0x117eed),rgb(0x9752ba),dusk),rgb(0x080c28),night);
         horizon=mix(horizon,mix(rgb(0xabbccc),rgb(0x282b48),night),haze);
         zenith=mix(zenith,mix(rgb(0x5c6783),rgb(0x0d152d),night),haze);
-        bool fast=user.quality==0||(user.quality==1&&reduction==2);
+        bool fast=user.quality==0||(user.quality==1&&reduction>=2);
+        float resolution=g.mode!=DRIVE||user.quality==2?1.f:user.quality==0?.80f:
+            reduction>=4?.70f:reduction>=3?.80f:1.f;
         float viewRange=(fast?630:user.quality==2?1510:reduction?815:1120)*(1-haze*.54f);
-        if(garage||g.cam!=2)vehicle(moving,car);
+        if(garage||opening||g.cam!=2)vehicle(moving,car);
+        V npcLight[4]={{0,-500,0},{0,-500,0},{0,-500,0},{0,-500,0}},npcDir[4]{};
+        float nearest[4]={6400,6400,6400,6400};
         auto drawBot=[&](Bot& b){
             float dist=len(b.car.p-eye);
             if(dist>285||dot(b.car.p-eye,dir)<-7)return;
             vehicle(moving,b.car,dist<43);
+            int i=int(std::max_element(nearest,nearest+4)-nearest);
+            if(dist*dist<nearest[i]){
+                nearest[i]=dist*dist;npcLight[i]=ground(b.car.p);npcDir[i]=fwd(b.car.h);
+            }
         };
         if(!garage){
-            if(g.activity==RACING){for(auto& b:g.bots)if(b.along<g.race().path.total)drawBot(b);}
+            if(g.activity==RACING||(!opening&&g.runout>0)){
+                for(auto& b:g.bots)if(!b.retired)drawBot(b);
+            }
             else for(auto& b:g.traffic)drawBot(b);
-            marker(g);
+            if(!opening)marker(g);
+            world.movingLandmarks(moving,eye,opening?g.titleTime:g.worldTime,viewRange);
             for(auto& skid:g.streaks)if(skid.age>0){
                 V off=norm(cross(skid.b-skid.a,up))*.124f;
                 V a=ground(skid.a,.078f),b=ground(skid.b,.078f);
@@ -207,21 +316,24 @@ struct Renderer {
                 effects.quad(a-off,a+off,b+off,b-off,rgb(0x141224),SHADE,up);
             }
             effects.alpha=1;
-            if(car.slip>4&&car.speed()>9&&!fast){
-                for(int i=0;i<12;i++){
-                    float a=modulo(g.worldTime*1.7f+i/12.f,1);
-                    V p=car.p-fwd(car.h)*car.model().length*.31f+right(car.h)*((i%2?1.f:-1.f)*(.83f+a*.9f))-car.v*(a*.31f);
-                    float radius=.14f+a*.47f;
-                    effects.alpha=.18f*(1-a);
-                    effects.rock(ground(p,.21f+a*.8f),{radius,radius,radius},rgb(0xd7d8ec),SHADE,5);
-                }
-                effects.alpha=1;
+            if(!opening){
+                roadside(g);
+                driftArt(car,g.worldTime,fast);
             }
+            float wind=opening?g.titleTime:g.worldTime;
+            if(len2(eye-inn)<sq(150))for(int i=0;i<(fast?9:30);i++){
+                float t=modulo(wind*.19f+i*.2393f,1);
+                V p=ground(inn+flat(-31+sinf(i*13.4f)*5,18*(i%3-1)+cosf(i*7.3f)*5),1+10*t);
+                effects.alpha=.16f*sinf(t*pi);
+                effects.rock(p+flat(3*t,0),V{1.87f,1.34f,1.75f}*(1+t),white,SHADE,5);
+            }
+            effects.alpha=1;
             // Wind-blown cherry blossom petals near the trees.
-            if(!fast)for(auto p:world.blossoms)if(len2(p-eye)<sq(50))for(int i=0;i<11;i++){
-                float a=i*11.7f+p.z,t=g.worldTime;
-                V v=p+V{4*cosf(a)+sinf(t+a),3-8*fabsf(modulo(a*5+t*.14f,1)),4*sinf(a)+cosf(a+t)};
-                moving.tri(v,v+V{.11f,.066f,0},v+V{-.042f,.063f,.09f},rgb(0xffbad7),LAMP);
+            for(auto p:world.blossoms)if(len2(p-eye)<sq(43))for(int i=0;i<(fast?7:29);i++){
+                float a=i*11.7f+p.z,t=wind;
+                V v=p+V{6.7f*cosf(a)+2.4f*sinf(t+a),4-10*modulo(a*5+t*.14f,1),6*sinf(a)+cosf(a+t)};
+                V dx=right(t*2+a)*.082f;
+                moving.tri(v-dx,v+dx,v+V{.021f,.1f,.062f},rgb(i%2?0xff84bb:0xffc7e4),19,up);
             }
         }
         actors.upload(moving,true);overlay.upload(effects,true);
@@ -239,24 +351,33 @@ struct Renderer {
             }
             actors.draw();
         }
-        glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,heightPx);
-        glClear(GL_DEPTH_BUFFER_BIT);glDisable(GL_DEPTH_TEST);
+        beginScene(resolution);
+        glClear(GL_DEPTH_BUFFER_BIT);
         for(u32 prog:{stage,sky}){
             glUseProgram(prog);
             uniform(prog,"lightDir",lightDir);uniform(prog,"night",night);
             uniform(prog,"horizon",horizon);uniform(prog,"zenith",zenith);
-            uniform(prog,"time",g.worldTime);uniform(prog,"haze",haze);
+            uniform(prog,"time",opening?g.titleTime:g.worldTime);uniform(prog,"haze",haze);uniform(prog,"dusk",dusk);
         }
-        glBindVertexArray(empty);glDrawArrays(4,0,3);
-        glEnable(GL_DEPTH_TEST);glUseProgram(stage);
+        glUseProgram(stage);
         uniform(stage,"camera",vp);uniform(stage,"light",light);uniform(stage,"eye",eye);
         uniform(stage,"depths",1);uniform(stage,"shadows",fast?0.f:1.f);
-        uniform(stage,"dusk",dusk);uniform(stage,"rain",garage?0:g.rain);
+        uniform(stage,"rain",opening?.24f:garage?0:g.rain);
+        uniform(stage,"lightMap",2);uniform(stage,"lamps",car.brakingNow?1.f:0.f);
+        uniform(stage,"beam",fwd(car.h+car.steer*.175f));
+        for(int i=0;i<4;i++){
+            uniform(stage,fmt("otherPos[%d]",i).c_str(),npcLight[i]);
+            uniform(stage,fmt("otherDir[%d]",i).c_str(),npcDir[i]);
+        }
         uniform(stage,"focus",g.focus&&!garage?1.f:0.f);
         uniform(stage,"viewRange",viewRange);uniform(stage,"car",ground(car.p));
         uniform(stage,"dir",fwd(car.h));uniform(stage,"under",car.build.light());
         uniform(stage,"dimensions",V{car.model().width*.53f,car.model().length*.49f,0});
-        world.back.draw();actors.draw();
+        // Opaque objects occlude distant streets and mountains. Submit the
+        // nearest sectors first so the depth test can reject hidden fragments.
+        actors.draw();
+        std::array<std::pair<float,Chunk*>,chunkCount*chunkCount> visible;
+        int count=0;
         V forward=norm(flat(dir.x,dir.z));
         float halfFrustum=atanf(float(width)/heightPx*.68f);
         for(auto& c:world.chunks){
@@ -264,11 +385,21 @@ struct Renderer {
             float dist=len(delta);
             if(dist>viewRange+98)continue;
             if(dot(delta,forward)<dist*cosf(halfFrustum)-176)continue;
-            c.distant.draw();
-            if(dist<(fast?167:reduction==1?203:272))c.local.draw();
+            visible[count++]={dist,&c};
         }
-        world.terrain.draw();
-        glEnable(GL_BLEND);glBlendFunc(0x0302,0x0303);glDepthMask(0);overlay.draw();
-        glDepthMask(1);glDisable(GL_DEPTH_TEST);
+        std::sort(visible.begin(),visible.begin()+count);
+        for(int i=0;i<count;i++){
+            auto [dist,c]=visible[i];
+            c->distant.draw();
+            if(dist<(fast?167:reduction==1?203:272))c->local.draw();
+        }
+        world.terrain.draw();world.back.draw();
+        // The sky triangle is at far depth. Only pixels that are still
+        // uncovered need the procedural cloud and sunrise shader.
+        glDepthMask(0);glDepthFunc(0x0203); // LEQUAL
+        glUseProgram(sky);glBindVertexArray(empty);glDrawArrays(4,0,3);
+        glDepthFunc(0x0201);glUseProgram(stage); // LESS
+        glEnable(GL_BLEND);glBlendFunc(0x0302,0x0303);overlay.draw();
+        glDepthMask(1);glDisable(GL_DEPTH_TEST);presentScene(resolution);
     }
 };

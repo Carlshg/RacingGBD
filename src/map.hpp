@@ -158,7 +158,10 @@ struct Map {
     // Split roads at actual intersections so navigation follows the street
     // network. The route is computed only on selection or a missed turn.
     Path directions(V from,int destination)const{
-        V start=surface(from,true).center,goal=workshops[destination].street;
+        return directions(from,workshops[destination].apron());
+    }
+    Path directions(V from,V destination)const{
+        V start=surface(from,true).center,goal=surface(destination,true).center;
         Line nodes;
         vector<vector<int>> edges;
         auto id=[&](V p){
@@ -207,7 +210,7 @@ struct Map {
         for(int i=target;i!=-1;i=parent[i])reverse.push_back(nodes[i]);
         Path path;
         for(auto it=reverse.rbegin();it!=reverse.rend();it++)path.add(*it);
-        path.add(workshops[destination].apron());
+        path.add(destination);
         return path;
     }
     void traffic(Line pts){Path path;path.append(pts);loops.push_back(path);}
@@ -248,6 +251,22 @@ struct Map {
         traffic(pass); // completed as a return loop over the city grid
         loops.back().append({P(600,-400),P(600,-600),P(-1400,-600)});
         traffic(coast);loops.back().add(coast.front());
+        // Interior streets, valley and mountain routes, with oncoming lanes.
+        for(auto& c:cities){
+            float x=c.x0,z=c.z0,w=c.x1(),h=c.z1();
+            traffic({P(x,z+200),P(w,z+200),P(w,h-200),P(x,h-200),P(x,z+200)});
+            traffic({P(x+200,z),P(w-200,z),P(w-200,h),P(x+200,h),P(x+200,z)});
+        }
+        traffic({P(-1400,800),P(-1400,200),P(-600,200),P(-600,800),P(-1400,800)});
+        traffic({P(-1400,-600),P(-1400,-200),P(-600,-200),P(-600,-600),P(-1400,-600)});
+        traffic({P(0,-400),P(0,200),P(1200,200),P(1200,600),P(1600,600),P(1600,-400),P(0,-400)});
+        traffic(hill);
+        // Return via the continuous western half of the pass.
+        for(auto it=std::find_if(pass.rbegin(),pass.rend(),[&](V v){return len2(v-hill.back())<1;});it!=pass.rend();++it)
+            loops.back().add(*it);
+        loops.back().add(hill.front());
+        int count=int(loops.size());
+        for(int i=0;i<count;i++)traffic(Line(loops[i].points.rbegin(),loops[i].points.rend()));
         races.emplace_back("REDLINE BAY",SPRINT,Line{P(0,1190),P(0,0),P(600,0),P(600,200),P(1200,200),P(1200,1020)});
         races.emplace_back("HIKARI NIGHTS",CIRCUIT,Line{P(-400,80),P(-400,-400),P(400,-400),P(400,0),P(0,0),P(0,200),P(-400,200),P(-400,80)});
         races.emplace_back("WHITE SUMMIT",SPRINT,pass);
