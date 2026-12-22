@@ -27,7 +27,21 @@ In Desktop Mode, extract the archive and run `KazeDrive/kaze-drive`. Keep the as
 - **Menu** opens Pause. Press **Y** there to open Settings during free roam, a race or a job. Use **Save Game**, click the left stick or press **F5** for a manual save. Autosave runs roughly every 45 seconds and on purchases, rewards and exit.
 - **D-pad Left** or **T** cycles the three original radio stations and Off.
 
-Profiles from all four earlier builds load automatically, including Custom graphics from version 4. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+Version 6 reads profiles from all five earlier builds, including Custom graphics from version 4. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+
+## Wheels and headlights
+
+The Enma X and Raijin 01 keep their low hoods. Raised fenders and slightly smaller, inset tires keep the tread covered even at full steering lock.
+
+| Enma X | Raijin 01 |
+|---|---|
+| ![Orange Enma X with raised front fenders](docs/enma.jpg) | ![Raijin 01 with the tires tucked beneath the wheel arches](docs/raijin.jpg) |
+
+Headlights follow the body as it turns, pitches and banks. Turn the wheels while parked and the beams stay on the same patch of road. The chase and hood cameras follow the slope on Shiro Pass and on parking ramps. With **Ultra Soft** shadows, hill crests, vehicles and walls can also block the beams. The Deck preset skips that extra shadow pass.
+
+| Climbing Shiro Pass | Descending toward Hikari |
+|---|---|
+| ![Low beams on the uphill road at night](docs/uphill.jpg) | ![The downhill road lit beneath the torii gates](docs/downhill.jpg) |
 
 ## Settings
 
@@ -178,8 +192,8 @@ make
 
 | Command | What it checks or produces |
 |---|---|
-| `make test` | Collision response, menu inputs, all 39 map pins, eight drive-up race starts, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
-| `make smoke` | Offscreen OpenGL checks for 75 scenes and menus, 1,728 parking views, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
+| `make test` | Tire clearance and lamp mounts on all 15 models, collision response, menu inputs, all 39 map pins, eight drive-up race starts, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
+| `make smoke` | Offscreen OpenGL checks for 83 scenes and menus, hill lighting, beam stability at full steering lock, 1,728 parking views, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
 | `./kaze-drive --benchmark --windowed` | Three 1280 × 800 scripted rendering runs with fixed scenery settings, average fps and frame times. Add `--fast` or `--extreme` to compare presets. |
 | `./kaze-drive --screenshots` | Writes the visual test scenes to PPM files in the current directory |
 | `make package` | Builds the Linux archive in the build directory |
@@ -200,6 +214,6 @@ For handheld verification, check the waterfront grid, Hikari in rain and Shiro P
 ### SHA-256 checksums
 
 ```text
-1399f417f5cb38e91ee059da1b46826a84aca550ab724f8c03899495754ea0ac  KazeDrive-Windows-x64.zip
-3a0a068d33b4041c69ca37984f2bfd41fa68f1e98e401dec73df16e009a65c57  KazeDrive-linux-x86_64.tar.gz
+6d546a017a5407b88e1a03e1432d1f037077c568514a10f3b20883df92165463  KazeDrive-Windows-x64.zip
+0f6668651eb3f6cf56024587bb073353e13c61e2d07847e8ca483ae6056652ff  KazeDrive-linux-x86_64.tar.gz
 ```

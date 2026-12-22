@@ -10,14 +10,57 @@ Basis suspension(const Car& car){
     return {car.base(.07f),norm(cross(forward,normal)),normal,-forward};
 }
 
-void tires(Mesh& m,const Car& car,float r,float axle1,float axle2,bool close){
-    float w=car.model().width*.5f;
+// Dimensions shared by the body, running gear, lamp lenses and their effects.
+// Local axes are right, up and back. Only the front tire bases steer.
+struct VehicleLayout {
+    float w,l,r,track,front,rear,shoulder,lightY;
+    bool heavy,tall,low;
+    explicit VehicleLayout(const Car& car){
+        int id=car.build[MODEL];
+        w=car.model().width*.5f;l=car.model().length*.5f;
+        heavy=id==BUS||id==TRUCK;tall=id==JEEP||id==VAN||id==PICKUP;
+        low=id==EXOTIC||id==HYPER;
+        r=heavy?.51f:tall?.454f:low?.332f:.359f;
+        track=w-(low?.136f:.116f);
+        front=-l*(id==BUS?.56f:.628f);rear=l*(id==BUS?.58f:.64f);
+        shoulder=heavy?1.06f:tall?1.093f:low?.706f:id==MUSCLE?.92f:.861f;
+        lightY=heavy||tall?shoulder-.22f:low?.402f:shoulder-.235f;
+    }
+    V headlamp(float side)const{return {side*w*.635f,lightY,-l-.03f};}
+    V tailLamp(float side)const{return {side*w*.638f,shoulder-.14f,l+.04f};}
+};
+
+// Project world positions into chassis space. Use the same transform as
+// the visible bodywork so banking, pitch and the parking ramps all agree.
+struct LampRig {
+    Basis body;
+    VehicleLayout layout;
+    explicit LampRig(const Car& car):body(suspension(car)),layout(car){}
+    Mat worldToBody()const{
+        auto& b=body;
+        return {{b.x.x,b.y.x,b.z.x,0, b.x.y,b.y.y,b.z.y,0, b.x.z,b.y.z,b.z.z,0,
+                 -dot(b.x,b.o),-dot(b.y,b.o),-dot(b.z,b.o),1}};
+    }
+    // Both lamps share a short-range depth map centred between the lenses.
+    Mat viewProjection()const{
+        Mat local=worldToBody();
+        V mount=layout.headlamp(0);
+        local.a[13]-=mount.y;local.a[14]-=mount.z;
+        constexpr float near=.2f,far=64;
+        Mat cone={{1.12f,0,0,0, 0,2.24f,0,0,
+                   0,0,-(far+near)/(far-near),-1, 0,0,-2*near*far/(far-near),0}};
+        return cone*local;
+    }
+};
+
+void tires(Mesh& m,const Car& car,const VehicleLayout& fit,bool close){
+    float r=fit.r;
     Basis base=m.m;
     V rim=rgb(trims[car.build[TRIM]]),dark=rgb(0x121323);
-    for(float side:{-1.f,1.f})for(float z:{axle1,axle2}){
-        float turn=z==axle1?car.steer*.44f:0;
+    for(float side:{-1.f,1.f})for(float z:{fit.front,fit.rear}){
+        float turn=z==fit.front?car.steer*.44f:0;
         V axis=base.dir(right(turn))*side;
-        V p=base({(w-.106f)*side,r,z});
+        V p=base({fit.track*side,r,z});
         m.m={p,axis,base.y,base.dir(-fwd(turn))};
         int n=close?16:8;
         m.tube({-.21f,0,0},{.17f,0,0},r,r,dark,n,RUBBER);
@@ -35,14 +78,17 @@ void tires(Mesh& m,const Car& car,float r,float axle1,float axle2,bool close){
 }
 // A ring is a cross section from sill to shoulder. Connecting rings gives the
 // body a tapered plan view, bevelled corners, and separate fender highlights.
-struct Ring {float z,w,y;};
+struct Ring {
+    float z,w,y,raise=0;
+    float edge()const{return y+raise;}
+};
 void bodywork(Mesh& m,const vector<Ring>& sections,float lower,V body,V second,int pattern){
     for(size_t i=1;i<sections.size();i++){
         auto a=sections[i-1],b=sections[i];
         for(float s:{-1.f,1.f}){
             auto band=[&](float lo,float hi,float w0,float w1,V col){
-                m.quad({a.w*w0*s,mix(lower,a.y,lo),a.z},{a.w*w1*s,mix(lower,a.y,hi),a.z},
-                       {b.w*w1*s,mix(lower,b.y,hi),b.z},{b.w*w0*s,mix(lower,b.y,lo),b.z},
+                m.quad({a.w*w0*s,mix(lower,a.edge(),lo),a.z},{a.w*w1*s,mix(lower,a.edge(),hi),a.z},
+                       {b.w*w1*s,mix(lower,b.edge(),hi),b.z},{b.w*w0*s,mix(lower,b.edge(),lo),b.z},
                        col,PAINT,norm({s,(w0-w1)*1.3f,(a.w-b.w)/(b.z-a.z)}));
             };
             band(0,.28f,.95f,1,pattern==3?second:body*.91f);
@@ -50,7 +96,15 @@ void bodywork(Mesh& m,const vector<Ring>& sections,float lower,V body,V second,i
             band(.45f,.86f,1,1,body);
             band(.86f,1,1,.915f,body*1.09f);
         }
-        m.quad({-a.w*.915f,a.y,a.z},{-b.w*.915f,b.y,b.z},{b.w*.915f,b.y,b.z},{a.w*.915f,a.y,a.z},body,PAINT);
+        // Preserve the low centre of the hood. A separate shoulder sweeps
+        // up over each tire and tapers back down towards the bumper.
+        float cut=.57f;
+        m.quad({-a.w*cut,a.y,a.z},{-b.w*cut,b.y,b.z},{b.w*cut,b.y,b.z},{a.w*cut,a.y,a.z},body,PAINT);
+        for(float s:{-1.f,1.f}){
+            m.quad({s*a.w*cut,a.y,a.z},{s*b.w*cut,b.y,b.z},
+                   {s*b.w*.915f,b.edge(),b.z},{s*a.w*.915f,a.edge(),a.z},body,PAINT,
+                   norm({-s*(a.raise+b.raise)*1.5f,1,(a.y-b.y)/(b.z-a.z)}));
+        }
         if(pattern==1)for(float s:{-1.f,1.f})
             m.quad({.046f*s,a.y+.007f,a.z},{.046f*s,b.y+.007f,b.z},{.27f*s,b.y+.007f,b.z},{.27f*s,a.y+.007f,a.z},second,PAINT,up);
     }
@@ -75,16 +129,13 @@ void cab(Mesh& m,float w,float y,float roof,float front,float rear,float topFron
 }
 void vehicle(Mesh& m,const Car& car,bool close=true){
     Build b=car.build;int type=b[MODEL];auto& spec=car.model();
-    float l=spec.length*.5f,w=spec.width*.5f,H=spec.roof;
+    VehicleLayout fit(car);
+    float l=fit.l,w=fit.w,H=spec.roof;
     V body=b.primary(),accent=b.second(),glass=rgb(0x1a2947),trim=rgb(trims[b[TRIM]]);
     V black=rgb(0x101124),red=rgb(0xff1036),lamp=rgb(0xfff9d7);
-    bool tall=type==JEEP||type==VAN||type==PICKUP;
-    bool exotic=type==EXOTIC||type==HYPER;
+    bool tall=fit.tall,exotic=fit.low,heavy=fit.heavy;
     bool longRoof=type==JEEP||type==HATCH||type==VAN||type==WAGON||type==RALLY;
-    bool heavy=type==BUS||type==TRUCK;
-    float r=heavy?.51f:tall?.454f:.359f;
-    float y=heavy?1.06f:tall?1.093f:exotic?.706f:type==MUSCLE?.92f:.861f;
-    float ax=-l*(type==BUS?.56f:.628f),az=l*(type==BUS?.58f:.64f);
+    float r=fit.r,y=fit.shoulder,ax=fit.front,az=fit.rear;
     m.m=suspension(car);
     m.box({0,r*.78f,0},{w*1.79f,.25f,l*1.94f},black);
     if(type==BUS){
@@ -115,9 +166,13 @@ void vehicle(Mesh& m,const Car& car,bool close=true){
         m.word({0,2.85f,l+.06f},{1,0,0},"ECO  /  08",.235f,black,1,DECAL);
     }else{
         float nose=y*(exotic?.64f:tall?.95f:.89f),tail=y*(type==MUSCLE?1.05f:1);
-        bodywork(m,{{-l,w*.884f,nose},{-l*.83f,w*.978f,nose+.025f},{ax,w,y*.96f},
-                    {-.31f*l,w*.976f,y},{.36f*l,w*.982f,y},{az,w,y+.018f},{l*.87f,w,y+.012f},{l,w*.917f,tail}},
-                    tall?.34f:.193f,body,accent,b[LIVERY]);
+        float crown=2*r+.12f;
+        float rise=exotic?crown-y*.96f:0;
+        bodywork(m,{{-l,w*.884f,nose},{-l*.83f,w*.978f,nose+.025f,exotic?.092f:0},
+                    {ax-.205f,w*.994f,mix(nose+.025f,y*.96f,.59f),exotic?.158f:0},
+                    {ax,w,y*.96f,rise},{ax+.21f,w,y*.976f,rise*.71f},
+                    {-.31f*l,w*.976f,y},{.36f*l,w*.982f,y},{az,w,y+.018f,exotic?crown-y-.018f:0},
+                    {l*.87f,w,y+.012f},{l,w*.917f,tail}},tall?.34f:.193f,body,accent,b[LIVERY]);
         float front=l*(type==VAN?-.86f:type==MUSCLE?-.28f:exotic?-.55f:-.405f);
         float rear=l*(type==PICKUP?.098f:longRoof?.925f:.648f);
         float topFront=front+l*(tall?.12f:exotic?.42f:.29f);
@@ -142,17 +197,31 @@ void vehicle(Mesh& m,const Car& car,bool close=true){
             m.box({s*w*.986f,y*.866f,.12f},{.033f,.047f,.24f},trim);
             if(type==TAXI||b[LIVERY]==2)
                 for(int i=0;i<7;i++)m.box({s*w*.99f,y*.6f,-.7f+.215f*i},{.028f,.18f,.209f},i%2?white:accent);
-            if(close)for(float z:{ax,az}){
-                for(int i=0;i<8;i++){
-                    auto rim=[&](int j){return V{s*w*.997f,r+sinf(j*pi/8)*(r+.054f),z+cosf(j*pi/8)*(r+.054f)};};
-                    m.beam(rim(i),rim(i+1),tall?.067f:.041f,tall?trim:body,PAINT);
-                }
-            }
         }
         if(type==RALLY||type==MUSCLE)
             m.box({0,nose+.09f,-l*.66f},{w*.68f,.117f,.54f},accent);
         if(b[LIVERY]==1)for(float s:{-1.f,1.f})
             m.box({s*.15f,H+.037f,(topFront+topRear)*.5f},{.19f,.01f,topRear-topFront},accent,PAINT);
+    }
+    for(float s:{-1.f,1.f}){
+        // A solid arch covers the tread all the way from the shoulder
+        // to the wheel lip, including the lower-detail traffic model.
+        for(float z:{ax,az}){
+            const int slices=close?12:8;
+            V paint=tall||heavy?trim:body;
+            auto arch=[&](int i,float x,float extra){
+                float t=i*pi/slices;
+                return V{s*x,r+sinf(t)*(r+extra),z+cosf(t)*(r+extra)};
+            };
+            for(int i=0;i<slices;i++){
+                V outer=arch(i,w+.089f,.072f),next=arch(i+1,w+.089f,.072f);
+                V n=norm(outer-V{s*(w+.089f),r,z}+next-V{s*(w+.089f),r,z});
+                m.quad(arch(i,w*.77f,.098f),outer,next,arch(i+1,w*.77f,.098f),
+                       paint,PAINT,norm(n+flat(s*.089f,0)));
+                m.quad(outer,arch(i,w+.089f,.022f),arch(i+1,w+.089f,.022f),next,
+                       paint*.91f,PAINT,flat(s,0));
+            }
+        }
     }
     if(heavy&&b[LIVERY]){
         float sign=type==BUS?1.26f:1.04f;
@@ -186,8 +255,8 @@ void vehicle(Mesh& m,const Car& car,bool close=true){
             }
         }else if(type==MUSCLE){
             for(int j=0;j<3;j++)m.box({s*(.45f+.146f*j),y-.151f,l+.04f},{.094f,.208f,.04f},red,brake);
-        }else m.box({s*w*.638f,y-.14f,l+.04f},{.48f*w,exotic?.072f:.167f,.045f},red,brake);
-        m.box({s*w*.635f,(heavy||tall?y-.22f:exotic?.402f:y-.235f),-l-.03f},{.47f*w,.109f,.068f},lamp,HEADLAMP);
+        }else m.box(fit.tailLamp(s),{.48f*w,exotic?.072f:.167f,.045f},red,brake);
+        m.box(fit.headlamp(s),{.47f*w,.109f,.068f},lamp,HEADLAMP);
         if(close){
             V e={s*w*.69f,bumper-.154f,l+.01f};
             m.tube(e,e+flat(0,.129f),.097f,.097f,rgb(0xb9c7d7),10);
@@ -212,6 +281,6 @@ void vehicle(Mesh& m,const Car& car,bool close=true){
     }
     if(b[GLOW])for(float s:{-1.f,1.f})
         m.box({0,bumper-.219f,s*l*.987f},{1.4f*w,.023f,.069f},b.light(),NEON);
-    tires(m,car,r,ax,az,close);
+    tires(m,car,fit,close);
     m.m={};
 }

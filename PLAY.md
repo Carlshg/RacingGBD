@@ -74,6 +74,12 @@ A sideswipe can move you across a lane while preserving much of your forward spe
 
 Bushes, bamboo and saplings bend as you pass and take a little speed off. A glancing impact can deflect you around a mature tree. Hitting a trunk head-on can still stop the car.
 
+## Night driving
+
+The headlights come on automatically. The beams follow your car's nose as you climb or descend. You can turn the wheels at a stop and the light stays put. For a night drive, head up Shiro Pass and switch between the chase and hood cameras with **R3** or **C**.
+
+The **Ultra** and **Extreme** presets enable **Ultra Soft** shadows so objects ahead can block your headlights. The Deck preset keeps the same beam shape and skips the extra shadow pass.
+
 ## Using the island map
 
 Press **View** on a controller or **M** on the keyboard. All 39 locations share one map. Pink chevrons mark the eight race starts, mint G symbols mark the seven tuning garages, blue and violet P symbols mark four public car parks, gold flowers mark the twelve landmarks, and orange ramps mark eight stunts. A small tick marks a win, collected stamp or broken poster.
@@ -145,7 +151,7 @@ The total includes the car if unowned, any finish changes and all new upgrade st
 
 Use **Save Game** in Pause, click the left stick or press F5. The game also saves automatically about every 45 seconds of driving, when you quit, and after purchases, payments, stamps, results and settings changes. **Continue** restores your free-roam position, heading, car, camera, time and weather. It keeps your wallet, builds, job counts, stamps and records. An unfinished race or shift returns you to the last saved free-roam position.
 
-The game reads all four earlier save formats, including version 4 Custom graphics settings, and stores your current parking floor or ramp. Your first save in this version upgrades the profile. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
+The game reads profiles from versions 1 to 5. Version 6 uses the same save format as version 5, including your current parking floor or ramp. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
 
 On Windows the save is normally in `%APPDATA%\KazeDrive\KazeDrive\driver.bin`. On Linux the default is `~/.local/share/KazeDrive/KazeDrive/driver.bin`, with SDL following XDG_DATA_HOME if set. To transfer progress manually, close the game on both machines, back up any existing saves and copy driver.bin into the target save folder. Screen settings carry over too. Use Native when changing monitors.
 

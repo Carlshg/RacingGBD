@@ -92,6 +92,7 @@ struct Mesh {
         put(a,n,col,mat,x,y);put(c,n,col,mat,xx,yy);put(d,n,col,mat,x,yy);
     }
     void word(V p,V dir,const string& text,float h,V c,int font=1,int mat=SIGN){
+        if(glyphs.empty())return; // Headless vehicle checks have no font atlas.
         float w=0;
         for(char ch:text)w+=glyphs[font*65536+ch].width();
         V start=p-dir*(w*h*.5f)+up*(h*.5f);

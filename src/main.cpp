@@ -2,6 +2,7 @@
 #include "audio.hpp"
 #include "control.hpp"
 #include "../tests/checks.hpp"
+#include "../tests/lighting.hpp"
 void capture(const char* path,int w,int h){
     vector<u8> pixels(w*h*3);
     glReadPixels(0,0,w,h,0x1907,0x1401,pixels.data());
@@ -22,6 +23,7 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
         glReadPixels(640,400,1,1,0x1908,0x1401,pixel);
         if(!pixel[0]&&!pixel[1]&&!pixel[2])exit(1);
     };
+    lampChecks();bodyworkChecks();
     driveRoutes(&g.map);playSpaceChecks(&g.map);
     // At Aobane the previous cell centre is over 160 m behind the driver
     // in the far corner. Check the real uploaded meshes in all camera modes.
@@ -48,6 +50,10 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.titleRow=0;command(g,ACCEPT);draw("sunrise");
     g.timeOfDay=14.75f;draw("start");
     command(g,GARAGE_KEY);draw("garage");
+    g.showroom=2.24f;
+    g.preview=stock(EXOTIC);draw("enma");
+    g.preview=stock(HYPER);draw("raijin");
+    g.showroom=.83f;
     g.preview=stock(BUS);draw("bus");command(g,CANCEL);
     command(g,MAP_KEY);command(g,GARAGE_KEY);draw("map");
     g.atlas.point(g.map,stampFirst+1);draw("places");
@@ -114,7 +120,7 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.teleport(parking[0].center+flat(-30,-19),pi,1);draw("parked");
     g.teleport(parking[1].center+flat(-47,105),.68f);g.lookUp=.36f;draw("mall");
     g.teleport(parking[3].center+flat(-44,105),.61f);g.lookUp=.29f;draw("inn");
-    g.teleport(parking[1].center+flat(0,51),0);draw("downhill");
+    g.teleport(parking[1].center+flat(0,51),0);draw("garageentry");
     g.teleport(parking[1].center+flat(0,23),-.16f);draw("basement");
     g.teleport(parking[1].center+flat(-64,-60),pi,2);draw("lowramp");
     g.teleport(parking[1].center+flat(-6,-25),.8f,3);draw("bottom");
@@ -162,6 +168,34 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     assert(r.surfaceReady&&r.sceneWidth==1024&&r.sceneHeight==640);
     g.teleport(parking[2].center+flat(-64,-60),-.89f,1);
     draw("aobanefast");
+    // Sample the asphalt in front of the car, away from moving tires,
+    // painted lines and the HUD. Locking the steering must not move this pool.
+    g.traffic.clear();g.localCars.clear();
+    g.car.build=stock(EXOTIC);g.user.car=EXOTIC;g.user.quality=DECK;
+    g.rain=g.mist=0;g.timeOfDay=23;g.cam=0;
+    auto brightness=[&](float lateral){
+        V sample=ground(g.car.p+fwd(g.car.h)*19+right(g.car.h)*lateral,.02f);
+        V ndc=r.vp.project(sample);
+        assert(ndc.z>0&&fabsf(ndc.x)<.94f&&fabsf(ndc.y)<.94f);
+        u8 pixels[8*8*4];
+        glReadPixels(int((1+ndc.x)*r.width*.5f)-4,int((1+ndc.y)*r.heightPx*.5f)-4,8,8,0x1908,0x1401,pixels);
+        float total=0;
+        for(int i=0;i<64;i++)total+=pixels[i*4+1];
+        return total/64;
+    };
+    g.teleport(flat(-3,-987),0);draw("uphill");
+    float left=brightness(-2),rightSide=brightness(2);
+    assert(left>65&&rightSide>65&&!r.lampShadows);
+    g.car.steer=1;draw("lock");
+    assert(fabsf(brightness(-2)-left)<2&&fabsf(brightness(2)-rightSide)<2);
+    g.user.quality=ULTRA;
+    g.teleport(flat(3,-1000),pi);draw("downhill");
+    assert(r.lampShadows&&brightness(0)>65);
+    g.cam=2;draw("downhillbonnet");
+    assert(brightness(0)>65);
+    g.cam=0;g.teleport(parking[0].center+flat(64,-18),0,1,1);draw("rampnight");
+    g.teleport(parking[1].center+flat(64,-17),0,1,1);draw("basementnight");
+    puts("PASS: uphill and downhill illumination, fixed beam at full steering lock and ramp views.");
     printf("PASS: %d rendered scenes and menus\n",frames);
 }
 void benchmark(Game& g,Renderer& r,Hud& ui,SDL_Window* window,int frames){
@@ -189,7 +223,7 @@ void benchmark(Game& g,Renderer& r,Hud& ui,SDL_Window* window,int frames){
 }
 int main(int argc,char** argv){
     auto flag=[&](const char* arg){for(int i=1;i<argc;i++)if(!strcmp(arg,argv[i]))return true;return false;};
-    if(flag("--test")){checks();return 0;}
+    if(flag("--test")){lampChecks();bodyworkChecks();checks();return 0;}
     bool snapshots=flag("--screenshots"),test=flag("--smoke")||snapshots,bench=flag("--benchmark");
     SDL_SetMainReady();
     if(SDL_Init(0x20|0x2000)){fprintf(stderr,"%s\n",SDL_GetError());return 1;}
@@ -255,5 +289,5 @@ int main(int argc,char** argv){
             if(g.mode!=TITLE)g.save();
         }
     }
-    SDL_GL_DeleteContext(context);SDL_DestroyWindow(window);SDL_Quit();
+    SDL_GL_DeleteContext(context);SDL_DestroyWindow(window);SDL_Quit();return 0;
 }

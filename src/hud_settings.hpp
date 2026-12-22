@@ -5,7 +5,7 @@ void settings(Game& g){
     Graphics quality=user.graphics();
     shadeLeft(832,true);
     menuMark(52,39,"SETTINGS",42);
-    text(781,56,"KAZE DRIVE    /    05",12,mist,0,1,1.66f);
+    text(781,56,"KAZE DRIVE    /    06",12,mist,0,1,1.66f);
     const char* pages[]={"GRAPHICS","DISPLAY","DRIVING & AUDIO"};
     for(int t=0;t<3;t++){
         auto r=Menu::tab(t);

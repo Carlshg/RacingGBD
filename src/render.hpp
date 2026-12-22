@@ -13,6 +13,8 @@ struct Renderer {
     int width=1280,heightPx=800;
     float night=0,glowGain=1;
     int shadowPixels=2048;
+    u32 lampDepth=0;
+    bool lampShadows=false;
     int reduction=0,slowWindows=0,fastWindows=0;
     // The HUD always runs at native resolution. Allocate a smaller 3D
     // surface only after distance and shadow reductions prove insufficient.
@@ -103,16 +105,20 @@ struct Renderer {
         if(slowWindows>=2){reduction=std::min(4,reduction+1);slowWindows=0;}
         if(fastWindows>=20){reduction=std::max(0,reduction-1);fastWindows=0;}
     }
+    void depthMap(u32& texture,int unit,int w,int h){
+        glGenTextures(1,&texture);glActiveTexture(0x84c0+unit);glBindTexture(GL_TEXTURE_2D,texture);
+        glTexImage2D(GL_TEXTURE_2D,0,0x81a6,w,h,0,0x1902,GL_FLOAT,nullptr);
+        for(u32 key:{0x2800,0x2801})glTexParameteri(GL_TEXTURE_2D,key,0x2601);
+        for(u32 key:{0x2802,0x2803})glTexParameteri(GL_TEXTURE_2D,key,0x812f);
+        glTexParameteri(GL_TEXTURE_2D,0x884c,0x884e);
+    }
     explicit Renderer(Map& map):world(map){
         glGenVertexArrays(1,&empty);
         loadType();
         stage=shaderProgram(sceneVS.c_str(),sceneFS);
         sky=shaderProgram(skyVS,skyFS);
         shadow=shaderProgram(shadowVS.c_str(),shadowFS);
-        glGenTextures(1,&depths);glActiveTexture(0x84c1);glBindTexture(GL_TEXTURE_2D,depths);
-        glTexImage2D(GL_TEXTURE_2D,0,0x81a6,2048,2048,0,0x1902,GL_FLOAT,nullptr);
-        for(u32 key:{0x2800,0x2801})glTexParameteri(GL_TEXTURE_2D,key,0x2601);
-        glTexParameteri(GL_TEXTURE_2D,0x884c,0x884e);
+        depthMap(depths,1,2048,2048);
         glGenFramebuffers(1,&framebuffer);glBindFramebuffer(GL_FRAMEBUFFER,framebuffer);
         glFramebufferTexture2D(GL_FRAMEBUFFER,0x8d00,GL_TEXTURE_2D,depths,0);
         glDrawBuffer(0);glReadBuffer(0);
@@ -138,16 +144,20 @@ struct Renderer {
             eye=center-fwd(a)*(dist*2.99f+1.29f)+up*(1.23f+.31f*tall);
             dir=norm(center-eye-right(a)*(dist*.67f));fov=.774f;
         }else if(g.cam==2){
-            eye=ground(car.p+fwd(car.h)*dist*.47f,tall+.18f+car.lift+car.grade*dist*.47f);
-            dir=norm(fwd(angle)+up*tanf(-.081f+car.pitch+car.grade+g.lookUp));
+            Basis body=suspension(car);
+            eye=body({0,tall+.11f,-dist*.47f});
+            float a=angle-car.h;
+            dir=norm(body.dir(fwd(a)+up*tanf(-.081f+g.lookUp)));
         }else{
             float gap=dist+(g.cam?7.4f:4.47f)+std::max(0.f,tall-1.36f)*1.61f+smooth(4,70,car.speed())*.86f;
             V p=car.p-fwd(angle)*gap;
-            float y=std::max(height(p)+1.f,height(car.p)+tall+(g.cam?3.14f:1.55f));
+            // Keep the eye above the actual road behind us on descents.
+            float y=height(p)+tall+(g.cam?3.14f:1.55f);
             if(garageFloor(car.p)){
                 y=height(p)+car.floorHeight(p)+tall+(g.cam?3.14f:1.55f);
                 if(car.covered())y=std::min(y,height(p)+car.floorHeight(p)+5.1f);
             }else if(car.lift>0)y+=car.lift;
+            y=std::max(y,car.base().y+tall+.39f);
             eye={p.x,y,p.z};
             // Move in if the chase camera intersects a facade.
             for(int j=1;j<=9;j++){
@@ -254,13 +264,11 @@ struct Renderer {
     }
     void vehicleLights(const Car& c,float strength){
         if(len2(c.p-eye)>sq(95))return;
-        V f=fwd(c.h);auto& spec=c.model();
-        float facing=dot(norm(eye-c.base()),f);
-        float y=clamp(spec.roof*.52f,.52f,.94f);
+        LampRig rig(c);V f=-rig.body.z;
+        float facing=dot(norm(eye-rig.body.o),f);
         for(float side:{-1.f,1.f}){
-            V a=c.base(y)+right(c.h)*(spec.width*side*.315f);
-            if(facing>.1f)glow(a+f*(spec.length*.5f+.18f),rgb(0xffe6aa),1.83f,facing*strength*.92f);
-            if(facing<-.1f)glow(a-f*(spec.length*.5f+.18f),rgb(0xff1235),c.brakingNow?1.f:.74f,
+            if(facing>.1f)glow(rig.body(rig.layout.headlamp(side))+f*.09f,rgb(0xffe6aa),1.83f,facing*strength*.92f);
+            if(facing<-.1f)glow(rig.body(rig.layout.tailLamp(side))-f*.12f,rgb(0xff1235),c.brakingNow?1.f:.74f,
                                    -facing*(strength*.43f+(c.brakingNow?.53f:0)));
         }
     }
@@ -415,9 +423,10 @@ struct Renderer {
             }
             // Segmented wheel halo, offset outside the tire with the same axle.
             Basis m=suspension(car);
+            VehicleLayout fit(car);
             for(int k=0;k<14;k++){
                 if((k+int(time*16))%5==0)continue;
-                auto rim=[&](float a){return m({s*(car.model().width*.5f+.09f),.37f+.373f*cosf(a),car.model().length*.32f+.373f*sinf(a)});};
+                auto rim=[&](float a){return m({s*(fit.track+.224f),fit.r+(fit.r+.014f)*cosf(a),fit.rear+(fit.r+.014f)*sinf(a)});};
                 moving.beam(rim(k*tau/14),rim((k+1)*tau/14),.036f,color,NEON);
             }
         }
@@ -471,7 +480,7 @@ struct Renderer {
         }
         float viewRange=range*(1-haze*.54f);
         if(garage||opening||g.cam!=2)vehicle(moving,car);
-        V npcLight[4]={{0,-500,0},{0,-500,0},{0,-500,0},{0,-500,0}},npcDir[4]{};
+        const Car* nearby[4]{};
         float nearest[4]={6400,6400,6400,6400};
         float intensity=clamp(night+.5f*dusk+.36f*haze+(car.covered()?.8f:0));
         if(!garage&&glowGain>0&&intensity>.03f){
@@ -485,9 +494,10 @@ struct Renderer {
             if(glowGain>0)vehicleLights(b.car,intensity);
             int i=int(std::max_element(nearest,nearest+4)-nearest);
             if(dist*dist<nearest[i]){
-                nearest[i]=dist*dist;npcLight[i]=ground(b.car.p);npcDir[i]=fwd(b.car.h);
+                nearest[i]=dist*dist;nearby[i]=&b.car;
             }
         };
+        int solidVehicles=0;
         if(!garage){
             if((g.activity==RACING&&!g.dueling())||(!opening&&g.runout>0)){
                 for(auto& b:g.bots)if(!b.retired)drawBot(b);
@@ -512,6 +522,7 @@ struct Renderer {
                     moving.m={};
                 }
             }
+            solidVehicles=int(moving.v.size());
             signalHeads(g,detailRange<200);
             if(!opening)marker(g);
             world.movingLandmarks(moving,eye,opening?g.titleTime:g.worldTime,viewRange);
@@ -558,6 +569,8 @@ struct Renderer {
         Mat ortho={{1/span,0,0,0,0,1/span,0,0,0,0,-1.f/200,0,0,0,0,1}};
         V center=car.base()+(garage?V{}:dir*26);
         Mat light=ortho*look(center,-lightDir);
+        LampRig player(car);
+        lampShadows=shadowQuality>=3&&!reduced&&!garage&&intensity>.035f;
         if(shadowQuality){
             int size=shadowQuality==3?4096:shadowQuality==2?2048:1024;
             if(size!=shadowPixels){
@@ -568,6 +581,7 @@ struct Renderer {
             glBindFramebuffer(GL_FRAMEBUFFER,framebuffer);glViewport(0,0,size,size);
             glClear(GL_DEPTH_BUFFER_BIT);
             glUseProgram(shadow);uniform(shadow,"light",light);
+            uniform(shadow,"lampPass",0);
             uniform(shadow,"time",opening?g.titleTime:g.worldTime);
             uniform(shadow,"car",car.base());uniform(shadow,"dir",fwd(car.h));
             uniform(shadow,"dimensions",V{car.model().width*.53f,car.model().length*.49f,0});
@@ -575,6 +589,20 @@ struct Renderer {
                 c.distant.draw();c.local.draw();
             }
             actors.draw();
+            // Stop the beams at crests, vehicles and solid walls. Limit the
+            // extra pass to Ultra Soft shadows and exclude markers and FX.
+            if(lampShadows){
+                if(!lampDepth){depthMap(lampDepth,4,1024,512);glActiveTexture(0x84c0);}
+                glFramebufferTexture2D(GL_FRAMEBUFFER,0x8d00,GL_TEXTURE_2D,lampDepth,0);
+                glViewport(0,0,1024,512);glClear(GL_DEPTH_BUFFER_BIT);
+                Mat clip=player.viewProjection();
+                uniform(shadow,"light",clip);uniform(shadow,"lampPass",1);
+                for(auto& c:world.chunks)if(c.visible(clip)){
+                    c.distant.draw();c.local.draw();
+                }
+                if(solidVehicles){glBindVertexArray(actors.vao);glDrawArrays(4,0,solidVehicles);}
+                glFramebufferTexture2D(GL_FRAMEBUFFER,0x8d00,GL_TEXTURE_2D,depths,0);
+            }
         }
         for(u32 prog:{stage,sky}){
             glUseProgram(prog);
@@ -588,10 +616,17 @@ struct Renderer {
         uniform(stage,"rain",opening?.24f:garage||car.covered()?0:g.rain);
         uniform(stage,"polish",reduced>=2?0.f:float(options[REFLECTIONS]));
         uniform(stage,"lightMap",2);uniform(stage,"lamps",car.brakingNow?1.f:0.f);
-        uniform(stage,"beam",fwd(car.h+car.steer*.175f));
+        uniform(stage,"lampDepth",4);uniform(stage,"lampShadows",int(lampShadows));
+        if(lampShadows)uniform(stage,"lampClip",player.viewProjection());
+        auto lamps=[&](const string& name,const LampRig& rig){
+            uniform(stage,(name+".frame").c_str(),rig.worldToBody());
+            uniform(stage,(name+".lens").c_str(),rig.layout.headlamp(1));
+        };
+        lamps("player",player);
         for(int i=0;i<4;i++){
-            uniform(stage,fmt("otherPos[%d]",i).c_str(),npcLight[i]);
-            uniform(stage,fmt("otherDir[%d]",i).c_str(),npcDir[i]);
+            string name=fmt("traffic[%d]",i);
+            if(nearby[i])lamps(name,LampRig(*nearby[i]));
+            else uniform(stage,(name+".lens").c_str(),V{});
         }
         uniform(stage,"focus",g.focus&&!garage?1.f:0.f);
         uniform(stage,"viewRange",viewRange);uniform(stage,"car",car.base());

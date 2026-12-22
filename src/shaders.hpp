@@ -46,7 +46,14 @@ vec3 wind(){
 )";
 const string shadowVS=plantMotion+R"(
 uniform mat4 light;
-void main(){gl_Position=light*vec4(wind(),1);}
+uniform bool lampPass;
+void main(){
+    // Surface paint and luminous ramp arrows sit a few centimetres above
+    // the road to avoid z-fighting. They must not block a grazing beam.
+    int mat=int(normalMat.w);
+    if(lampPass && (mat==4 || mat==9 || mat==17))gl_Position=vec4(0.,0.,2.,1.);
+    else gl_Position=light*vec4(wind(),1);
+}
 )";
 const char* shadowFS=R"(#version 330 core
 void main(){}
@@ -119,12 +126,34 @@ uniform sampler2DShadow depths;
 uniform sampler2D lightMap;
 uniform sampler2D puddles;
 uniform vec3 wetSurface;
-uniform vec3 beam;
+// The lens is the right headlamp in local coordinates. Mirror its X
+// coordinate for the other lamp. Body space has negative Z at the nose.
+struct CarLights { mat4 frame; vec3 lens; };
+uniform CarLights player,traffic[4];
+uniform mat4 lampClip;
+uniform sampler2DShadow lampDepth;
+uniform bool lampShadows;
 uniform float lamps,polish;
-uniform vec3 otherPos[4],otherDir[4];
 uniform vec3 eye,lightDir,horizon,zenith,car,dir,under,dimensions;
 uniform float night,time,haze,rain,dusk,viewRange,shadows,focus;
 float hash(vec2 v){vec3 p=fract(v.xyx*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+// Work in the lamp plane, so a road pitching up by ten degrees
+// receives the same light as a flat road under the same car.
+float lowBeam(vec3 p,vec3 lens,float reach){
+    float ahead=lens.z-p.z;
+    if(ahead<=0. || ahead>=reach)return 0.;
+    float spread=.54+.235*ahead;
+    vec2 side=(p.xx-vec2(lens.x,-lens.x))/spread;
+    vec2 beams=exp(-side*side);
+    float intensity=max(beams.x,beams.y)+.18*min(beams.x,beams.y);
+    // A broad lower spill lights the pavement. Feather the upper edge
+    // above the slightly dipped beam, without a world-height cutoff.
+    float vertical=p.y-lens.y+.026*ahead;
+    float cutoff=1.-smoothstep(.15+.034*ahead,.54+.082*ahead,vertical);
+    float spill=smoothstep(-.86-min(4.,.31*ahead),-.16-min(2.6,.15*ahead),vertical);
+    float falloff=smoothstep(.04,2.4,ahead)*(1.-smoothstep(6.,reach,ahead));
+    return intensity*cutoff*spill*falloff;
+}
 void main(){
     if(wetSurface.x<0. && (pos.y<wetSurface.z+.12 || kind==1 || kind==9))discard;
     if(kind==20){
@@ -177,8 +206,8 @@ void main(){
     vec3 color=c*diffuse;
     float distanceFog=d/viewRange;
     float fog=smoothstep(.015,1.08,distanceFog)*.89;
-    vec3 delta=pos-car;
-    vec2 local=vec2(dot(delta,vec3(-dir.z,0.,dir.x)),dot(delta,dir));
+    vec3 body=(player.frame*vec4(pos,1.)).xyz;
+    vec2 local=vec2(body.x,-body.z);
     if(kind==1||kind==9||kind==12){
         if(kind==1){
             float rough=hash(floor(pos.xz*26.));
@@ -221,13 +250,14 @@ void main(){
         }
         vec2 box=abs(local)-dimensions.xy;
         float dist=length(max(box,0.));
-        float contact=1.-smoothstep(.55,2.4,abs(delta.y));
+        float contact=1.-smoothstep(.55,2.4,abs(body.y));
         color*=1.-.65*contact*(1.-smoothstep(-.09,.75,dist));
         color+=contact*under*(1.-smoothstep(0.,1.14,dist))*(.175+.76*night)*smoothstep(-.2,.04,max(box.x,box.y));
         if(d<80. && shadows>1.5)for(int j=0;j<4;j++){
-            vec3 diff=pos-otherPos[j];
-            vec2 nearCar=abs(vec2(dot(diff,vec3(-otherDir[j].z,0.,otherDir[j].x)),dot(diff,otherDir[j])));
-            float gap=length(max(vec2(0.),nearCar-vec2(.81,1.87)));
+            if(traffic[j].lens.x<=0.)continue;
+            vec3 diff=(traffic[j].frame*vec4(pos,1.)).xyz;
+            vec2 footprint=vec2(traffic[j].lens.x*1.29,-traffic[j].lens.z*.83);
+            float gap=length(max(vec2(0.),abs(diff.xz)-footprint));
             color*=1.-.48*(1.-smoothstep(.0,.68,gap))*(1.-smoothstep(.38,1.25,abs(diff.y)));
         }
         if(local.y<0.)color+=vec3(1.,.012,.045)*(.17+evening)*exp(-abs(box.y)*(.9-.42*rain)-abs(abs(local.x)-.68)*2.7)*(.48+1.32*lamps);
@@ -283,25 +313,28 @@ void main(){
     if(kind==14)color=c;
     if(kind==19)color=c*(diffuse*.66+vec3(.51,.42,.45)*(1.-.56*night)) + vec3(.07,.01,.025);
     if(d<95. && evening+haze>.02 && kind!=14){
-        float ahead=dot(delta,beam);
-        float lateral=abs(dot(delta,vec3(-beam.z,0.,beam.x)));
-        if(ahead>1.3 && ahead<61. && abs(delta.y)<8.){
-            float spread=.72+ahead*.265;
-            float cone=exp(-pow(abs(lateral-.72)/spread,2.));
-            cone*=1.-smoothstep(.86,2.48,delta.y+.027*ahead);
-            float falloff=smoothstep(1.4,4.,ahead)*(1.-smoothstep(6.,61.,ahead));
-            falloff*=1.-smoothstep(1.,6.,abs(delta.y));
-            color+=cone*falloff*(evening+haze*.19)*vec3(.74,.69,.57)*(.43+c*.55);
-            color+=vec3(.092,.097,.083)*falloff*evening*cone*cone*(1.-smoothstep(7.,23.,ahead));
+        float cone=lowBeam(body,player.lens,60.);
+        if(lampShadows && cone>.001){
+            vec4 clip=lampClip*vec4(pos,1.);
+            vec3 uvz=.5+.5*clip.xyz/clip.w;
+            float edge=max(abs(uvz.x-.5),abs(uvz.y-.5));
+            if(edge<.5 && uvz.z>0.){
+                // The shallow incidence on asphalt needs more bias than
+                // a vertical surface facing the bumper.
+                uvz.z-=.00017+.00089*abs(n.y);
+                float lit=texture(lampDepth,uvz);
+                cone*=mix(.12+.88*lit,1.,smoothstep(.42,.50,edge));
+            }
         }
+        color+=cone*(evening+haze*.19)*vec3(.69,.65,.55)*(.43+c*.55);
+        color+=vec3(.072,.079,.065)*evening*cone*cone*(1.-smoothstep(7.,23.,-body.z));
         if(kind==1||kind==9)for(int j=0;j<4;j++){
-            vec3 diff=pos-otherPos[j];
-            float along=dot(diff,otherDir[j]);
-            float across=abs(dot(diff,vec3(-otherDir[j].z,0.,otherDir[j].x)));
-            if(abs(diff.y)<4. && along>1.2 && along<27.)
-                color+=vec3(.50,.45,.32)*evening*(1.-smoothstep(.1,1.,across/(.9+along*.22)))*(1.-smoothstep(2.,27.,along));
-            if(abs(diff.y)<4. && along< -1. && along> -9.)
-                color+=vec3(.55,.015,.045)*evening*(1.-smoothstep(.2,2.,across))*(1.-smoothstep(2.,9.,-along));
+            if(traffic[j].lens.x<=0.)continue;
+            vec3 diff=(traffic[j].frame*vec4(pos,1.)).xyz;
+            color+=vec3(.43,.39,.29)*evening*lowBeam(diff,traffic[j].lens,26.);
+            float behind=diff.z+traffic[j].lens.z;
+            if(abs(diff.y)<2. && behind>0. && behind<7.)
+                color+=vec3(.55,.015,.045)*evening*(1.-smoothstep(.2,2.,abs(diff.x)))*(1.-smoothstep(0.,7.,behind));
         }
     }
     color=mix(color,horizon,fog);
