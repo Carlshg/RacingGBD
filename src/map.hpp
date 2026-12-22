@@ -1,5 +1,6 @@
 #pragma once
 #include "core.hpp"
+#include "playground.hpp"
 #include <queue>
 
 // All map and vehicle coordinates are metres. North is -Z.
@@ -119,8 +120,23 @@ struct Surface {float distance=1e5f,edge=1e5f;V center{},dir{};};
 constexpr int gridSize=40;
 int cell(float x){return std::clamp(int((x+2200)/110),0,gridSize-1);}
 int key(V p){return cell(p.z)*gridSize+cell(p.x);}
+enum Light {GO,AMBER,STOP};
+// Both approaches on one axis share a phase. A short all-red interval
+// clears the crossing before the perpendicular pair gets a green.
+Light signal(V p,bool alongZ,float time){
+    float phase=modulo(time+p.x*.0185f-p.z*.0135f+(alongZ?0:14),28);
+    return phase<10?GO:phase<12.5f?AMBER:STOP;
+}
+bool intersection(V p){
+    for(auto& c:cities)if(c.contains(p))return true;
+    return false;
+}
+struct SignalArm {V p;int arm;};
 struct Map {
     vector<Road> roads;
+    vector<Line> trails;
+    vector<Segment> dirt[gridSize*gridSize];
+    vector<SignalArm> signals;
     vector<Race> races;
     vector<Path> loops;
     vector<Segment> segments,nearRoad[gridSize*gridSize];
@@ -143,6 +159,24 @@ struct Map {
                   flat(std::max(a.x,b.x)+44,std::max(a.z,b.z)+44),
                   [&](int j){nearRoad[j].push_back(s);});
         }
+    }
+    void trail(Line knots){
+        trails.push_back(curve(knots));
+        auto& line=trails.back();
+        for(size_t i=1;i<line.size();i++){
+            V a=line[i-1],b=line[i];
+            cells(flat(std::min(a.x,b.x)-28,std::min(a.z,b.z)-28),
+                  flat(std::max(a.x,b.x)+28,std::max(a.z,b.z)+28),
+                  [&](int j){dirt[j].push_back({a,b,4.7f});});
+        }
+    }
+    float trailGap(V p)const{
+        float d=1e6f;
+        for(auto& s:dirt[key(p)]){
+            V axis=s.b-s.a;
+            d=std::min(d,len2(p-s.a-axis*clamp(dot(p-s.a,axis)/len2(axis))));
+        }
+        return sqrtf(d);
     }
     Surface surface(V p,bool nearest=false)const{
         p.y=0; Surface out;
@@ -246,6 +280,13 @@ struct Map {
         road({P(0,1400),P(140,1840)},16);
         Line western=curve({P(-1600,800),P(-1810,550),P(-1810,200),P(-1660,-40),P(-1750,-410),P(-1660,-870)});
         road(western,14);
+        // Unpaved shortcuts are kept out of the street GPS and traffic graph.
+        trail({P(600,60),P(774,39),P(897,-56),P(974,-46),P(1134,36),P(1301,18),P(1415,113),P(1600,130)});
+        trail({P(-1400,74),P(-1250,87),P(-1130,-12),P(-1014,14),P(-874,107),P(-738,85),P(-600,-60)});
+        trail({P(0,-828),P(-143,-892),P(-315,-844),P(-487,-913),P(-510,-1070)});
+        trail({P(-1400,636),P(-1518,619),P(-1609,548),P(-1661,610),P(-1580,706),P(-1470,800)});
+        trail({P(-505,1400),P(-387,1519),P(-186,1552),P(44,1538),P(251,1563),P(435,1510),P(669,1560),P(926,1400)});
+        trail({P(872,-400),P(901,-544),P(994,-763),P(926,-942),P(793,-1066),P(690,-1210)});
         traffic({P(0,1400),P(0,0),P(-600,0),P(-600,1400),P(0,1400)});
         traffic({P(1200,1400),P(1200,200),P(0,200),P(0,1400),P(1200,1400)});
         traffic(pass); // completed as a return loop over the city grid
@@ -267,6 +308,11 @@ struct Map {
         loops.back().add(hill.front());
         int count=int(loops.size());
         for(int i=0;i<count;i++)traffic(Line(loops[i].points.rbegin(),loops[i].points.rend()));
+        for(auto& c:cities)for(int x=c.x0;x<=c.x1();x+=200)for(int z=c.z0;z<=c.z1();z+=200)
+            for(int i=0;i<4;i++){
+                V p=P(x,z);
+                if(surface(p+fwd(i*pi/2)*26).distance<.5f)signals.push_back({p,i});
+            }
         races.emplace_back("REDLINE BAY",SPRINT,Line{P(0,1190),P(0,0),P(600,0),P(600,200),P(1200,200),P(1200,1020)});
         races.emplace_back("HIKARI NIGHTS",CIRCUIT,Line{P(-400,80),P(-400,-400),P(400,-400),P(400,0),P(0,0),P(0,200),P(-400,200),P(-400,80)});
         races.emplace_back("WHITE SUMMIT",SPRINT,pass);

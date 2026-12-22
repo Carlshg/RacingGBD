@@ -22,9 +22,11 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
         glReadPixels(640,400,1,1,0x1908,0x1401,pixel);
         if(!pixel[0]&&!pixel[1]&&!pixel[2])exit(1);
     };
-    driveRoutes(&g.map);
+    driveRoutes(&g.map);playSpaceChecks(&g.map);
     g.gamepad=true;
-    g.mode=TITLE;draw("title");command(g,ACCEPT);draw("sunrise");
+    g.mode=TITLE;draw("title");
+    g.titleRow=5;command(g,ACCEPT);command(g,DOWN);draw("display");command(g,CANCEL);
+    g.titleRow=0;command(g,ACCEPT);draw("sunrise");
     g.timeOfDay=14.75f;draw("start");
     command(g,GARAGE_KEY);draw("garage");
     g.preview=stock(BUS);draw("bus");command(g,CANCEL);
@@ -60,6 +62,36 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.teleport(flat(1196,797),-.74f);g.lookUp=.148f;g.timeOfDay=10;draw("docks");
     g.teleport(flat(97,1703),pi-.21f);g.lookUp=.107f;draw("coast");
     g.teleport(g.map.surface(flat(-754,-1735),true).center,-.87f);g.lookUp=.19f;draw("dome");
+    command(g,MAP_KEY);command(g,JOB_KEY);command(g,GARAGE_KEY);
+    g.selectedPlace=stampCount+4;draw("spots");command(g,CANCEL);
+    g.tracked=-1;g.weather=0;g.rain=g.mist=0;g.timeOfDay=12;
+    g.traffic.clear();g.localCars.clear();
+    g.teleport(parking[0].center+flat(0,98),0);draw("entrance");
+    g.teleport(parking[0].center+flat(0,16),-.21f);draw("rooftop");
+    g.teleport(parking[1].center+flat(0,51),0);draw("downhill");
+    g.teleport(parking[1].center+flat(0,12),-.19f);draw("basement");
+    auto& jump=stunts[0];
+    g.teleport(jump.at(43),jump.heading);g.car.v=jump.axis()*31;
+    draw("jump");
+    for(int i=0;i<320&&jump.length(g.car.p)<108;i++)g.tick(1.f/120,{.85f});
+    draw("air");
+    for(int i=0;i<61;i++)g.tick(1.f/120,{.85f});
+    draw("smash");g.shards.clear();
+    g.teleport(flat(-3,40),0);g.toastLife=0;g.lookUp=.07f;
+    g.timeOfDay=19.3f;g.worldTime=15;draw("signal");
+    g.teleport(flat(-3,810),0);
+    g.timeOfDay=15.3f;g.toastLife=0;
+    Bot npc;npc.road=6;npc.car.build=stock(SPORT);npc.car.build[PRIMARY]=3;npc.cruise=18;npc.lane=-3.3f;
+    npc.grid(g.map.loops[6],609,17);g.traffic.push_back(npc);g.car.v=flat(0,-18);
+    g.encounter.cooldown=0;g.tick(.01f,{});draw("invitation");
+    command(g,JOB_KEY);draw("duel");
+    if(g.dueling())g.finishActivity();
+    g.tracked=-1;g.mode=DRIVE;g.weather=0;g.timeOfDay=15.5f;g.toastLife=0;
+    for(int i:{0,1,4}){
+        auto& trail=g.map.trails[i];
+        g.teleport(trail[3],yaw(trail[4]-trail[3]));draw(i==0?"grove":i==1?"maple":"country");
+    }
+    g.teleport(flat(-4,1018),0);g.weather=128;g.timeOfDay=20.1f;g.tick(.008f,{});draw("lanterns");
     g.user.quality=1;
     for(int i=0;i<8;i++)r.adapt(34,1);
     draw("adaptive");
@@ -97,6 +129,7 @@ int main(int argc,char** argv){
     auto flag=[&](const char* arg){for(int i=1;i<argc;i++)if(!strcmp(arg,argv[i]))return true;return false;};
     if(flag("--test")){checks();return 0;}
     bool snapshots=flag("--screenshots"),test=flag("--smoke")||snapshots,bench=flag("--benchmark");
+    SDL_SetMainReady();
     if(SDL_Init(0x20|0x2000)){fprintf(stderr,"%s\n",SDL_GetError());return 1;}
     SDL_GL_SetAttribute(17,3);SDL_GL_SetAttribute(18,3);SDL_GL_SetAttribute(21,1);
     SDL_GL_SetAttribute(6,24);SDL_GL_SetAttribute(5,1);
@@ -104,7 +137,12 @@ int main(int argc,char** argv){
     auto window=SDL_CreateWindow("Kaze Drive",0x2fff0000,0x2fff0000,1280,800,
         SDL_OPENGL|SDL_RESIZABLE|(fullscreen?SDL_FULLSCREEN_DESKTOP:0));
     auto context=window?SDL_GL_CreateContext(window):nullptr;
-    if(!context){fprintf(stderr,"OpenGL 3.3 required: %s\n",SDL_GetError());SDL_Quit();return 1;}
+    if(!context||!loadGL()){
+        string msg=string("OpenGL 3.3 is required. Check your graphics driver.\n")+SDL_GetError();
+        fprintf(stderr,"%s\n",msg.c_str());
+        SDL_ShowSimpleMessageBox(0x10,"Kaze Drive",msg.c_str(),window);
+        SDL_Quit();return 1;
+    }
     SDL_GL_SetSwapInterval(bench||test?0:1);SDL_ShowCursor(0);
     printf("Renderer: %s, OpenGL %s\n",glGetString(0x1f01),glGetString(0x1f02));
     {
@@ -114,15 +152,17 @@ int main(int argc,char** argv){
             if(pref){g.savePath=string(pref)+"driver.bin";SDL_free(pref);g.loadProfile();}
             g.car.build=g.user.builds[g.user.car];
         }
+        g.display.startup(window,g.user,!fullscreen);
         if(flag("--fast"))g.user.quality=0;
         Renderer renderer(g.map);Hud ui;
         SDL_GL_GetDrawableSize(window,&renderer.width,&renderer.heightPx);
         if(test)smoke(g,renderer,ui,snapshots);
         else if(bench)benchmark(g,renderer,ui,window,flag("--quick")?18:360);
         else{
+            g.encounter.rng.s=unsigned(SDL_GetPerformanceCounter())|1u;
             if(!flag("--autoclose"))g.mode=TITLE;
             Audio sound;sound.start();
-            Controls controls{};controls.window=window;controls.fullscreen=fullscreen;controls.connect();
+            Controls controls{};controls.window=window;controls.connect();
             g.gamepad=controls.pad;
             double then=seconds(),accum=0,avg=0;
             int frames=0;float fps=0;

@@ -1,0 +1,27 @@
+name: Windows package check
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dist/KazeDrive-Windows-x64.zip'
+      - '.github/workflows/test-windows.yml'
+permissions:
+  contents: read
+jobs:
+  packaged-game:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run game checks from the extracted Windows build
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'Kaze test'
+          Expand-Archive -LiteralPath 'dist/KazeDrive-Windows-x64.zip' -DestinationPath $folder
+          $game = Join-Path $folder 'KazeDrive'
+          New-Item -ItemType Directory -Force (Join-Path $game 'build') | Out-Null
+          $proc = Start-Process -FilePath (Join-Path $game 'KazeDrive.exe') -ArgumentList '--test' -WorkingDirectory $game -Wait -PassThru -RedirectStandardOutput out.log -RedirectStandardError err.log
+          Get-Content out.log,err.log
+          if ($proc.ExitCode -ne 0) { throw "Game checks exited with $($proc.ExitCode)" }

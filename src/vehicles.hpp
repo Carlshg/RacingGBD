@@ -4,10 +4,10 @@
 
 Basis suspension(const Car& car){
     V f=fwd(car.h),r=right(car.h);
-    V forward=norm(ground(car.p+f)-ground(car.p-f)+up*(car.pitch*2));
+    V forward=norm(ground(car.p+f)-ground(car.p-f)+up*((car.pitch+car.grade)*2));
     V side=norm(ground(car.p+r)-ground(car.p-r)+up*(car.roll*2));
     V normal=norm(cross(side,forward));
-    return {ground(car.p,.07f),norm(cross(forward,normal)),normal,-forward};
+    return {car.base(.07f),norm(cross(forward,normal)),normal,-forward};
 }
 
 void tires(Mesh& m,const Car& car,float r,float axle1,float axle2,bool close){

@@ -156,10 +156,136 @@ void revisedChecks(){
     FILE* original=fopen(g.savePath.c_str(),"wb");assert(original);
     fwrite("KZ01",1,4,original);fwrite(&g.user,764,1,original);fclose(original);
     Profile legacy;assert(legacy.load(g.savePath)&&legacy.wallet==paid&&legacy.resume.stamps==0);
+    original=fopen(g.savePath.c_str(),"wb");assert(original);
+    fwrite("KZ02",1,4,original);fwrite(&g.user,796,1,original);fclose(original);
+    assert(legacy.load(g.savePath)&&legacy.wallet==paid&&legacy.resume.stamps==g.user.resume.stamps);
+    assert(!legacy.posters&&!legacy.windowed&&!legacy.duelsWon);
+    legacy.posters=0x9a;legacy.duelsWon=2;legacy.displayWidth=1920;legacy.displayHeight=1080;
+    assert(legacy.save(g.savePath));
+    Profile current;assert(current.load(g.savePath)&&current.posters==0x9a&&current.duelsWon==2);
+    assert(current.displayWidth==1920&&current.displayHeight==1080);
     remove(g.savePath.c_str());remove((g.savePath+".bak").c_str());
 }
 
+void playSpaceChecks(const Map* scenery=nullptr){
+    Game g;
+    if(scenery)g.map=*scenery;
+    g.traffic.clear();g.localCars.clear();
+    g.charge=1;g.user.car=COUPE;g.car.build=stock(COUPE);
+    for(auto& line:g.map.trails){
+        Path gravel;gravel.append(line);
+        assert(g.map.surface(line.front()).edge<=0&&g.map.surface(line.back()).edge<=0);
+        for(float t=0;t<gravel.total;t+=.75f){
+            V p=gravel.atDistance(t);
+            assert(g.map.trailGap(p)<.1f&&!water(p));
+            for(auto& obj:g.map.solid[key(p)]){
+                V off=p-obj.center;
+                V d=off-flat(clamp(off.x,-obj.w,obj.w),clamp(off.z,-obj.d,obj.d));
+                assert(len2(d)>sq(2.1f));
+            }
+        }
+    }
+    for(auto& lot:parking){
+        g.teleport(lot.street(),0);
+        // Enter from the actual street, cross the deck, and reverse onto the road.
+        for(int i=0;i<2000&&g.car.p.z>lot.center.z-21;i++)
+            g.tick(1.f/120,{g.car.speed()<15?1.f:0.f});
+        assert(fabsf(g.car.lift-lot.level)<.02f&&g.car.p.z<lot.center.z-20);
+        for(int i=0;i<2800&&g.car.p.z<lot.center.z+99;i++)g.tick(1.f/120,{0,1});
+        assert(fabsf(g.car.lift)<.01f&&g.car.p.z>lot.center.z+98);
+    }
+    int start=g.user.wallet;
+    g.teleport(stunts[0].at(31)+flat(5.7f,0),0);
+    g.car.v=flat(0,-16);
+    for(int t=0;t<25;t++)g.tick(1.f/120,{1});
+    assert(g.shards.size()==12&&g.user.wallet==start);
+    for(const auto& site:stunts)if(site.jump){
+        g.teleport(site.at(site.lip+5),site.heading+pi);
+        g.car.v=-site.axis()*14;
+        for(int t=0;t<60;t++)g.tick(1.f/120,{1});
+        assert(site.length(g.car.p)>site.lip&&!g.car.flight&&g.car.ramp<0);
+    }
+    for(int i=0;i<stuntCount;i++){
+        auto& s=stunts[i];g.teleport(s.street,s.heading);
+        bool inAir=false;
+        for(int t=0;t<1400&&s.length(g.car.p)<188;t++){
+            g.tick(1.f/120,{1});
+            if(g.car.flight&&g.car.lift>5)inAir=true;
+        }
+        if(!(g.user.posters&(1u<<i)))fprintf(stderr,"Missed site %d at %.1f, sideways %.1f, height %.1f\n",i,s.length(g.car.p),s.side(g.car.p),g.car.lift);
+        assert(g.user.posters&(1u<<i));
+        assert(inAir==s.jump&&!g.car.flight);
+        assert(g.user.wallet==start+(i+1)*1000);
+        g.teleport(s.street,s.heading);
+        for(int t=0;t<1100&&s.length(g.car.p)<140;t++)g.tick(1.f/120,{1});
+        assert(g.user.wallet==start+(i+1)*1000);
+    }
+    puts("PASS: six open gravel routes, four parking decks, crates, six launches and landings, eight poster runs, no double payments.");
+}
+
+void cityChecks(){
+    Game g;
+    g.traffic.clear();g.localCars.clear();
+    g.display.begin();
+    g.display.change(1);g.display.preview();assert(g.display.confirm>0);
+    g.display.tick(13);assert(g.display.confirm<=0&&!g.display.current.windowed);
+    g.mode=TITLE;g.titleRow=5;command(g,ACCEPT);assert(g.mode==DISPLAY);
+    command(g,RIGHT);command(g,DOWN);command(g,RIGHT);command(g,DOWN);command(g,ACCEPT);
+    assert(g.display.confirm>0);command(g,ACCEPT);
+    assert(g.mode==TITLE&&g.user.windowed&&g.user.displayWidth);
+    g.mode=DRIVE;
+    for(int t=0;t<280;t++){
+        Light a=signal({},true,t*.1f),b=signal({},false,t*.1f);
+        assert(a==STOP||b==STOP);
+    }
+    assert(signal({},true,11)==AMBER&&signal({},true,14)==STOP&&signal({},true,2)==GO);
+    Bot bot;bot.car.build=stock(COUPE);bot.cruise=20;bot.lane=-3.3f;bot.road=6;
+    auto& path=g.map.loops[bot.road];
+    bot.grid(path,1330,20);
+    for(int i=0;i<1200;i++){
+        bot.obeyLights(14+i/120.f);
+        bot.drive(g.map,path,1.f/120,0,-1);
+    }
+    assert(bot.car.p.z>17&&bot.car.p.z<22&&bot.car.speed()<.1f);
+    for(int i=0;i<600;i++){
+        bot.obeyLights(28+i/120.f);
+        bot.drive(g.map,path,1.f/120,0,-1);
+    }
+    assert(bot.along>1415&&bot.car.p.x< -14); // this route turns west on green
+    g.teleport(flat(-3,802),0);bot.grid(path,540,20);
+    Bot tail=bot;tail.grid(path,508,20);
+    for(int i=0;i<1100;i++){
+        bot.watch(g.car,false);bot.drive(g.map,path,1.f/120,0,-1);
+        tail.watch(bot.car,false);tail.drive(g.map,path,1.f/120,0,-1);
+        assert(bump(g.car,bot.car)==0&&bump(bot.car,tail.car)==0);
+    }
+    assert(bot.car.speed()<.2f&&bot.car.p.z>807&&bot.car.p.z<814);
+    assert(tail.car.speed()<.2f&&tail.car.p.z>bot.car.p.z+6);
+    g.traffic.push_back(bot);
+    g.localCars={0};
+    g.car.v=flat(0,-17);
+    g.encounter.cooldown=0;g.considerChallenge(.1f);assert(g.encounter.invite==0);
+    command(g,CANCEL);assert(g.activity==ROAM&&g.encounter.invite==-1&&g.encounter.cooldown>10);
+    g.encounter.cooldown=0;g.considerChallenge(.1f);
+    V from=g.car.p,other=g.traffic[0].car.p,velocity=g.car.v;
+    command(g,JOB_KEY);
+    assert(g.dueling()&&g.activity==RACING&&g.countdown==0);
+    assert(len2(g.car.p-from)+len2(g.car.v-velocity)+len2(g.traffic[0].car.p-other)==0);
+    auto route=g.race().path;
+    for(float d=0;d<route.total;d+=3)assert(g.map.surface(route.atDistance(d)).edge<.1f);
+    int wallet=g.user.wallet;
+    g.checkpoint=int(g.race().gates.size())-1;g.car.p=route.points.back();g.tick(.008f,{});
+    assert(g.activity==ROAM&&g.finish.duel&&g.finish.rank==1&&g.user.wallet==wallet+3000&&!g.dueling());
+    g.teleport(from,0);g.encounter.invite=0;command(g,JOB_KEY);
+    assert(g.dueling()&&fabsf(route.total-g.race().path.total)>1);
+    wallet=g.user.wallet;
+    for(int i=0;i<120*180&&g.dueling();i++)g.tick(1.f/120,{});
+    assert(!g.dueling()&&g.finish.rank==2&&g.user.wallet==wallet);
+    puts("PASS: screen mode confirmation and rollback, red/green traffic queues, stopped player, decline, rolling duel and both outcomes.");
+}
+
 void checks(){
+    cityChecks();playSpaceChecks();
     exploreChecks();
     revisedChecks();
     driveRoutes();

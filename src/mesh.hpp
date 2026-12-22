@@ -12,7 +12,7 @@ constexpr float atlasSize=1536.f;
 void loadType(){
     char* base=SDL_GetBasePath();
     string path=string(base?base:"")+"assets/type.bin"; SDL_free(base);
-    FILE* file=fopen(path.c_str(),"rb");
+    FILE* file=openGameFile(path);
     if(!file){fprintf(stderr,"Missing %s\n",path.c_str());exit(1);}
     u32 count=0;
     if(!fread(&count,4,1,file)||count>1000) exit(1);
@@ -22,10 +22,18 @@ void loadType(){
         glyphs[key]=g;
     }
     unsigned long size=atlasSize*atlasSize;
-    vector<u8> data(size),zip(size);
+    vector<u8> data(size);
+#ifdef _WIN32
+    // The Windows packager expands the atlas before zipping the game.
+    size_t read=fread(data.data(),1,size,file);
+    fclose(file);
+    if(read!=size)exit(1);
+#else
+    vector<u8> zip(size);
     size_t n=fread(zip.data(),1,zip.size(),file);
     fclose(file);
     if(uncompress(data.data(),&size,zip.data(),n)||size!=data.size()) exit(1);
+#endif
     u32 tex; glGenTextures(1,&tex);glBindTexture(GL_TEXTURE_2D,tex);
     glTexImage2D(GL_TEXTURE_2D,0,0x8229,atlasSize,atlasSize,0,0x1903,0x1401,data.data());
     glGenerateMipmap(GL_TEXTURE_2D);
@@ -34,7 +42,7 @@ void loadType(){
 
 enum Material {
     MATTE=0, ROAD, SEA, NEON, LAMP, GLASS, PAINT, OFFICES, SIGN, STRIPE, MOUNTAIN,
-    BRAKE, GRASS, HEADLAMP, SHADE, CLOUD, RUBBER, DECAL, BEACON, BLOSSOM
+    BRAKE, GRASS, HEADLAMP, SHADE, CLOUD, RUBBER, DECAL, BEACON, BLOSSOM, HALO
 };
 struct Vertex {
     V p;

@@ -12,7 +12,7 @@ void command(Game& g,Command key){
     }
     switch(g.mode){
     case TITLE:
-        g.titleRow=cycle(g.titleRow+y,6);
+        g.titleRow=cycle(g.titleRow+y,7);
         if(confirm){
             g.returnMode=TITLE;g.toastLife=0;
             switch(g.titleRow){
@@ -21,15 +21,21 @@ void command(Game& g,Command key){
             case 2:g.enterShop(g.nearestShop(),true);break;
             case 3:g.places=g.directGarage=g.shopMap=false;g.mode=MAP;break;
             case 4:g.mode=HELP;g.back=TITLE;break;
-            case 5:g.quit=true;break;
+            case 5:g.display.begin();g.back=TITLE;g.mode=DISPLAY;break;
+            case 6:g.quit=true;break;
             }
         }
         break;
     case DRIVE:
         g.returnMode=DRIVE;
+        if(g.encounter.invite>=0){
+            if(key==JOB_KEY){g.acceptChallenge();return;}
+            if(key==CANCEL){g.encounter.dismiss();g.message("CHALLENGE DECLINED",1.3f);return;}
+            if(key==GARAGE_KEY||key==MAP_KEY)g.encounter.dismiss();
+        }
         if(g.finish.visible()){
             if(key==CANCEL||(!g.gamepad&&key==MENU_KEY)){g.finish.age=-1;return;}
-            if(key==JOB_KEY&&g.finish.age>.65f){g.event=g.finish.race;g.startRace();return;}
+            if(key==JOB_KEY&&!g.finish.duel&&g.finish.age>.65f){g.event=g.finish.race;g.startRace();return;}
             if(key==GARAGE_KEY||key==MAP_KEY)g.finish.age=-1;
             if(key==JOB_KEY)return;
         }
@@ -86,10 +92,12 @@ void command(Game& g,Command key){
         if(!g.shopMap&&key==JOB_KEY){
             g.places=!g.places;
             if(g.visiting())g.selectedPlace=g.tracked-workshopCount;
+            g.spots=g.selectedPlace>=stampCount;
             break;
         }
         if(g.places){
-            g.selectedPlace=cycle(g.selectedPlace+y,stampCount);
+            if(key==GARAGE_KEY){g.spots=!g.spots;g.selectedPlace=g.spots?stampCount:0;}
+            g.selectedPlace=cycle((g.selectedPlace%stampCount)+y,stampCount)+(g.spots?stampCount:0);
             if(confirm)g.navigate(g.selectedTarget()==g.tracked?-1:g.selectedTarget());
             break;
         }
@@ -111,9 +119,9 @@ void command(Game& g,Command key){
         break;
     case PAUSE:
         if(back){g.mode=DRIVE;break;}
-        g.menu=cycle(g.menu+y,13);
+        g.menu=cycle(g.menu+y,14);
         while(y&&((g.menu==8&&g.activity==ROAM)||((g.menu==6||g.menu==7||g.menu==10)&&g.activity!=ROAM)))
-            g.menu=cycle(g.menu+y,13);
+            g.menu=cycle(g.menu+y,14);
         if(x||confirm){
             int step=x?x:1;
             switch(g.menu){
@@ -135,11 +143,25 @@ void command(Game& g,Command key){
             case 11:if(confirm){
                 g.save();g.finishActivity();g.mode=TITLE;g.titleRow=0;g.titleTime=0;
             }return;
-            case 12:if(confirm)g.quit=true;break;
+            case 12:if(confirm){g.display.begin();g.back=PAUSE;g.mode=DISPLAY;}return;
+            case 13:if(confirm)g.quit=true;break;
             }
             g.save();
         }
         break;
+    case DISPLAY:{
+        auto& d=g.display;
+        if(d.confirm>0){
+            if(back)d.restore();
+            if(confirm){d.keep(user);g.mode=g.back;g.save();}
+        }else if(back)g.mode=g.back;
+        else{
+            d.row=cycle(d.row+y,3);
+            if(confirm&&d.row==2)d.preview();
+            else if(confirm||x)d.change(x?x:1);
+        }
+        break;
+    }
     case HELP:if(back||confirm||key==GUIDE_KEY)g.mode=g.back;break;
     case RESULT:
         if(back)g.finishActivity();
@@ -147,7 +169,7 @@ void command(Game& g,Command key){
         break;
     }
 }
-enum Scan {A=4,C=6,D=7,E=8,G=10,I=12,J=13,K=14,M=16,Q=20,R=21,S=22,W=26,ENTER=40,ESC=41,
+enum Scan {A=4,C=6,D=7,E=8,G=10,I=12,J=13,K=14,M=16,N=17,Q=20,R=21,S=22,W=26,ENTER=40,ESC=41,
            SPACE=44,F1=58,F5=62,F11=68,T=23,AR=79,AL=80,AD=81,AU=82,LSHIFT=225,RSHIFT=229};
 struct Controls {
     SDL_GameController* pad=nullptr;
@@ -156,7 +178,7 @@ struct Controls {
     int padID=-1,stickDir=0;
     bool blockHand=false,tapHand=false;
     float repeat=0;
-    bool fullscreen=false;
+
     float look=0,pitch=0;
     ~Controls(){if(pad)SDL_GameControllerClose(pad);}
     void connect(){
@@ -169,10 +191,14 @@ struct Controls {
     }
     void keyboard(Game& g,int code){
         static const std::pair<int,Command> keys[]={
-            {ESC,MENU_KEY},{ENTER,ACCEPT},{AU,UP},{AD,DOWN},{AR,RIGHT},{AL,LEFT},
+            {ESC,MENU_KEY},{N,CANCEL},{ENTER,ACCEPT},{AU,UP},{AD,DOWN},{AR,RIGHT},{AL,LEFT},
             {F5,SAVE_KEY},{T,RADIO_KEY},{G,GARAGE_KEY},{M,MAP_KEY},{J,JOB_KEY},{C,CAMERA_KEY},{R,RESET_KEY},{F1,GUIDE_KEY}};
         if(code==SPACE&&g.mode==DRIVE)tapHand=true;
-        if(code==F11)SDL_SetWindowFullscreen(window,(fullscreen=!fullscreen)?SDL_FULLSCREEN_DESKTOP:0);
+        if(code==F11&&g.mode!=DISPLAY){
+            auto& d=g.display;d.begin();d.change(1);
+            if(d.apply(d.edit))d.current=d.edit;
+            else d.restore();
+        }
         for(auto pair:keys)if(pair.first==code)command(g,pair.second);
     }
     float axis(int i)const{

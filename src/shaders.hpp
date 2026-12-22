@@ -96,12 +96,18 @@ uniform sampler2D type;
 uniform sampler2DShadow depths;
 uniform sampler2D lightMap;
 uniform vec3 beam;
-uniform float lamps;
+uniform float lamps,polish;
 uniform vec3 otherPos[4],otherDir[4];
 uniform vec3 eye,lightDir,horizon,zenith,car,dir,under,dimensions;
 uniform float night,time,haze,rain,dusk,viewRange,shadows,focus;
 float hash(vec2 v){vec3 p=fract(v.xyx*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 void main(){
+    if(kind==20){
+        float r=dot(uv,uv);
+        float spread=exp(-r*4.8)*.26+exp(-r*27.)*.52;
+        outColor=vec4(tint.rgb,tint.a*spread);
+        return;
+    }
     vec3 c=tint.rgb;
     vec3 toEye=eye-pos;
     float d=length(toEye);
@@ -112,7 +118,13 @@ void main(){
     float fade=smoothstep(.405,.498,max(abs(q.x-.5),abs(q.y-.5)));
     if(shadows>.5 && fade<1. && q.z<1. && q.z>0.){
         q.z-=.00048+.001*(1.-sun);
-        shade=mix(texture(depths,q),1.,fade);
+        float visibility=texture(depths,q);
+        if(d<80.){
+            vec2 tap=vec2(.00062,.00029);
+            visibility=(visibility+texture(depths,q+vec3(tap,0.))+texture(depths,q-vec3(tap,0.))+
+                texture(depths,q+vec3(-tap.y,tap.x,0.))+texture(depths,q+vec3(tap.y,-tap.x,0.)))*.2;
+        }
+        shade=mix(visibility,1.,fade);
     }
     float light=sun*shade*(1.-haze*.68);
     vec3 ambience=mix(vec3(.695,.723,.832),vec3(.215,.237,.461),night);
@@ -120,9 +132,14 @@ void main(){
     diffuse+=dusk*vec3(.35,.03,-.103)*light;
     diffuse*=mix(vec3(1.),vec3(1.02,.86,.92),dusk);
     vec4 pool=texture(lightMap,pos.xz/4096.+.5);
-    float evening=max(night,dusk*.52);
+    float interior=(kind!=2&&kind!=10)?smoothstep(.42,2.9,-pos.y):0.;
+    float evening=max(max(night,dusk*.52),interior);
+    diffuse=mix(diffuse,vec3(.39,.46,.64)+.11*max(n.y,0.),interior);
+    // Warm low sun reflected from the road and cool fill on shaded faces.
+    diffuse+=dusk*(1.-night)*vec3(.14,.052,.014)*(1.-abs(n.y))*(1.-interior);
+    diffuse+=vec3(.012,.036,.076)*(1.-shade)*(1.-night);
     diffuse*=1.-pool.a*.43;
-    diffuse+=pool.rgb*evening*(.3+.64*max(0.,n.y));
+    diffuse+=pool.rgb*evening*(.34+.87*max(0.,n.y))*(1.-smoothstep(8.,30.,pos.y));
     vec3 color=c*diffuse;
     float distanceFog=d/viewRange;
     float fog=smoothstep(.015,1.08,distanceFog)*.89;
@@ -143,6 +160,12 @@ void main(){
                 vec2 smear=pos.xz+look.xz*(2.+rough*1.6);
                 color+=texture(lightMap,smear/4096.+.5).rgb*evening*(.14+rain*.34)*(.87+.26*rough);
                 color+=vec3(1.,.38,.14)*pow(reflection,26.)*dusk*(.32+.6*rain);
+                if(polish>.5&&d<105.&&rain+interior>0.){
+                    vec2 offset=look.xz*(.6+rough*2.);
+                    vec3 streak=texture(lightMap,(smear+offset*2.)/4096.+.5).rgb;
+                    streak+=texture(lightMap,(smear+offset*4.)/4096.+.5).rgb;
+                    color+=streak*evening*(rain*.26+interior*.16)*(.23+.77*rough);
+                }
             }
         }
         vec2 box=abs(local)-dimensions.xy;
@@ -169,7 +192,9 @@ void main(){
         }else{
             color=c*(diffuse+.10+night*.22)+vec3(.15,.16,.18)*sky*(1.-abs(dot(look,n)));
         }
-        color+=spec*.55;
+        float rim=pow(1.-clamp(dot(n,look),0.,1.),3.);
+        color+=spec*.55+(horizon*vec3(.19,.17,.22)+pool.rgb*evening*.32)*rim;
+        if(kind==6)color+=pool.rgb*evening*(.08+.24*rim);
     }
     if(kind==7&&abs(n.y)<.2&&pos.y>3.){
         vec2 at=vec2(abs(n.z)>.5?pos.x:pos.z,pos.y);
@@ -205,9 +230,11 @@ void main(){
         if(ahead>1.3 && ahead<61. && abs(delta.y)<8.){
             float spread=.72+ahead*.265;
             float cone=exp(-pow(abs(lateral-.72)/spread,2.));
+            cone*=1.-smoothstep(.86,2.48,delta.y+.027*ahead);
             float falloff=smoothstep(1.4,4.,ahead)*(1.-smoothstep(6.,61.,ahead));
             falloff*=1.-smoothstep(1.,6.,abs(delta.y));
-            color+=cone*falloff*(evening+haze*.19)*vec3(.72,.67,.47)*(.46+c*.7);
+            color+=cone*falloff*(evening+haze*.19)*vec3(.74,.69,.57)*(.43+c*.55);
+            color+=vec3(.092,.097,.083)*falloff*evening*cone*cone*(1.-smoothstep(7.,23.,ahead));
         }
         if(kind==1||kind==9)for(int j=0;j<4;j++){
             vec3 diff=pos-otherPos[j];

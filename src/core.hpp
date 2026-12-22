@@ -78,3 +78,26 @@ Mat perspective(float fov,float aspect){
     float s=1/tanf(.5f*fov),n=.12f,f=16000;
     return {{s/aspect,0,0,0, 0,s,0,0, 0,0,-(f+n)/(f-n),-1, 0,0,-2*f*n/(f-n),0}};
 }
+
+// SDL paths are UTF-8. Use the wide filesystem API for non-ASCII Windows profiles.
+#ifdef _WIN32
+extern "C" __declspec(dllimport) int MultiByteToWideChar(unsigned,long,const char*,int,wchar_t*,int);
+extern "C" __declspec(dllimport) int MoveFileExW(const wchar_t*,const wchar_t*,unsigned long);
+std::wstring wide(const char* path){
+    int n=MultiByteToWideChar(65001,0,path,-1,nullptr,0);
+    std::wstring out(n,0);
+    if(n)MultiByteToWideChar(65001,0,path,-1,out.data(),n);
+    return out;
+}
+FILE* openGameFile(const string& path,bool write=false){
+    return _wfopen(wide(path.c_str()).c_str(),write?L"wb":L"rb");
+}
+bool moveGameFile(const string& from,const string& to){
+    return MoveFileExW(wide(from.c_str()).c_str(),wide(to.c_str()).c_str(),9)!=0;
+}
+void removeGameFile(const string& path){_wremove(wide(path.c_str()).c_str());}
+#else
+FILE* openGameFile(const string& path,bool write=false){return fopen(path.c_str(),write?"wb":"rb");}
+bool moveGameFile(const string& from,const string& to){return rename(from.c_str(),to.c_str())==0;}
+void removeGameFile(const string& path){remove(path.c_str());}
+#endif

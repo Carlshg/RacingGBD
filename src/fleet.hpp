@@ -82,6 +82,8 @@ struct Profile {
     float records[raceCount]{};
     int won[raceCount]{},jobs[3]{};
     Resume resume;
+    u32 posters=0;
+    int displayWidth=0,displayHeight=0,windowed=0,duelsWon=0;
     Profile(){for(int i=0;i<carCount;i++){owned[i]=!cars[i].price;builds[i]=stock(i);}}
     int quote(Build b)const{
         int i=b[MODEL],total=owned[i]?0:cars[i].price;
@@ -103,6 +105,7 @@ struct Profile {
     }
     void earn(int amount){wallet=std::min(99999999,wallet+amount);}
     bool valid()const{
+        if(displayWidth<0||displayWidth>32768||displayHeight<0||displayHeight>32768||windowed<0||windowed>1||duelsWon<0)return false;
         if(wallet<0||wallet>99999999||car<0||car>=carCount||!owned[car]||difficulty<0||difficulty>2||
             quality<0||quality>2||volume<0||volume>10||music<0||music>3||
             !(fabsf(resume.x)<1981&&fabsf(resume.z)<1981&&fabsf(resume.h)<=pi+.01f&&
@@ -117,22 +120,23 @@ struct Profile {
     bool save(const string& path)const{
         if(path.empty()||!valid())return false;
         string tmp=path+".tmp",bak=path+".bak";
-        auto f=fopen(tmp.c_str(),"wb");
+        auto f=openGameFile(tmp,true);
         if(!f)return false;
-        bool written=fwrite("KZ02",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
-        if(fclose(f)!=0||!written){remove(tmp.c_str());return false;}
+        bool written=fwrite("KZ03",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
+        if(fclose(f)!=0||!written){removeGameFile(tmp);return false;}
         // Preserve the last readable profile before replacing the main file.
         Profile old;
-        if(old.load(path)&&rename(path.c_str(),bak.c_str())!=0){remove(tmp.c_str());return false;}
-        return rename(tmp.c_str(),path.c_str())==0;
+        if(old.load(path)&&!moveGameFile(path,bak)){removeGameFile(tmp);return false;}
+        return moveGameFile(tmp,path);
     }
     bool load(const string& path){
-        if(auto f=fopen(path.c_str(),"rb")){
+        if(auto f=openGameFile(path)){
             Profile next;char id[4]{};
             bool ok=fread(id,4,1,f);
             // KZ01 is the same prefix without the new resume data.
             size_t bytes=!memcmp(id,"KZ01",4)?offsetof(Profile,resume):
-                         !memcmp(id,"KZ02",4)?sizeof(Profile):0;
+                         !memcmp(id,"KZ02",4)?offsetof(Profile,posters):
+                         !memcmp(id,"KZ03",4)?sizeof(Profile):0;
             ok=ok&&bytes&&fread(&next,bytes,1,f)&&next.valid();
             fclose(f);if(ok)*this=next;
             return ok;
@@ -141,3 +145,4 @@ struct Profile {
     }
 };
 static_assert(offsetof(Profile,resume)==764,"Keep the original KZ01 layout stable");
+static_assert(offsetof(Profile,posters)==796,"Keep KZ02 saves readable");

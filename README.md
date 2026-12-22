@@ -2,9 +2,19 @@
 
 An original, single-player arcade racer set on a fictional Japanese island. Drive from the cherry trees at Sakura Quay to the streets of Hikari City and up to Shiro Pass. The world spans roughly 4 × 4 km with 51 km of roads, three cities and seven garages.
 
-**[Download the Linux x86-64 build](https://github.com/Carlshg/RacingGBD/raw/refs/heads/main/dist/KazeDrive-linux-x86_64.tar.gz)** · [Driver guide and controls](PLAY.md) · [Browse the source](src/)
+**[Windows x64 ZIP](https://github.com/Carlshg/RacingGBD/raw/refs/heads/main/dist/KazeDrive-Windows-x64.zip)** · **[Steam Deck / Linux x86-64](https://github.com/Carlshg/RacingGBD/raw/refs/heads/main/dist/KazeDrive-linux-x86_64.tar.gz)** · [Driver guide and controls](PLAY.md) · [Browse the source](src/)
 
 ![The Kaze Drive main menu at sunrise](docs/title.jpg)
+
+## Play on Windows
+
+Extract the full ZIP and launch **KazeDrive/KazeDrive.exe**. The build targets 64-bit Windows 10 and 11 and needs an OpenGL 3.3 graphics driver. Keep SDL2.dll and the assets folder with the game. This test build is unsigned.
+
+Open **Display** from the main menu or Pause. Choose fullscreen or windowed, then a resolution. **Native** uses your desktop resolution. Select **Apply** and confirm within 12 seconds to save. The previous mode returns automatically if you wait. Use `--windowed` at launch to recover from a display problem.
+
+Drive with WASD, tap Space to drift and hold Shift for Focus. Open the map with M or pause with Esc. Use the arrow keys to navigate menus and Enter to select.
+
+![Display mode and resolution settings](docs/display.jpg)
 
 ## Play on Steam Deck
 
@@ -17,9 +27,37 @@ In Desktop Mode, extract the archive and run `KazeDrive/kaze-drive`. Keep the as
 - **Menu** opens the pause screen. Use **Save Game**, click the left stick or press **F5** for a manual save. Autosave runs roughly every 45 seconds and on purchases, rewards and exit.
 - **D-pad Left** or **T** cycles the three original radio stations and Off.
 
-Updating from the first build? Extract the new archive into the same location and keep the assets folder with the game. Your old profile is read automatically. The new **Continue** option restores the last saved free-roam position.
+Both previous save formats load automatically. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
 
 The target is 60 fps at 1280 × 800. The default Deck preset adjusts draw distance and shadows first. If frame rates stay low, it can render the 3D view at 80% or 70% while keeping the HUD sharp. Fast runs the 3D view at 80% with shorter range and dynamic shadows off. A physical Steam Deck performance test is still needed to confirm the minimum frame rate.
+
+## Drive Spots
+
+Open **M → J → G** on a keyboard or **View → Y → X** on a controller from free roam. Select a destination with Enter or A. The route ends at the street entrance. Look for an illuminated P gate or a pair of launch markers.
+
+![Drive Spots with a route to Bay Launch](docs/spots.jpg)
+
+Drive up to **Hikari Sky Park** or **Aobane Rooftop** for an elevated view. Head down to **Hikari Underpass** or **Kasumi Basement** for a covered parking run. Watch for pillars, parked cars and crates. Return to the road by the same ramp.
+
+| Hikari Sky Park | Hikari Underpass |
+|---|---|
+| ![Rooftop deck among the towers](docs/rooftop.jpg) | ![Underground parking with fluorescent lights](docs/basement.jpg) |
+| **Bay Launch** | **Breaking a poster** |
+| ![A marked approach and striped jump ramp](docs/jump.jpg) | ![Debris flying from the first poster](docs/smash.jpg) |
+
+Hit six ramps and two ground-level runs to smash all eight posters. Each pays ¥1,000 once and restores Focus. Crates break apart and return after you leave. Six gravel trails cross the countryside. Follow the tan lines on the map past cedar stands, maple trees, bamboo, rock outcrops and wildflower meadows.
+
+![A gravel shortcut through Ume Valley](docs/country.jpg)
+
+## Street duels and traffic
+
+Drive with traffic in a non-work car in free roam with no active GPS route. A nearby driver may challenge you. Press **J / Y** to accept or **N / B** to decline. The race starts immediately with both cars in motion. Follow the checkpoints to the randomly selected finish. A win pays ¥2,000, ¥3,000 or ¥4,500 on Easy, Normal or Hard. Traffic stays on the road during duels.
+
+![A driver invites you to a street duel](docs/invitation.jpg)
+
+City lights alternate green, amber and red with a short all-red interval. Local drivers brake for red lights, wait for the crossing to open and queue behind a stopped player. Competing drivers race through the signals.
+
+![Red signals at dusk in Hikari](docs/signal.jpg)
 
 ## Explore the island
 
@@ -79,9 +117,11 @@ Turn at over 31 km/h and tap **A** or **Space**. Use throttle and steering to su
 
 Focus lasts about 8.7 seconds on a full charge and slows time to 23.5%. It tightens steering and helps you catch a slide. Drifting speeds up the recharge.
 
-Time and weather change continuously. Street lamps, shopfronts and tree cover feed a light map built when the island loads. The day and night cycle blends that light with moving shadows, brake lights, headlights and wet-road reflections.
+Time and weather change continuously. Street lamps, shopfronts and tree cover feed a light map built when the island loads. The day and night cycle blends that light with softer moving shadows, headlight beams, reflections on wet roads and glows around visible lamps. The Fast preset cuts back on these effects.
 
-![Rain and headlights in Hikari City after dark](docs/night.jpg)
+| Hikari after dark | Sakura Quay |
+|---|---|
+| ![Rain and headlights in Hikari City](docs/night.jpg) | ![Street lamps at the waterfront](docs/lanterns.jpg) |
 
 ## Build from source
 
@@ -94,12 +134,28 @@ make
 
 | Command | What it checks or produces |
 |---|---|
-| `make test` | Automated drives over all races and work routes, difficulty, payouts, garage and landmark routes, menus, radio, purchases, saves, handling and world cycles |
-| `make smoke` | Offscreen OpenGL checks for 27 scenes and menus and full drives with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
+| `make test` | Race and work routes, duel invitations and outcomes, traffic queues, parking, jumps, poster rewards, resolution rollback, old profiles and game systems |
+| `make smoke` | Offscreen OpenGL checks for 43 scenes and menus, route checks and drives with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
 | `./kaze-drive --benchmark --windowed` | Three 1280 × 800 scripted rendering runs with fixed scenery settings, average fps and frame times. Add `--fast` to test the lighter preset with a 1024 × 640 scene and 1280 × 800 HUD. |
 | `./kaze-drive --screenshots` | Writes the visual test scenes to PPM files in the current directory |
 | `make package` | Builds the Linux archive in the build directory |
+| `make windows` | Cross-compiles and packages the Windows x64 ZIP with the dependencies below |
+
+### Build Windows x64 from Linux
+
+Use Python 3 and the pinned Zig and SDL2 packages. The packaging script verifies the SDL2 wheel, links the executable and includes the runtime, notice, guide and font files.
+
+```sh
+python3 -m pip install --target build/zig ziglang==0.14.1
+python3 -m pip download --only-binary=:all: --platform win_amd64 -d build pysdl2-dll==2.32.10
+ZIG="$PWD/build/zig/ziglang/zig" make windows
+```
 
 For handheld verification, check the waterfront grid, Hikari in rain and Shiro Pass on real hardware. A sustained 60 fps requires frame times of about 16.67 ms or lower. The built-in counter shows a rolling average. Use the benchmark's worst-frame measurement to check for drops.
 
-The included archive has SHA-256 `bbeff4c1efd0ac53ffef499bd28acb9a013333a7fe90a8d01f06239a92679847`.
+### SHA-256 checksums
+
+```text
+cf649c6aa6659dd0239635c05599e63ec8830e097653526d41f6b7a6bd65f9ea  KazeDrive-Windows-x64.zip
+6d151d28868f6e53ae6bbef6792f120db9b2247ce3a77cc268ad63541bf0ab8b  KazeDrive-linux-x86_64.tar.gz
+```

@@ -2,6 +2,12 @@
 
 Choose **Start Driving** at the main menu to begin in Sakura Quay with a Kaze RS, ¥6,500 and access to three work vehicles. There is no compulsory tutorial. Head north over the Asahi bridge for Hikari City, turn west for Kasumi or follow the south shore to Aobane. Shiro Pass runs along the northern edge of the island.
 
+## Launch on Windows
+
+1. On a 64-bit Windows 10 or 11 PC, extract the full ZIP to a folder you can write to.
+2. Open **KazeDrive** and run **KazeDrive.exe**. Keep the included SDL2.dll and assets folder beside the executable. This test build is unsigned.
+3. Use the arrow keys to navigate, Enter to select and Esc to go back. A controller also works. The game requires an OpenGL 3.3 graphics driver.
+
 ## Launch on Steam Deck
 
 1. Switch to Desktop Mode. Extract the entire Linux archive, for example into a Games folder in your home directory. Keep the executable and the assets folder together.
@@ -10,6 +16,12 @@ Choose **Start Driving** at the main menu to begin in Sakura Quay with a Kaze RS
 4. Launch from Steam. Press Menu and open Controls for the in-game guide. For frame rates, enable FPS Counter in the same pause menu.
 
 The executable targets x86-64 Linux. It uses SDL2, desktop OpenGL 3.3, the GNU C++ runtime and zlib. It runs offline and launches fullscreen. To launch in a window, add `--windowed` to the launch options.
+
+## Choose a resolution
+
+Open **Display** from the main menu or Pause. Use Left and Right on **Screen Mode** and **Resolution**. Fullscreen offers **Native** for a borderless desktop view and the modes reported by your monitor. Windowed offers common sizes up to your desktop resolution. Select **Apply**, then press Enter or A within 12 seconds to save. Esc or B restores the old settings. The preview also reverts automatically if you wait.
+
+F11 switches modes for this session. To recover from a display problem, start with `KazeDrive.exe --windowed` on Windows or `./kaze-drive --windowed` on Linux and select Display again.
 
 ## Controls
 
@@ -26,6 +38,9 @@ The executable targets x86-64 Linux. It uses SDL2, desktop OpenGL 3.3, the GNU C
 | Enter nearby garage or open garage map | X | G |
 | Race map | View | M |
 | Places from the race map | Y | J |
+| Switch between Places and Drive Spots | X | G |
+| Accept a street duel | Y | J |
+| Decline a street duel | B | N |
 | Quick save | Click left stick | F5 |
 | Change radio station | D-pad Left | T |
 | Start work | Y | J |
@@ -51,6 +66,22 @@ Press **View, then Y** on a controller or **M, then J** on the keyboard. Choose 
 Drive through the gold stamp at each place in free roam. Each of the 12 stamps pays ¥700 once, refills Focus and stays marked as visited. Try the Asahi Wheel at dusk, the old ferry from the western bridge or the lantern stalls below Kasumi Castle. Your pause menu shows the total collected.
 
 **Sunrise Drive** on the main menu starts you at Sakura Quay facing the volcano. **Sunrise Here** in Pause sets dawn at your current location. Time and weather keep cycling as you drive.
+
+## Parking, jumps and gravel trails
+
+From the race map open Places, then press X or G to switch to **Drive Spots**. The first four destinations are public parking. Choose **Hikari Sky Park** or **Aobane Rooftop** to climb above the streets, or **Hikari Underpass** or **Kasumi Basement** for underground parking. Follow the directions to the street, then drive through the P gate. The same ramp takes you back out. The mint G garages still handle customization.
+
+For a first jump, select **Bay Launch**. Turn toward the striped ramp at the end of the route, line up between the marker posts and hold the accelerator. Six sites have a jump and two have a ground-level poster. Each poster you smash in free roam pays ¥1,000 once and restores Focus. Your poster count stays on the Drive Spots map. Wooden crates at the jumps and in parking areas break apart and reset after you leave.
+
+The thin tan lines on the map are six gravel trails. Follow the green TRAIL signs off the asphalt. The wheel tracks give more grip than the surrounding grass.
+
+## Traffic and street duels
+
+City lights cycle through green, amber and red. Both directions stop briefly before the cross street opens. Nearby traffic slows for queues and for a stopped car ahead. Race opponents compete through the junctions.
+
+Drive a non-work car in free roam without a GPS route. When you're moving with traffic, a nearby driver may flash a **Race Me?** invitation. Press **Y or J** to race, **B or N** to decline, or let the invitation expire. Accepting starts a rolling one-on-one race with that same driver. You keep your speed and position. Follow the gates to a randomly chosen finish along the road. Traffic stays on the course.
+
+The winner earns ¥2,000 on Easy, ¥3,000 on Normal or ¥4,500 on Hard. Second place earns nothing in a duel. Change difficulty on the race map. Pause and choose Abandon Event to leave early.
 
 ## Racing
 
@@ -94,9 +125,9 @@ The total includes the car if unowned, any finish changes and all new upgrade st
 
 Use **Save Game** in Pause, click the left stick or press F5. The game also saves automatically about every 45 seconds of driving, when you quit, and after purchases, payments, stamps, results and settings changes. **Continue** restores your free-roam position, heading, car, camera, time and weather. It keeps your wallet, builds, job counts, stamps and records. An unfinished race or shift returns you to the last saved free-roam position.
 
-The game reads saves from the first release. Your first save in this version upgrades the profile. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
+The game reads saves from both previous builds. Your first save in this version upgrades the profile. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
 
-The save is normally in `~/.local/share/KazeDrive/KazeDrive/driver.bin`, with SDL following XDG_DATA_HOME if set. Back up the file before deleting a profile.
+On Windows the save is normally in `%APPDATA%\KazeDrive\KazeDrive\driver.bin`. On Linux the default is `~/.local/share/KazeDrive/KazeDrive/driver.bin`, with SDL following XDG_DATA_HOME if set. To transfer progress manually, close the game on both machines, back up any existing saves and copy driver.bin into the target save folder. Screen settings carry over too. Use Native when changing monitors.
 
 Deck is the default graphics preset. It reduces scenery range, then shadows, then 3D resolution if the frame rate stays below target. Resolution recovers in steps. Fast uses 80% 3D resolution, disables dynamic shadows and reduces view distance. Menus and instruments stay at native resolution. Far prioritizes scenery detail. Use `--fast` for a lower-load launch. Pause lets you change the clock and weather in free roam or adjust sound and radio. D-pad Left or T cycles through Neon FM, Coast FM, Summit FM and Off. The three stations use original synthesized music. To listen to your own music, turn the radio off and play audio in a separate app. Engine and tire sounds stay on.
 

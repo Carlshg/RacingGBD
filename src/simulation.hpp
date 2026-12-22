@@ -1,6 +1,8 @@
 #pragma once
 #include "fleet.hpp"
 #include "map.hpp"
+#include "display.hpp"
+#include <optional>
 struct Input {float throttle=0,brake=0,steer=0;bool hand=false,focus=false;};
 struct Car {
     V p{},v{};
@@ -10,7 +12,52 @@ struct Car {
     bool brakingNow=false;
     float speed()const{return len(v);}
     const Model& model()const{return cars[build[MODEL]];}
-    void place(V pos,float angle){Build b=build;*this={};build=b;p=pos;h=angle;}
+    float lift=0,vertical=0,grade=0,flight=0;
+    int ramp=-1;
+    V base(float offset=0)const{return ground(p,lift+offset);}
+    bool underground()const{return lift<-.2f;}
+    void place(V pos,float angle){
+        Build b=build;*this={};build=b;p=pos;h=angle;
+        if(auto lot=garageFloor(p)){lift=lot->rise(p);grade=lot->grade(p)*cosf(h);}
+    }
+    void elevation(V old,float dt){
+        if(flight>0){
+            flight+=dt;
+            lift+=height(old)-height(p)+vertical*dt-8.8f*dt*dt;
+            vertical-=17.6f*dt;
+            grade=damp(grade,clamp(vertical/std::max(9.f,speed()),-.28f,.25f),5,dt);
+            if(lift<=0){impact=std::min(.53f,fabsf(vertical)*.03f+.2f);lift=flight=vertical=grade=0;}
+            return;
+        }
+        if(auto lot=garageFloor(p)){
+            lift=lot->rise(p);grade=lot->grade(p)*cosf(h);return;
+        }
+        if(ramp<0){
+            for(int i=0;i<stuntCount;i++){
+                auto& s=stunts[i];
+                if(!s.jump)continue;
+                float d=s.length(p),side=s.side(p);
+                if(d<=s.toe||d>s.lip+2||fabsf(side)>7.5f)continue;
+                if(s.length(old)<=s.toe&&fabsf(side)<6.2f){ramp=i;break;}
+                // The high end and flanks are solid from the outside.
+                float back=s.lip+model().length*.44f-d;
+                float edge=6.3f+model().width*.48f-fabsf(side);
+                if(d>s.toe+1&&back>0&&edge>0){
+                    if(back<edge)hit(s.axis(),back);
+                    else hit(right(s.heading)*copysignf(1,side),edge);
+                }
+            }
+        }
+        if(ramp>=0){
+            auto& s=stunts[ramp];
+            float d=s.length(p),speedAlong=dot(v,s.axis());
+            lift=clamp((d-s.toe)/(s.lip-s.toe))*s.rise;
+            grade=dot(fwd(h),s.axis())*.25f;
+            if(d>=s.lip||fabsf(s.side(p))>6.2f){
+                flight=dt;vertical=clamp(speedAlong*.25f,0,16);ramp=-1;
+            }else if(d<s.toe){ramp=-1;lift=grade=0;}
+        }else lift=grade=0;
+    }
     void hit(V normal,float depth){
         p+=normal*depth;
         float closing=-dot(v,normal);
@@ -56,8 +103,17 @@ struct Car {
     bool drifting()const{return fabsf(rearAngle)>.146f&&speed()>7;}
     void drive(const Map& map,Input in,float dt,float realDt,float rain,bool focus,bool driver=true){
         const auto& spec=model();
+        if(flight>0){
+            V previous=p;p+=v*dt;spin+=speed()*dt/.36f;
+            h=wrap(h+in.steer*dt*.29f);roll=damp(roll,in.steer*.08f,5,dt);
+            elevation(previous,dt);if(!flight)collide(map);
+            return;
+        }
         float speedF=dot(v,fwd(h-rearAngle)),absF=fabsf(speedF);
         float off=smooth(.2f,3.8f,map.surface(p).edge);
+        if(driver&&off>0&&(garageFloor(p)||stuntLane(p)))off=0;
+        bool gravel=driver&&off>.1f&&map.trailGap(p)<4.7f;
+        if(gravel)off*=.72f;
         float traction=mix(1.f,spec.offroad,off)*(1-.13f*rain);
         float grip=traction*handling(build);
         float input=clamp(in.steer,-1,1);
@@ -114,7 +170,7 @@ struct Car {
         float drag=.28f+.14f*power*sq(absF/top);
         // Rolling resistance builds progressively on grass, without an
         // instantaneous speed clamp when two wheels cross the verge.
-        float dirtLimit=(100+65*(spec.offroad-.62f))/3.6f;
+        float dirtLimit=((gravel?113:100)+65*(spec.offroad-.62f))/3.6f;
         float resistance=std::max(.1f,power*(1-.94f*sq(dirtLimit/top))-.28f);
         drag+=off*std::min(resistance*sq(absF/dirtLimit),power+12.f);
         if(!drive)drag+=1.35f;
@@ -135,6 +191,7 @@ struct Car {
             p=old;hit(n,.05f);
         }
         collide(map);
+        if(driver)elevation(old,dt);
         slip=fabsf(dot(v,right(h)));
         spin+=dt*speedF/.36f;
         roll=damp(roll,clamp(yawRate*speedF*.0025f,-.08f,.08f),8,dt);
@@ -149,6 +206,7 @@ struct Car {
 // Resolve the minimum overlap of two oriented footprints. Transmit both
 // linear and angular impulses. Every vehicle keeps the result for its next step.
 float bump(Car& a,Car& b){
+    if(a.lift>b.lift+b.model().roof||b.lift>a.lift+a.model().roof)return 0;
     V delta=b.p-a.p;
     float la=a.model().length*.49f,wa=a.model().width*.48f;
     float lb=b.model().length*.49f,wb=b.model().width*.48f;
@@ -218,21 +276,40 @@ struct Bot {
         along=distance;
         if(loop&&along>=path.total-5&&len2(car.p-path.points.back())<sq(10))along=0;
     }
+    void obeyLights(float time){
+        V p=flat(roundf(car.p.x/200)*200,roundf(car.p.z/200)*200);
+        V gap=p-car.p;
+        if(len2(gap)>sq(82)||!intersection(p))return;
+        V f=fwd(car.h);
+        if(fabsf(dot(gap,right(car.h)))>9.6f)return;
+        float room=dot(f,gap)-16-car.model().length*.5f;
+        if(room<-.65f)return; // already inside the crossing
+        Light state=signal(p,fabsf(f.z)>.7f,time);
+        if(state==GO||(state==AMBER&&room<sq(car.speed())/17))return;
+        // Approach at a comfortable deceleration and stop behind the stripe.
+        float free=std::max(0.f,room-.9f);
+        cap=std::min(cap,std::min(free*1.6f,sqrtf(free*11)));
+    }
     void watch(const Car& other,bool racing){
         V gap=other.p-car.p;
-        if(len2(gap)>sq(41))return;
+        if(len2(gap)>sq(racing?41:64))return;
         V front=fwd(car.h);
         float lateral=dot(gap,right(car.h)),ahead=dot(gap,front);
-        if(ahead<0||fabsf(lateral)>2.35f)return;
-        float space=ahead-(other.model().length+car.model().length)*.5f;
+        float alignment=fabsf(dot(front,fwd(other.h)));
+        float sideways=fabsf(dot(front,right(other.h)));
+        float breadth=other.model().width*alignment+other.model().length*sideways;
+        if(ahead<=0||fabsf(lateral)>(racing?2.35f:(breadth+car.model().width)*.5f+.36f))return;
+        float space=ahead-(other.model().length*alignment+other.model().width*sideways+car.model().length)*.5f;
         float lead=std::max(0.f,dot(other.v,front));
         if(racing){
             if(space>1&&space<31&&lead<car.speed()+1){
                 float side=fabsf(lateral)>.42f?copysignf(1,-lateral):copysignf(1,-lane);
                 avoid=side*3.1f;
             }
-        }else if(space<28){
-            cap=std::min(cap,lead+std::max(0.f,(space-3)*1.24f));
+        }else{
+            float gapLeft=std::max(0.f,space-3.1f);
+            float safe=sqrtf(lead*lead+11*gapLeft);
+            cap=std::min(cap,std::min(safe,lead+gapLeft*1.12f));
         }
     }
     // The path feeds steering and pedal targets, never the pose of a racing
@@ -337,11 +414,11 @@ struct Work {
         index++;paid+=amount;via=false;return amount;
     }
 };
-enum Mode {DRIVE,GARAGE,MAP,PAUSE,RESULT,HELP,TITLE};
+enum Mode {DRIVE,GARAGE,MAP,PAUSE,RESULT,HELP,TITLE,DISPLAY};
 struct Finish {
     float age=-1,time=0;
     int race=0,rank=0,payout=0;
-    bool best=false;
+    bool best=false,duel=false;
     int order[opponents]{},gap[opponents]{};
     bool visible()const{return age>=0&&age<11;}
 };
@@ -366,20 +443,49 @@ inline const Stamp stamps[]={
     {"SUNSET BATHS",flat(-1810,550),"A hot spring inn above the river"}
 };
 constexpr int stampCount=sizeof(stamps)/sizeof(stamps[0]);
-V routeTarget(int id){return id<workshopCount?workshops[id].apron():stamps[id-workshopCount].p;}
+static_assert(stampCount==parkingCount+stuntCount);
+V placeTarget(int i){
+    if(i<stampCount)return stamps[i].p;
+    i-=stampCount;
+    if(i<parkingCount)return parking[i].street();
+    return stunts[i-parkingCount].street;
+}
+const char* placeName(int i){
+    if(i<stampCount)return stamps[i].name;
+    i-=stampCount;
+    return i<parkingCount?parking[i].name:stunts[i-parkingCount].name;
+}
+V routeTarget(int id){return id<workshopCount?workshops[id].apron():placeTarget(id-workshopCount);}
+struct Shard {V pos,vel,tint;float life,spin;};
+struct Crate {V center;float age=0;};
+// A challenge borrows a real traffic driver, including its speed and pose.
+// Its route is a randomly sized forward slice of the driver's existing loop.
+struct Encounter {
+    int invite=-1,rival=-1;
+    float cooldown=12,left=0,origin=0;
+    RNG rng{170113};
+    std::optional<Race> route;
+    void dismiss(){
+        invite=-1;left=0;cooldown=rng.range(32,66);
+    }
+};
 enum Activity {ROAM,RACING,WORKING};
 struct Trail {V a,b;float age;};
 struct Game {
     Map map;
     Profile user;
+    Display display;
     string savePath;
     Car car;
     vector<Bot> traffic;
     std::array<Bot,opponents> bots;
     Work job;
+    Encounter encounter;
     Mode mode=DRIVE,back=DRIVE,returnMode=DRIVE;
     Finish finish;
     vector<Prop> cones;
+    vector<Shard> shards;
+    vector<Crate> crates;
     float nextSave=45,saveNotice=0,titleTime=0,runout=0;
     bool saveOK=false,hasProgress=false,saveBlocked=false;
     int titleRow=0;
@@ -397,8 +503,12 @@ struct Game {
     int row=0,menu=0,bay=0,selectedShop=0,tracked=-1;
     bool shopMap=false,places=false,directGarage=false;
     int selectedPlace=0;
+    bool spots=false;
     bool visiting()const{return tracked>=workshopCount;}
-    bool visited(int id)const{return user.resume.stamps&(1<<id);}
+    bool visited(int id)const{
+        return id<stampCount?bool(user.resume.stamps&(1<<id)):
+            id>=stampCount+parkingCount&&bool(user.posters&(1u<<(id-stampCount-parkingCount)));
+    }
     int selectedTarget()const{return places?workshopCount+selectedPlace:selectedShop;}
     Path guidance;
     float routeProgress=0,rerouteDelay=0;
@@ -407,6 +517,12 @@ struct Game {
     int nextTrail=0;
     Game(){
         car.build=user.builds[user.car];car.place(flat(-3,1048),0);
+        for(float side:{-1.f,1.f}){
+            for(auto& site:stunts)for(float distance:{36.f,65.f})
+                crates.push_back({ground(site.at(distance)+right(site.heading)*(side*5.7f),.69f)});
+            for(auto& lot:parking)for(float z:{-15.f,-37.f})
+                for(int n=0;n<3;n++)crates.push_back({ground(lot.center+flat(side*(20+n*1.6f),z),lot.level+.69f)});
+        }
         for(auto& c:cities)for(int z=c.z0;z<=c.z1();z+=200)
             for(int j=0;j<5;j++){
                 V a=flat(c.x0+7,z+32+j*4);
@@ -438,7 +554,7 @@ struct Game {
         if(savePath.empty())return;
         hasProgress=user.load(savePath)||user.load(savePath+".bak");
         if(!hasProgress){
-            if(auto f=fopen(savePath.c_str(),"rb")){
+            if(auto f=openGameFile(savePath)){
                 fclose(f);saveBlocked=true;saveNotice=6;
             }
         }
@@ -452,7 +568,7 @@ struct Game {
         if(savePath.empty())return false;
         auto& r=user.resume;
         r.camera=cam;r.hour=timeOfDay;r.weather=weather;
-        if(activity==ROAM&&mode!=TITLE){
+        if(activity==ROAM&&mode!=TITLE&&!car.flight&&car.ramp<0){
             r.x=car.p.x;r.z=car.p.z;r.h=wrap(car.h);
         }
         saveOK=!saveBlocked&&user.save(savePath);
@@ -467,9 +583,11 @@ struct Game {
         timeOfDay=6.58f;weather=0;updateWeather();
         if(quay){tracked=-1;teleport(flat(-3,1048),0);cam=0;}
     }
-    const Race& race()const{return map.races[event];}
+    bool dueling()const{return encounter.rival>=0;}
+    const Race& race()const{return dueling()?*encounter.route:map.races[event];}
     void message(string s,float duration=2.3f){toast=s;toastLife=duration;}
     void teleport(V pos,float h){
+        if(encounter.invite>=0)encounter.dismiss();
         finish.age=-1;runout=0;car.place(pos,h);lookH=h;orbit=lookUp=0;trafficClock=0;
         if(activity!=RACING)clearTraffic(13);
         for(auto& trail:streaks)trail.age=0;
@@ -486,7 +604,9 @@ struct Game {
         }
     }
     void finishActivity(){
-        if(activity==RACING)clearTraffic(25);
+        if(encounter.invite>=0)encounter.dismiss();
+        if(dueling())releaseRival();
+        else if(activity==RACING)clearTraffic(25);
         finish.age=-1;runout=0;activity=ROAM;timer=countdown=0;mode=DRIVE;toastLife=0;
     }
     int nearestShop()const{
@@ -521,8 +641,8 @@ struct Game {
     void followDirections(float dt){
         bool work=activity==WORKING;
         if(!work&&tracked<0)return;
-        if(!work&&visiting()&&len2(car.p-routeTarget(tracked))<sq(6)){
-            message(stamps[tracked-workshopCount].name);
+        if(!work&&visiting()&&len2(car.p-routeTarget(tracked))<sq(tracked>=workshopCount+stampCount?15:6)){
+            message(placeName(tracked-workshopCount));
             tracked=-1;return;
         }
         if(!work&&!visiting()&&nearbyShop()==tracked&&len2(workshops[tracked].apron()-car.p)<sq(24)){
@@ -578,6 +698,7 @@ struct Game {
     void startJob(){
         int id=user.car;
         if(id<TAXI){message("SELECT A TAXI, BUS OR REFUSE TRUCK");return;}
+        if(encounter.invite>=0)encounter.dismiss();
         save();tracked=-1;activity=WORKING;mode=DRIVE;toastLife=0;timer=0;countdown=0;
         job.begin(id,user.jobs[id-TAXI]);
         finish.age=-1;if(runout>0){runout=0;clearTraffic(45);}
@@ -609,6 +730,81 @@ struct Game {
         if(!job.done()){jobRoute();followDirections(0);}
         save();
     }
+    void considerChallenge(float dt){
+        auto& e=encounter;
+        if(e.invite>=0){
+            const auto& other=traffic[e.invite].car;
+            if((e.left-=dt)<=0||len2(other.p-car.p)>sq(105)||dot(fwd(car.h),fwd(other.h))<.32f)
+                e.dismiss();
+            return;
+        }
+        e.cooldown-=dt;
+        if(e.cooldown>0||car.lift!=0||user.car>=TAXI||tracked>=0||finish.visible()||car.speed()<5||map.surface(car.p).edge>0)return;
+        e.cooldown=e.rng.range(.6f,1.3f);
+        int candidates=0;
+        for(int i:localCars){
+            auto& other=traffic[i].car;
+            if(other.build[MODEL]>=TAXI||dot(fwd(car.h),fwd(other.h))<.91f)continue;
+            V gap=other.p-car.p;
+            float along=dot(gap,fwd(car.h));
+            if(fabsf(dot(gap,right(car.h)))>8||along< -17||along>45)continue;
+            if(!e.rng.pick(++candidates))e.invite=i;
+        }
+        if(e.invite>=0)e.left=9;
+    }
+    void acceptChallenge(){
+        auto& e=encounter;
+        if(e.invite<0||activity!=ROAM)return;
+        auto& b=traffic[e.invite];auto& loop=map.loops[b.road];
+        // Find our nearest point on the same road, including across the loop seam.
+        float best=1e9f,start=0;
+        for(size_t i=1;i<loop.points.size();i++){
+            V a=loop.points[i-1],axis=loop.points[i]-a;
+            if(dot(norm(axis),fwd(car.h))<.25f)continue;
+            float t=clamp(dot(car.p-a,axis)/len2(axis));
+            float d=mix(loop.dist[i-1],loop.dist[i],t);
+            float gap=modulo(b.along-d+loop.total*.5f,loop.total)-loop.total*.5f;
+            float error=len2(car.p-a-axis*t);
+            if(fabsf(gap)<115&&error<best){start=d;best=error;}
+        }
+        if(best>sq(18)){e.dismiss();message("RIVAL LEFT THE ROAD");return;}
+        float end=start+std::min(e.rng.range(780,1850),loop.total*.82f);
+        Line points={loop.atDistance(start)};
+        for(int lap=0;lap<2;lap++)for(size_t i=1;i<loop.points.size();i++){
+            float s=loop.dist[i]+lap*loop.total;
+            if(s>start+.1f&&s<end-.1f)points.push_back(loop.points[i]);
+        }
+        points.push_back(loop.atDistance(modulo(end,loop.total)));
+        save();
+        e.route.emplace("STREET DUEL",SPRINT,points);
+        e.origin=start;e.rival=e.invite;e.invite=-1;
+        b.along=modulo(b.along-start+loop.total*.5f,loop.total)-loop.total*.5f;
+        b.avoid=0;b.stuck=0;b.cap=100;
+        activity=RACING;timer=countdown=0;checkpoint=0;place=b.along>0?2:1;
+        finish.age=-1;tracked=-1;trafficClock=0;
+        message("GO!   /   "+fmt("%.2f KM",race().path.total/1000),1.2f);
+    }
+    void releaseRival(){
+        auto& e=encounter;auto& b=traffic[e.rival];
+        b.along=modulo(e.origin+b.along,map.loops[b.road].total);
+        b.avoid=0;b.cap=100;
+        e.rival=-1;e.route.reset();e.dismiss();trafficClock=0;
+    }
+    void updateDuel(){
+        auto& r=race();auto& b=traffic[encounter.rival];
+        float goal=r.gates[checkpoint];
+        float gap=len(car.p-r.path.atDistance(goal));
+        place=b.along>goal-gap?2:1;
+        if(gap<13.5f)checkpoint++;
+        bool won=checkpoint==int(r.gates.size());
+        if(!won&&b.along<r.path.total)return;
+        earned=won?prize(1,user.difficulty)/3:0;
+        if(won){user.earn(earned);user.duelsWon++;}
+        place=won?1:2;
+        finish={};finish.age=0;finish.time=timer;finish.rank=place;finish.duel=true;finish.payout=earned;
+        activity=ROAM;toastLife=0;
+        releaseRival();save();
+    }
     // Distant traffic advances on a coarse timetable outside the draw range.
     // Nearby cars join the same fixed-step physics and collision pass as racers.
     float trafficClock=0;
@@ -629,6 +825,7 @@ struct Game {
             for(size_t i=0;i<traffic.size();i++){
                 auto& b=traffic[i];
                 auto& path=map.loops[b.road];
+                if(int(i)==encounter.rival){localCars.push_back(int(i));continue;}
                 if(len2(b.car.p-car.p)>sq(350)){
                     b.grid(path,modulo(b.along+b.cruise*.25f,path.total),b.cruise);
                 }
@@ -637,6 +834,13 @@ struct Game {
         }
         for(int i:localCars){
             auto& b=traffic[i];
+            if(i==encounter.rival){
+                b.watch(car,true);
+                for(int j:localCars)if(i!=j)b.watch(traffic[j].car,true);
+                b.drive(map,race().path,dt,rain,user.difficulty);
+                continue;
+            }
+            b.obeyLights(worldTime);
             b.watch(car,false);
             for(int j:localCars)if(i!=j)b.watch(traffic[j].car,false);
             b.drive(map,map.loops[b.road],dt,rain,-1);
@@ -708,6 +912,53 @@ struct Game {
             }
         }
     }
+    void breakPanels(V previous,float dt){
+        for(auto& s:shards){s.pos+=s.vel*dt;s.vel.y-=15*dt;s.vel*=expf(-dt*.56f);s.life-=dt;}
+        shards.erase(std::remove_if(shards.begin(),shards.end(),[](auto& a){return a.life<=0;}),shards.end());
+        V base=car.base(.65f);
+        for(auto& c:crates){
+            V diff=c.center-base;
+            if(c.age>0){
+                c.age+=dt;
+                if(c.age>28&&len2(diff)>sq(90))c.age=0;
+                continue;
+            }
+            if(len2(diff)>sq(8)||fabsf(diff.y)>1.5f||
+               fabsf(dot(diff,fwd(car.h)))>car.model().length*.5f+.69f||
+               fabsf(dot(diff,right(car.h)))>car.model().width*.5f+.69f)continue;
+            c.age=dt;
+            RNG r{unsigned(1+worldTime*300)};
+            for(int j=0;j<12;j++){
+                V kick=fwd(r.range(0,tau))*r.range(1,7)+up*r.range(2,7);
+                shards.push_back({c.center,car.v*r.range(.12f,.51f)+kick,rgb(j%2?0xa35025:0xe6963e),
+                                  r.range(.47f,1.26f),r.range(-13,13)});
+            }
+            car.v*=.975f;
+        }
+        if(activity!=ROAM||car.speed()<3)return;
+        for(int i=0;i<stuntCount;i++){
+            const auto& s=stunts[i];
+            if(user.posters&(1u<<i))continue;
+            float a=s.length(previous)-s.poster,b=s.length(car.p)-s.poster;
+            float front=car.model().length*.47f;
+            if(std::min(a,b)>front||std::max(a,b)<-front||fabsf(s.side(car.p))>6.8f)continue;
+            float y=s.jump?4.1f:.3f;
+            V panel=ground(s.at(s.poster),y);
+            float bottom=car.base().y;
+            if(bottom>panel.y+5.9f||bottom+car.model().roof<panel.y)continue;
+            user.posters|=1u<<i;
+            user.earn(1000);charge=1;
+            RNG rng{unsigned(i*17017+281)};
+            V across=right(s.heading);
+            for(int k=-6;k<=6;k++)for(int j=0;j<6;j++){
+                V pos=panel+across*float(k)+up*(j+.5f);
+                V velocity=car.v*rng.range(.24f,.94f)+up*rng.range(.6f,8)+across*rng.range(-9,9);
+                shards.push_back({pos,velocity,rgb(j%2?(k%3?0xff2856:0xffae22):0x46ffe0),rng.range(.8f,1.9f),rng.range(-11,11)});
+            }
+            message(fmt("POSTER   %d / %d    +1000 YEN",__builtin_popcount(user.posters),stuntCount),3);
+            save();
+        }
+    }
     void touchWorld(float dt){
         if(activity==ROAM)for(int i=0;i<stampCount;i++){
             int flag=1<<i;
@@ -740,6 +991,7 @@ struct Game {
     void tick(float dt,Input in){
         saveNotice-=dt;
         if(mode==TITLE)titleTime+=dt;
+        if(mode==DISPLAY)display.tick(dt);
         if(mode!=DRIVE)return;
         if(finish.visible())finish.age+=dt;
         nextSave-=dt;if(nextSave<=0)save();
@@ -760,9 +1012,12 @@ struct Game {
         timeOfDay=modulo(timeOfDay+step*.041f,24);
         weather=modulo(weather+step,240);
         updateWeather();
+        V previous=car.p;
         car.drive(map,in,step,dt,rain,focus);
+        breakPanels(previous,step);
         touchWorld(step);
-        if(activity==RACING)updateRace(step);
+        if(dueling()){updateTraffic(step);updateDuel();}
+        else if(activity==RACING)updateRace(step);
         else{
             if(runout>0){
                 advanceRivals(step);
@@ -771,6 +1026,7 @@ struct Game {
             }else updateTraffic(step);
             followDirections(step);
             if(activity==WORKING)updateJob(step);
+            else considerChallenge(dt);
         }
         lookH=wrap(lookH+wrap(car.h-car.rearAngle*.69f-lookH)*(1-expf(-dt*(focus?22:12))));
         for(auto& t:streaks)if(t.age>0)t.age-=step;
@@ -779,7 +1035,7 @@ struct Game {
             if(drift>300)message(fmt("BEST DRIFT   %d",int(drift)),1.4f);
         }
         driftLife-=step;
-        if(car.drifting()){
+        if(car.drifting()&&!car.flight&&!car.lift){
             if(driftLife<=0)drift=0;
             driftLife=1.35f;drift+=car.slip*step*8;
             for(float s:{-1.f,1.f}){

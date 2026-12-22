@@ -139,6 +139,8 @@ struct Hud {
             circle(center,r,panel,.75f,72);
             arc(center,r,1.8f,0,tau,white,.38f);
         }
+        for(auto& line:g.map.trails)for(size_t i=1;i<line.size();i++)
+            segment(proj(line[i-1]),proj(line[i]),big?1.85f:3.76f,rgb(0xe4b382),big?.68f:.82f);
         for(auto& s:g.map.segments)segment(proj(s.a),proj(s.b),big?2.45f:5.7f,big?blue:faint,big?1:.75f);
         if((big&&(g.shopMap||g.places))||(!big&&(g.tracked>=0||g.activity==WORKING))){
             const auto& route=big?previewRoute:g.guidance;
@@ -153,24 +155,35 @@ struct Hud {
             for(size_t i=1;i<route.points.size();i++)segment(proj(route.points[i-1]),proj(route.points[i]),big?5:6,mint);
         }
         if(big&&g.places){
-            for(int i=0;i<stampCount;i++){
-                V a=proj(stamps[i].p);
-                V you=proj(g.car.p);
+            for(int j=0;j<stampCount;j++){
+                int i=j+(g.spots?stampCount:0);
+                V a=proj(placeTarget(i)),you=proj(g.car.p);
                 if(len(a-you)<23){
                     a=you+xy(31,0);line(you,a,2,gold);
                 }
                 bool selected=g.selectedPlace==i;
                 float size=selected?16:11;
                 circle(a,size+2,ink);
-                circle(a,size,selected?mint:g.visited(i)?blue:gold);
-                text(a.x,a.y-5,fmt("%d",i+1),10,(selected||!g.visited(i))?ink:white,0,.5f);
+                circle(a,size,selected?mint:g.visited(i)?blue:g.spots&&j<parkingCount?white:gold);
+                text(a.x,a.y-5,fmt("%d",j+1),10,(selected||!g.visited(i))?ink:white,0,.5f);
             }
         }else if(!big&&g.activity==ROAM){
             for(int i=0;i<stampCount;i++){
                 V a=proj(stamps[i].p);
-                if(!(g.user.resume.stamps&(1<<i))&&len(a-center)<r-7){
+                if(!g.visited(i)&&len(a-center)<r-7){
                     circle(a,6.8f,ink);circle(a,5.5f,gold);circle(a,2,ink);
                 }
+            }
+            for(auto& lot:parking){
+                V a=proj(lot.center);
+                if(len(a-center)>r-10)continue;
+                box(a.x-9,a.y-9,18,18,rgb(0x2d69d9));
+                text(a.x,a.y-5,"P",10,white,0,.5f);
+            }
+            for(int i=0;i<stuntCount;i++){
+                V a=proj(stunts[i].at(104));
+                if(len(a-center)>r-10||g.visited(stampCount+parkingCount+i))continue;
+                circle(a,10,ink);arrow(a,stunts[i].heading-angle,.83f,gold);
             }
         }
         if(!g.places&&(big||g.activity==ROAM))for(int i=0;i<workshopCount;i++){
@@ -270,7 +283,7 @@ struct Hud {
         bool race=g.activity==RACING;
         box(30,31,322,95,ink,.9f,14);box(30,31,6,95,race?mint:gold,1,14);
         if(race){
-            title(58,45,fmt("%d / 6",g.place),33,mint);
+            title(58,45,fmt("%d / %d",g.place,g.dueling()?2:6),33,mint);
             text(172,46,g.race().name,12);
             text(172,70,difficulties[g.user.difficulty],10,faint,0,0,1);
             text(54,99,elapsed(g.timer),13);
@@ -359,23 +372,31 @@ struct Hud {
         }
         box(0,0,1280,800,ink,.96f);logo(44,43,1.36f);
         if(g.places){
-            title(117,36,"PLACES",47);
-            text(49,104,fmt("ISLAND STAMPS   %d / %d",g.collected(),stampCount),11,mint,0,0,1.8f);
-            for(int i=0;i<stampCount;i++){
-                bool sel=i==g.selectedPlace;float y=136+i*39;
+            title(117,36,g.spots?"DRIVE SPOTS":"PLACES",43);
+            text(49,104,g.spots?fmt("POSTERS   %d / %d",__builtin_popcount(g.user.posters),stuntCount):
+                 fmt("ISLAND STAMPS   %d / %d",g.collected(),stampCount),11,mint,0,0,1.8f);
+            for(int j=0;j<stampCount;j++){
+                int i=j+(g.spots?stampCount:0);
+                bool sel=i==g.selectedPlace;float y=136+j*39;
                 box(43,y,418,35,sel?mint:panel,1,5);
-                text(62,y+12,fmt("%02d",i+1),11,sel?ink:faint);
-                text(110,y+9,stamps[i].name,17,sel?ink:white,1);
-                text(441,y+12,g.tracked==i+workshopCount?"ROUTE":g.visited(i)?"VISITED":"+700",10,sel?ink:g.visited(i)?faint:gold,0,1);
+                text(62,y+12,fmt("%02d",j+1),11,sel?ink:faint);
+                text(110,y+9,placeName(i),17,sel?ink:white,1);
+                string info=g.visited(i)?(g.spots?"BROKEN":"VISITED"):g.spots?(j<parkingCount?"PARKING":"+1000"):"+700";
+                text(441,y+12,g.tracked==i+workshopCount?"ROUTE":info,10,sel?ink:g.visited(i)?faint:gold,0,1);
             }
             box(43,616,418,104,panel,1,6);
-            text(60,632,stamps[g.selectedPlace].sight,12);
+            if(g.spots){
+                int j=g.selectedPlace-stampCount;
+                if(j<parkingCount)text(60,632,parking[j].level<0?"Descend to the underground car park.":"Climb the ramp to the rooftop deck.",12);
+                else text(60,632,stunts[j-parkingCount].jump?"Hit the jump to smash the poster.":"Drive through the poster on the gravel.",12);
+            }else text(60,632,stamps[g.selectedPlace].sight,12);
             text(60,664,fmt("ROAD DISTANCE   %.2f KM",previewRoute.total/1000),12,mint);
-            text(60,692,"Drive through the gold stamp for yen and Focus.",11,faint);
+            text(60,692,g.spots?"Route ends at the entrance. Drive in from the road.":"Drive through the gold stamp for yen and Focus.",11,faint);
             mapDisplay(g,true);
             keycap(47,753,pad?"A":"ENTER",g.selectedTarget()==g.tracked?"CLEAR ROUTE":"SET ROUTE",mint);
             keycap(301,753,pad?"Y":"J","RACES",gold);
-            keycap(530,753,pad?"B":"ESC","BACK");
+            keycap(530,753,pad?"X":"G",g.spots?"PLACES":"PARKING + JUMPS",mint);
+            keycap(870,753,pad?"B":"ESC","BACK");
             return;
         }
         title(117,36,"GARAGES",47);
@@ -442,9 +463,9 @@ struct Hud {
         title(57,110,"KAZE",99,white);
         title(93,220,"DRIVE",74,pink);
         for(int i=0;i<3;i++)box(63+i*6,229,4,59,pink,.6f+.13f*i,9);
-        const char* names[]={g.hasProgress?"CONTINUE":"START DRIVING","SUNRISE DRIVE","GARAGE","RACE MAP","CONTROLS","QUIT"};
-        for(int i=0;i<6;i++){
-            int y=355+i*49;bool selected=i==g.titleRow;
+        const char* names[]={g.hasProgress?"CONTINUE":"START DRIVING","SUNRISE DRIVE","GARAGE","RACE MAP","CONTROLS","DISPLAY","QUIT"};
+        for(int i=0;i<7;i++){
+            int y=336+i*48;bool selected=i==g.titleRow;
             if(selected){
                 box(48,y,337,43,mint,1,7);
                 text(345,y+12,">",17,ink,1);
@@ -453,7 +474,7 @@ struct Hud {
         }
         keycap(57,706,pad?"A":"ENTER","SELECT",mint);
         keycap(215,706,pad?"D-PAD":"ARROWS","MOVE");
-        text(58,764,"KAZE DRIVE    /    02",10,faint,0,0,1.2f);
+        text(58,764,"KAZE DRIVE    /    03",10,faint,0,0,1.2f);
         box(914,696,326,75,ink,.87f,11);
         text(949,712,"YOUR CAR",10,faint,0,0,1.1f);
         text(945,734,g.car.model().name,20,white,1);
@@ -462,6 +483,17 @@ struct Hud {
     void finishBanner(Game& g){
         auto& f=g.finish;
         float age=f.age;
+        if(f.duel){
+            float x=925+370*(1-smooth(0,.35f,age)+smooth(10.5f,11,age));
+            box(x,112,315,144,ink,.96f,9);
+            title(x+22,130,f.rank==1?"DUEL WON":"DUEL LOST",29,f.rank==1?mint:pink);
+            text(x+21,182,elapsed(f.time),14);
+            text(x+287,180,fmt("+%d YEN",f.payout),16,gold,1,1);
+            text(x+18,222,fmt("WINS   %d",g.user.duelsWon),12,faint);
+            keycap(x+179,215,pad?"B":"ESC","HIDE");
+            box(x,253,315*(1-age/11),3,mint);
+            return;
+        }
         string rank=fmt("%d%s",f.rank,f.rank==1?"ST":f.rank==2?"ND":f.rank==3?"RD":"TH");
         if(age<1.85f){
             float x=640+710*(smooth(1.48f,1.85f,age)-1+smooth(0,.27f,age));
@@ -505,9 +537,9 @@ struct Hud {
         title(119,36,"PAUSED",44);
         text(49,105,fmt("ISLAND STAMPS   %d / %d      BEST DRIFT   %d",g.collected(),stampCount,g.user.resume.driftBest),11,mint);
         const char* choices[]={"RESUME","CONTROLS","GRAPHICS","VOLUME","RADIO","FPS COUNTER","TIME OF DAY","WEATHER",
-                               "ABANDON EVENT","SAVE GAME","SUNRISE HERE","MAIN MENU","SAVE & QUIT"};
-        for(int i=0;i<13;i++){
-            bool sel=g.menu==i;int y=140+42*i;
+                               "ABANDON EVENT","SAVE GAME","SUNRISE HERE","MAIN MENU","DISPLAY","SAVE & QUIT"};
+        for(int i=0;i<14;i++){
+            bool sel=g.menu==i;int y=136+40*i;
             bool disable=(i==8&&g.activity==ROAM)||((i==6||i==7||i==10)&&g.activity!=ROAM);
             V color=disable?blue:sel?ink:white;
             box(45,y,385,37,sel?mint:panel,1,6);
@@ -524,6 +556,34 @@ struct Hud {
         keycap(49,714,pad?"A":"ENTER","SELECT",mint);
         keycap(239,714,pad?"B":"ESC","RESUME");
         text(50,762,pad?"L3   SAVE GAME":"F5   SAVE GAME",10,faint,0,0,.8f);
+    }
+    void display(Game& g){
+        const auto& d=g.display;
+        box(0,0,1280,800,ink,.68f);
+        box(253,164,748,459,ink,.95f,29);
+        logo(314,206,1.31f);title(387,196,"DISPLAY",45);
+        if(d.confirm>0){
+            title(640,312,"KEEP THESE SETTINGS?",38,white,.5f);
+            text(640,390,fmt("Restoring previous display in %d seconds",int(ceilf(d.confirm))),15,gold,0,.5f);
+            box(330,452,605,5,panel);box(330,452,605*d.confirm/12,5,mint);
+            keycap(331,521,pad?"A":"ENTER","KEEP",mint);
+            keycap(631,521,pad?"B":"ESC","RESTORE");
+            return;
+        }
+        const char* labels[]={"SCREEN MODE","RESOLUTION","APPLY"};
+        for(int i=0;i<3;i++){
+            bool sel=i==d.row;float y=285+i*67;
+            box(316,y,638,56,sel?mint:panel,1,6);
+            text(338,y+19,labels[i],17,sel?ink:white,1);
+            string value;
+            if(!i)value=d.edit.windowed?"WINDOWED":"FULLSCREEN";
+            if(i==1)value=d.edit.w?fmt("%d x %d",d.edit.w,d.edit.h):fmt("NATIVE   %d x %d",d.desktop.w,d.desktop.h);
+            if(i<2)text(931,y+19,"<   "+value+"   >",15,sel?ink:white,0,1);
+        }
+        text(325,499,d.failed?"This mode is unavailable. Try a different resolution.":"Apply to preview for 12 seconds. Confirm to save.",13,d.failed?pink:faint);
+        keycap(323,553,pad?"A":"ENTER","SELECT",mint);
+        keycap(551,553,pad?"D-PAD":"ARROWS","CHANGE");
+        keycap(795,553,pad?"B":"ESC","BACK");
     }
     void controls(){
         box(0,0,1280,800,ink,.96f);
@@ -573,13 +633,14 @@ struct Hud {
     void draw(Game& g,Renderer& renderer,float fps){
         pad=g.gamepad;
         if(g.mode==TITLE)mainMenu(g);
+        else if(g.mode==DISPLAY)display(g);
         else if(g.mode==GARAGE)garage(g);
         else if(g.mode==MAP)eventMap(g);
         else if(g.mode==PAUSE)pause(g);
         else if(g.mode==HELP)controls();
         else if(g.mode==RESULT)result(g);
         else{
-            if(g.rain>0)for(int j=0;j<263;j++){
+            if(g.rain>0&&!g.car.underground())for(int j=0;j<263;j++){
                 V a=xy(modulo(499*j+g.worldTime*161,1280),modulo(197*j+g.worldTime*(784+j),800));
                 line(a,a+xy(3,14),1.25f,white,.39f*g.rain);
             }
@@ -597,11 +658,15 @@ struct Hud {
                 int near=g.nearbyRace();
                 if(g.tracked>=0){
                     box(35,151,284,52,ink,.92f,7);
-                    text(53,161,g.visiting()?stamps[g.tracked-workshopCount].name:workshops[g.tracked].name,15,mint,1);
+                    text(53,161,g.visiting()?placeName(g.tracked-workshopCount):workshops[g.tracked].name,15,mint,1);
                     float left=std::max(0.f,g.guidance.total-g.routeProgress);
                     text(52,183,fmt("%s   /   %.2f KM",g.visiting()?"PLACE":"GARAGE",left/1000),10,white,0,0,.6f);
                     V p=g.guidance.atDistance(g.routeProgress+32);
                     arrow(xy(287,177),yaw(p-g.car.p)-g.lookH,1.39f,mint);
+                }else if(auto lot=garageFloor(g.car.p)){
+                    box(35,151,284,44,ink,.88f,7);
+                    text(55,165,lot->name,15,mint,1);
+                    text(292,166,lot->level>0?"P1":"B1",13,white,0,1);
                 }else if(near>=0){
                     box(35,151,275,44,ink,.88f,7);
                     flag(xy(58,173),pink);
@@ -638,6 +703,22 @@ struct Hud {
             text(640,177,g.toast,14,gold,0,.5f);
         }
         if(g.mode==DRIVE&&g.finish.visible())finishBanner(g);
+        if(g.mode==DRIVE&&(g.dueling()||g.encounter.invite>=0)){
+            auto& e=g.encounter;
+            auto& other=g.traffic[g.dueling()?e.rival:e.invite].car;
+            V a=renderer.vp.project(ground(other.p,other.model().roof+1.23f));
+            if(a.z>2&&fabsf(a.x)<.94f&&fabsf(a.y)<.91f)
+                arrow(xy((1+a.x)*640,(1-a.y)*400),pi,1.34f,pink);
+            if(e.invite>=0){
+                box(854,106,389,162,ink,.94f,12);
+                box(865,106,389,5,pink);
+                text(889,128,"STREET DUEL   /   "+string(other.model().name),13,mint,0,0,.7f);
+                title(884,155,"RACE ME?",33);
+                keycap(880,211,pad?"Y":"J","ACCEPT",mint);
+                keycap(1053,211,pad?"B":"N","DECLINE");
+                box(854,265,388*clamp(e.left/9),4,gold);
+            }
+        }
         if(g.saveNotice>0){
             box(532,10,212,29,ink,.91f,5);
             text(640,19,g.saveOK?"GAME SAVED":"SAVE FAILED",11,g.saveOK?mint:pink,0,.5f,1);

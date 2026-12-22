@@ -19,7 +19,10 @@ package: $(GAME)
 	strip build/KazeDrive/$(GAME)
 	tar -czf build/KazeDrive-linux-x86_64.tar.gz -C build KazeDrive
 
+windows:
+	python3 tools/windows.py
+
 clean:
 	rm -f $(GAME)
 	rm -rf build
-.PHONY: clean test package smoke
+.PHONY: clean test package windows smoke

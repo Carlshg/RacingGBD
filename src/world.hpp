@@ -16,6 +16,8 @@ struct World {
     Buffer back,terrain;
     Mesh land,peaks;
     vector<V> blossoms,rotors;
+    struct Emitter {V p,tint;float radius;};
+    vector<Emitter> emitters;
     // Bake world-space light falloff once, after all procedural placement.
     // One texel covers two metres. Alpha contains contact occlusion.
     static constexpr int lightSize=2048;
@@ -72,7 +74,13 @@ struct World {
             peaks.tri(b,c,d,(i>=3||(i==2&&j%3==0)?snow:base)*std::min(tone+.09f,1.f),MOUNTAIN);
         }
         back.upload(peaks);peaks=Mesh();
-        land.quad({-6000,-2,-6000},{-6000,-2,6000},{6000,-2,6000},{6000,-2,-6000},rgb(0x18b6cb),SEA,up);
+        // A continuous sea plane would intersect below-grade parking.
+        auto ocean=[&](float a,float b,float c,float d){
+            land.quad({a,-2,b},{a,-2,d},{c,-2,d},{c,-2,b},rgb(0x18b6cb),SEA,up);
+        };
+        ocean(-6000,-6000,-1980,6000);ocean(1980,-6000,6000,6000);
+        ocean(-1980,-6000,1980,-1980);ocean(-1980,1980,1980,6000);
+        ocean(-1980,290,1980,490);ocean(21,490,815,1230);
         // Insert exact breaks where the terrain meets the harbour.
         vector<int> xs={21,815},zs={290,490,1230};
         for(int i=-1980;i<=1980;i+=12){xs.push_back(i);zs.push_back(i);}
@@ -81,6 +89,10 @@ struct World {
         for(size_t i=1;i<xs.size();i++)for(size_t j=1;j<zs.size();j++){
             V a=vert(xs[i-1],zs[j-1]),b=vert(xs[i-1],zs[j]),c=vert(xs[i],zs[j]),d=vert(xs[i],zs[j-1]);
             if(water((a+c)*.5f))continue;
+            bool excavated=false;
+            for(auto& lot:parking)if(lot.level<0&&fabsf(a.x+6-lot.center.x)<21&&
+                a.z-lot.center.z>=12&&a.z-lot.center.z<=86)excavated=true;
+            if(excavated)continue;
             Mesh& m=chunk((a+c)*.5f).base;
             V grass=mix(rgb(0x75b958),rgb(0xb7d857),.5f+.25f*sinf(a.x*.024f)+.25f*cosf(a.z*.039f));
             m.tri(a,b,d,grass*rng.range(.96f,1.04f),GRASS);
@@ -148,24 +160,21 @@ struct World {
                 }
             }
         }
-        for(auto& c:cities) for(int x=c.x0;x<=c.x1();x+=200)for(int z=c.z0;z<=c.z1();z+=200){
-            V p=flat(x,z);Mesh& m=chunk(p).detail;
-            for(int i=0;i<4;i++){
-                V f=fwd(i*pi*.5f);
-                if(!c.contains(p+f*20))continue;
-                m.m=at(ground(p),i*pi*.5f);
-                for(float a=-6.6;a<7;a+=1.2f)m.quad({a,.077f,-14},{a+.58f,.077f,-14},{a+.58f,.077f,-11},{a,.077f,-11},rgb(0xfff5e1),STRIPE,up);
-                m.box({8.2f,3.8f,-12},{.16f,7.6f,.16f},rgb(0x383c52));
-                m.box({5,7.25f,-12},{6.4f,.12f,.13f},rgb(0x383c52));
-                m.box({2.5f,6.85f,-12},{2.5f,.85f,.35f},rgb(0x1e2339));
-                for(int k=0;k<3;k++)m.box({1.73f+.77f*k,6.85f,-12.2f},{.5f,.5f,.12f},rgb(k==0?0x23ffaf:0x48183b),k==0?NEON:MATTE);
-                m.m={};
-            }
+        for(auto [p,i]:map.signals){
+            Mesh& m=chunk(p).detail;
+            m.m=at(ground(p),i*pi*.5f);
+            for(float a=-6.6;a<7;a+=1.2f)m.quad({a,.077f,-14},{a+.58f,.077f,-14},{a+.58f,.077f,-11},{a,.077f,-11},rgb(0xfff5e1),STRIPE,up);
+            m.box({8.2f,3.8f,-12},{.16f,7.6f,.16f},rgb(0x383c52));
+            m.box({5,7.25f,-12},{6.4f,.12f,.13f},rgb(0x383c52));
+            m.box({2.5f,6.85f,-12},{2.5f,.85f,.35f},rgb(0x1e2339));
+            m.quad({.35f,.078f,-16},{7,.078f,-16},{7,.078f,-15.58f},{.35f,.078f,-15.58f},white,STRIPE,up);
+            m.m={};
         }
     }
     void lamp(V p,float heading){
         pool(p-fwd(heading)*3.9f,16,rgb(0xffcca2)*.91f);
         Mesh& m=chunk(p).detail;m.m=at(ground(p,-.3f),heading);
+        emitters.push_back({m.m({0,8.06f,2.8f}),rgb(0xffcb74),2.88f});
         V pole=rgb(0x444560);
         m.box({0,3.8f,0},{.18f,7.6f,.18f},pole);
         m.beam({0,7.5f,0},{0,8.35f,2.4f},.12f,pole);
@@ -173,6 +182,7 @@ struct World {
         m.box({0,8.18f,2.8f},{.48f,.075f,1.34f},rgb(0xffeaaa),LAMP);m.m={};
     }
     void tree(V p,float size,int kind){
+        if(stuntLane(p,3)||map.trailGap(p)<6.6f)return;
         auto& ch=chunk(p);Mesh& m=ch.base;
         V b=ground(p,-.3f),h=b+up*size;
         V trunk=rgb(0x57393c);
@@ -245,6 +255,7 @@ struct World {
         static const u32 neon[]={0xf1324a,0x128695,0xff5726,0x2457bc,0xd02263,0x553aca};
         V col=rgb(neon[id%6]),wood=rgb(0x432d3a);
         pool(m.m({0,0,z+4}),16,col*.86f+rgb(0xff8353)*.14f);
+        emitters.push_back({m.m({0,3.8f,z+1.49f}),col,3.1f});
         m.box({0,2.1f,z},{w*.95f,3.8f,.3f},old?wood:rgb(0x172648));
         for(int i=-2;i<=2;i++){
             float x=i*w*.176f;
@@ -320,6 +331,7 @@ struct World {
         pool(m.m({0,0,z}),11,rgb(0xffaf68)*.58f,.24f);
     }
     void building(V p,float w,float depth,float h,float rot,int city,bool old=false){
+        if(stuntLane(p,16)||map.trailGap(p)<21)return;
         auto& ch=chunk(p);Mesh& m=ch.base;Mesh& d=ch.detail;
         p=ground(p,-.36f);d.m=m.m=at(p,rot);
         if(fabsf(sinf(rot))>.7f)map.block(p,depth,w);else map.block(p,w,depth);
@@ -388,6 +400,9 @@ struct World {
             auto& c=cities[k];
             for(int x=c.x0;x<c.x1();x+=200)for(int z=c.z0;z<c.z1();z+=200){
                 V mid=flat(x+100,z+100);
+                bool parkingSite=false;
+                for(auto& lot:parking)if(len2(mid-lot.center)<1){parkingBlock(lot);parkingSite=true;}
+                if(parkingSite)continue;
                 V base=ground(mid,-.28f);
                 Mesh& pavement=chunk(mid).base;
                 pavement.box(base,{177,.38f,177},rgb(0xa6a7ad));
@@ -518,6 +533,7 @@ struct World {
             torii(flat(0,z),0,3.62f);
         for(int j=0;j<10;j++){
             V p=flat(820+j*72,-670);
+            if(map.trailGap(p)<12)p.x+=24;
             Mesh& d=chunk(p).base;
             d.tube(ground(p,-1),ground(p,46),2.2f,.81f,white,7);
             d.box(ground(p,46),{2.8f,2.1f,4.7f},white);
@@ -561,6 +577,7 @@ struct World {
             m.tube(p-up*.22f,p,.21f,.134f,rgb(0x232035),6);
             m.tube(p-up*1.18f,p-up*1.06f,.19f,.23f,rgb(0x232035),6);
             pool(p,10,rgb(0xff6a38)*.31f);
+            emitters.push_back({p-up*.54f,rgb(j%4==0?0xffbe55:0xff4324),1.85f});
         }
     }
     void vending(V p,float heading){
@@ -589,7 +606,7 @@ struct World {
         for(int i=0;i<lots;i++){
             V site=start+along*(i*31);
             V pad=site+back*local.range(23,31);
-            if(map.surface(pad,true).edge<13||water(pad))continue;
+            if(stuntLane(pad,19)||map.trailGap(pad)<24||map.surface(pad,true).edge<13||water(pad))continue;
             bool blocked=false;
             for(auto& obj:map.solid[key(pad)])
                 if(fabsf(pad.x-obj.center.x)<12+obj.w&&fabsf(pad.z-obj.center.z)<11+obj.d){blocked=true;break;}
@@ -689,7 +706,7 @@ struct World {
         // Stepped rice plots and ridges in the valley between the city grids.
         for(int x=-974;x<-85;x+=76)for(int z=564;z<1350;z+=62){
             V p=flat(x,z);
-            if(map.surface(p).edge<53)continue;
+            if(stuntLane(p,36)||map.surface(p).edge<53)continue;
             Mesh& m=chunk(p).base;
             auto atPlot=[&](float dx,float dz){return ground(p+flat(dx,dz),-.132f);};
             V field=rgb((x+z)%3?0xa9d933:0x52bf94);
@@ -747,9 +764,12 @@ struct World {
     }
     bool reserved(V p)const;
     void landmarks();
+    void parkingBlock(const Parking& lot);
+    void jumpSites();
+    void wilds();
     void movingLandmarks(Mesh& m,V eye,float time,float viewRange);
     void build(){
-        landscape();asphalt();quay();cityBlocks();countryside();garages();villages();landmarks();uploadLight();
+        landscape();asphalt();quay();cityBlocks();countryside();garages();villages();landmarks();jumpSites();wilds();uploadLight();
         int tris=0;
         for(auto& c:chunks){c.finish();tris+=(c.local.size+c.distant.size)/3;}
         printf("Island: %d triangles in %d sectors\n",tris,chunkCount*chunkCount);
@@ -757,3 +777,5 @@ struct World {
 };
 
 #include "landmarks.hpp"
+#include "parking.hpp"
+#include "wilds.hpp"
