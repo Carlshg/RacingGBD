@@ -163,7 +163,13 @@ struct World {
         for(auto [p,i]:map.signals){
             Mesh& m=chunk(p).detail;
             m.m=at(ground(p),i*pi*.5f);
-            for(float a=-6.6;a<7;a+=1.2f)m.quad({a,.077f,-14},{a+.58f,.077f,-14},{a+.58f,.077f,-11},{a,.077f,-11},rgb(0xfff5e1),STRIPE,up);
+            // A zebra crossing at an event endpoint read like a permanent
+            // finish line. Keep only the lane's stop bar at these junctions.
+            bool eventJunction=false;
+            for(auto& race:map.races)if(len2(p-race.path.points.front())<sq(48)||
+                                        len2(p-race.path.points.back())<sq(48))eventJunction=true;
+            if(!eventJunction)for(float a=-6.6;a<7;a+=1.2f)
+                m.quad({a,.077f,-14},{a+.48f,.077f,-14},{a+.48f,.077f,-11},{a,.077f,-11},rgb(0xc3c2b9),STRIPE,up);
             m.box({8.2f,3.8f,-12},{.16f,7.6f,.16f},rgb(0x383c52));
             m.box({5,7.25f,-12},{6.4f,.12f,.13f},rgb(0x383c52));
             m.box({2.5f,6.85f,-12},{2.5f,.85f,.35f},rgb(0x1e2339));

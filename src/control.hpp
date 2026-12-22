@@ -1,6 +1,6 @@
 #pragma once
 #include "simulation.hpp"
-enum Command {ACCEPT,CANCEL,UP,DOWN,LEFT,RIGHT,GARAGE_KEY,MAP_KEY,JOB_KEY,RESET_KEY,CAMERA_KEY,MENU_KEY,GUIDE_KEY,SAVE_KEY,RADIO_KEY};
+enum Command {ACCEPT,CANCEL,UP,DOWN,LEFT,RIGHT,GARAGE_KEY,MAP_KEY,JOB_KEY,RESET_KEY,CAMERA_KEY,MENU_KEY,GUIDE_KEY,SAVE_KEY,RADIO_KEY,PREVIOUS_TAB,NEXT_TAB};
 void command(Game& g,Command key){
     auto& user=g.user;
     int x=(key==RIGHT)-(key==LEFT),y=(key==DOWN)-(key==UP);
@@ -19,9 +19,9 @@ void command(Game& g,Command key){
             case 0:g.mode=DRIVE;break;
             case 1:g.sunrise();g.mode=DRIVE;break;
             case 2:g.enterShop(g.nearestShop(),true);break;
-            case 3:g.places=g.directGarage=g.shopMap=false;g.mode=MAP;break;
+            case 3:g.openMap();break;
             case 4:g.mode=HELP;g.back=TITLE;break;
-            case 5:g.display.begin();g.back=TITLE;g.mode=DISPLAY;break;
+            case 5:g.settings();break;
             case 6:g.quit=true;break;
             }
         }
@@ -43,21 +43,17 @@ void command(Game& g,Command key){
         if(key==GUIDE_KEY){g.mode=HELP;g.back=DRIVE;}
         if(key==RESET_KEY&&g.countdown<=0)g.reset();
         if(key==CAMERA_KEY)g.cam=cycle(g.cam+1,3);
-        if(key==GARAGE_KEY||key==MAP_KEY||key==JOB_KEY){
+        if(g.activity==ROAM&&(key==GARAGE_KEY||confirm)&&g.nearbyRace()>=0){
+            g.prepareRace(g.nearbyRace());return;
+        }
+        if(key==MAP_KEY){g.toastLife=0;g.openMap();return;}
+        if(key==GARAGE_KEY||key==JOB_KEY){
             if(g.activity!=ROAM){g.message("PAUSE TO ABANDON THE CURRENT EVENT");return;}
             g.toastLife=0;
             if(key==GARAGE_KEY){
                 int nearby=g.nearbyShop();
                 if(nearby>=0)g.enterShop(nearby);
-                else{
-                    g.places=false;g.directGarage=g.shopMap=true;g.mode=MAP;
-                    g.selectedShop=g.tracked>=0&&!g.visiting()?g.tracked:g.nearestShop();
-                }
-            }
-            if(key==MAP_KEY){
-                g.places=g.directGarage=g.shopMap=false;int near=g.nearbyRace();
-                if(near>=0)g.event=near;
-                g.mode=MAP;
+                else g.openMap(true);
             }
             if(key==JOB_KEY)g.startJob();
         }
@@ -85,38 +81,63 @@ void command(Game& g,Command key){
         }
         break;
     }
-    case MAP:
+    case MAP:{
+        auto& a=g.atlas;
         if(back||key==MAP_KEY||(g.directGarage&&key==GARAGE_KEY)){
-            g.mode=g.returnMode;g.places=g.directGarage=g.shopMap=false;break;
+            g.mode=g.returnMode;break;
         }
-        if(!g.shopMap&&key==JOB_KEY){
-            g.places=!g.places;
-            if(g.visiting())g.selectedPlace=g.tracked-workshopCount;
-            g.spots=g.selectedPlace>=stampCount;
-            break;
-        }
-        if(g.places){
-            if(key==GARAGE_KEY){g.spots=!g.spots;g.selectedPlace=g.spots?stampCount:0;}
-            g.selectedPlace=cycle((g.selectedPlace%stampCount)+y,stampCount)+(g.spots?stampCount:0);
-            if(confirm)g.navigate(g.selectedTarget()==g.tracked?-1:g.selectedTarget());
-            break;
-        }
+        if(x||y)a.stepTo(g.map,xy(x,y));
+        if(key==NEXT_TAB||key==PREVIOUS_TAB)a.magnify(g.map,key==NEXT_TAB?1:-1);
+        if(key==RESET_KEY||key==SAVE_KEY)a.open(g.map,g.car.p,-1);
         if(key==GARAGE_KEY){
-            g.shopMap=!g.shopMap;
-            g.selectedShop=g.tracked>=0&&!g.visiting()?g.tracked:g.nearestShop();
+            int next=a.selected>=parkFirst&&a.selected<stuntFirst?cycle(a.selected-parkFirst+1,parkingCount):0;
+            a.point(g.map,parkFirst+next);
+        }
+        if(g.activity!=ROAM){
+            if(confirm)g.mode=DRIVE;
             break;
         }
-        if(g.shopMap){
-            g.selectedShop=cycle(g.selectedShop+y,workshopCount);
-            if(confirm)g.navigate(g.selectedShop==g.tracked?-1:g.selectedShop);
-            if(key==JOB_KEY)g.enterShop(g.selectedShop);
-            break;
+        if(confirm)g.routePin();
+        if(key==JOB_KEY&&g.tracked>=0&&(a.selected<0||(a.selected>=stampFirst&&a.selected<raceFirst))){
+            g.navigate(-1);break;
         }
-        g.event=cycle(g.event+y,raceCount);
-        user.difficulty=cycle(user.difficulty+x,3);
-        if(x)g.save();
+        if(key==JOB_KEY&&a.selected>=0){
+            if(a.selected<stampFirst){g.returnMode=DRIVE;g.enterShop(a.selected);}
+            else if(a.selected>=raceFirst)g.prepareRace(a.selected-raceFirst);
+        }
+        break;
+    }
+    case EVENT:
+        if(back){g.mode=g.back;break;}
+        if(x||y){user.difficulty=cycle(user.difficulty+x+y,3);g.save();}
         if(confirm)g.startRace();
         break;
+    case SETTINGS:{
+        auto& page=g.options;
+        if(back){g.mode=g.optionsBack;g.save();break;}
+        if(key==PREVIOUS_TAB||key==NEXT_TAB){page.tab(key==NEXT_TAB?1:-1);break;}
+        page.row=cycle(page.row+y,page.rows());
+        if(!x&&!confirm)break;
+        int step=x?x:1;
+        if(!page.page)user.adjustGraphics(page.row,step);
+        else if(page.page==1){
+            switch(page.row){
+                case 0:if(confirm){g.display.begin();g.back=SETTINGS;g.mode=DISPLAY;}break;
+                case 1:user.fov=cycle(user.fov+step,5);break;
+                case 2:user.shake=!user.shake;break;
+                case 3:user.showFPS=!user.showFPS;break;
+            }
+        }else{
+            switch(page.row){
+                case 0:user.volume=cycle(user.volume+step,11);break;
+                case 1:user.music=cycle(user.music+step,4);break;
+                case 2:if(g.activity==ROAM)user.difficulty=cycle(user.difficulty+step,3);break;
+                case 3:user.sensitivity=cycle(user.sensitivity+step,5);break;
+                case 4:if(confirm){g.back=SETTINGS;g.mode=HELP;}break;
+            }
+        }
+        break;
+    }
     case PAUSE:
         if(back){g.mode=DRIVE;break;}
         g.menu=cycle(g.menu+y,14);
@@ -127,7 +148,7 @@ void command(Game& g,Command key){
             switch(g.menu){
             case 0:if(confirm)g.mode=DRIVE;break;
             case 1:if(confirm){g.mode=HELP;g.back=PAUSE;}break;
-            case 2:user.quality=cycle(user.quality+step,3);break;
+            case 2:if(confirm){g.settings();return;}user.adjustGraphics(0,step);break;
             case 3:user.volume=cycle(user.volume+step,11);break;
             case 4:user.music=cycle(user.music+step,4);break;
             case 5:user.showFPS=!user.showFPS;break;
@@ -173,10 +194,10 @@ enum Scan {A=4,C=6,D=7,E=8,G=10,I=12,J=13,K=14,M=16,N=17,Q=20,R=21,S=22,W=26,ENT
            SPACE=44,F1=58,F5=62,F11=68,T=23,AR=79,AL=80,AD=81,AU=82,LSHIFT=225,RSHIFT=229};
 struct Controls {
     SDL_GameController* pad=nullptr;
-    SDL_Window* window;
+    SDL_Window* window=nullptr;
     u32 held=0;
     int padID=-1,stickDir=0;
-    bool blockHand=false,tapHand=false;
+    bool blockHand=false,tapHand=false,usingMouse=false,showMouse=false;
     float repeat=0;
 
     float look=0,pitch=0;
@@ -193,6 +214,10 @@ struct Controls {
         static const std::pair<int,Command> keys[]={
             {ESC,MENU_KEY},{N,CANCEL},{ENTER,ACCEPT},{AU,UP},{AD,DOWN},{AR,RIGHT},{AL,LEFT},
             {F5,SAVE_KEY},{T,RADIO_KEY},{G,GARAGE_KEY},{M,MAP_KEY},{J,JOB_KEY},{C,CAMERA_KEY},{R,RESET_KEY},{F1,GUIDE_KEY}};
+        if(g.mode==MAP||g.mode==SETTINGS){
+            if(code==Q||code==45){command(g,PREVIOUS_TAB);return;}
+            if(code==E||code==46){command(g,NEXT_TAB);return;}
+        }
         if(code==SPACE&&g.mode==DRIVE)tapHand=true;
         if(code==F11&&g.mode!=DISPLAY){
             auto& d=g.display;d.begin();d.change(1);
@@ -225,12 +250,15 @@ struct Controls {
             if(g.mode==DRIVE){tapHand=true;return;}
             blockHand=true;
         }
+        if((code==9||code==10)&&(g.mode==MAP||g.mode==SETTINGS)){
+            command(g,code==9?PREVIOUS_TAB:NEXT_TAB);return;
+        }
         if(code==5||code==10)return;
         if(code==13&&g.mode==DRIVE){command(g,RADIO_KEY);return;}
         command(g,bindings[code]);
     }
     void stick(Game& g,float x,float y,float dt){
-        if(g.mode==DRIVE){stickDir=0;return;}
+        if(g.mode==DRIVE||g.mode==MAP){stickDir=0;return;}
         float extent=std::max(fabsf(x),fabsf(y));
         if(extent<.29f){stickDir=0;return;}
         if(extent<.61f)return;
@@ -241,10 +269,42 @@ struct Controls {
             stickDir=direction;
         }
     }
+    static V uiCoordinates(int x,int y,int w,int h){
+        float unit=std::max(.001f,std::min(w/1280.f,h/800.f));
+        return xy(640+(x-w*.5f)/unit,400+(y-h*.5f)/unit);
+    }
+    void mouse(Game& g,const SDL_Event& evt){
+        int w=1280,h=800;
+        if(window)SDL_GetWindowSize(window,&w,&h);
+        auto& map=g.atlas;
+        if(evt.type==0x403){
+            int delta=evt.wheel.y*(evt.wheel.direction==1?-1:1);
+            if(delta)map.magnify(g.map,delta>0?1:-1);
+            return;
+        }
+        bool motion=evt.type==0x400;
+        V p=motion?uiCoordinates(evt.motion.x,evt.motion.y,w,h):uiCoordinates(evt.mouse.x,evt.mouse.y,w,h);
+        if(!motion&&evt.mouse.button==3){command(g,CANCEL);return;}
+        if(!motion&&evt.mouse.button==1&&p.x>=42&&p.x<=390){
+            if(p.y>=373&&p.y<=409)command(g,ACCEPT);
+            if(p.y>=414&&p.y<=454)command(g,JOB_KEY);
+            return;
+        }
+        if(!map.visible(p))return;
+        if(motion&&(evt.motion.state&2)){
+            V delta=uiCoordinates(0,0,w,h)-uiCoordinates(evt.motion.dx,evt.motion.dy,w,h);
+            map.pan(g.map,delta);
+        }
+        map.pick(p);
+        if(!motion&&evt.mouse.button==1)command(g,ACCEPT);
+    }
     Input read(Game& g,float dt){
         SDL_Event evt{};
         while(SDL_PollEvent(&evt)){
             if(evt.type==0x100)g.quit=true;
+            if(g.mode==MAP&&(evt.type==0x400||evt.type==0x401||evt.type==0x403)){
+                g.gamepad=false;usingMouse=true;mouse(g,evt);continue;
+            }
             if(evt.type==0x200&&evt.window.event==13&&g.mode==DRIVE){g.mode=PAUSE;g.menu=0;}
             if(evt.type==0x653||evt.type==0x654){
                 bool connected=pad!=nullptr;
@@ -254,7 +314,7 @@ struct Controls {
             if((evt.type==0x651||evt.type==0x652)&&evt.button.which==padID)
                 button(g,evt.button.button,evt.type==0x651);
             if(evt.type==0x300&&!evt.key.repeat){
-                g.gamepad=false;keyboard(g,evt.key.scancode);
+                g.gamepad=false;usingMouse=false;keyboard(g,evt.key.scancode);
             }
         }
         for(int i=0;pad&&i<15;i++)button(g,i,SDL_GameControllerGetButton(pad,i)!=0);
@@ -263,11 +323,21 @@ struct Controls {
         if(held||axis(5)>0||axis(4)>0||fabsf(steering)>.12f||fabsf(axis(1))>.12f)g.gamepad=true;
         if(k[A]||k[D]||k[AL]||k[AR]||k[S]||k[W])g.gamepad=false;
         stick(g,steering,axis(1),dt);
+        if(g.mode==MAP){
+            V delta=xy(steering+k[D]-k[A],axis(1)+k[S]-k[W]);
+            float n=len(delta);
+            if(n>.01f)g.atlas.move(g.map,norm(delta)*(dt*clamp(n)*((k[LSHIFT]||k[RSHIFT])?490:252)));
+            if(fabsf(axis(2))+fabsf(axis(3))>.01f)g.atlas.pan(g.map,xy(axis(2),axis(3))*dt*410);
+        }
         look=clamp(axis(2)+k[E]-k[Q],-1,1);
         pitch=clamp(k[I]-k[K]-axis(3),-1,1);
+        if(g.gamepad)usingMouse=false;
+        bool wantMouse=g.mode==MAP&&usingMouse;
+        if(wantMouse!=showMouse){SDL_ShowCursor(wantMouse);showMouse=wantMouse;}
         bool hand=k[SPACE]||tapHand||((held&1)&&!blockHand);
         // A gentle center gives precise corrections without sacrificing full lock.
-        steering*=.72f+.28f*fabsf(steering);
+        float curve=.72f+.12f*(g.user.sensitivity-2);
+        steering*=curve+(1-curve)*fabsf(steering);
         return {std::max(axis(5),float(k[W]||k[AU])),std::max(axis(4),float(k[S]||k[AD])),
                clamp(steering+(k[D]||k[AR])-(k[A]||k[AL]),-1,1),hand,
                bool(k[LSHIFT]||k[RSHIFT]||(held&(1<<10)))};

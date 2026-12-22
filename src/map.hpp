@@ -115,7 +115,7 @@ struct Race {
 };
 struct Road {Line pts;float width;};
 struct Segment {V a,b;float half;};
-struct Obstacle {V center;float w,d;};
+struct Obstacle {V center;float w,d;int deck=0;};
 struct Surface {float distance=1e5f,edge=1e5f;V center{},dir{};};
 constexpr int gridSize=40;
 int cell(float x){return std::clamp(int((x+2200)/110),0,gridSize-1);}
@@ -145,10 +145,10 @@ struct Map {
         for(int z=cell(low.z);z<=cell(high.z);z++)
             for(int x=cell(low.x);x<=cell(high.x);x++)fn(z*gridSize+x);
     }
-    void block(V p,float w,float d){
+    void block(V p,float w,float d,int deck=0){
         p.y=0;
         V pad=flat(w*.5f+4,d*.5f+4);
-        cells(p-pad,p+pad,[&](int i){solid[i].push_back({p,w*.5f,d*.5f});});
+        cells(p-pad,p+pad,[&](int i){solid[i].push_back({p,w*.5f,d*.5f,deck});});
     }
     void road(Line points,float width=15){
         roads.push_back({points,width});

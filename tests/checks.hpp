@@ -59,13 +59,13 @@ void exploreChecks(){
     g.mode=TITLE;g.titleRow=2;command(g,ACCEPT);assert(g.mode==GARAGE);
     command(g,CANCEL);assert(g.mode==TITLE&&len2(g.car.p-flat(-4,220))==0);
     g.titleRow=0;command(g,ACCEPT);
-    command(g,GARAGE_KEY);assert(g.mode==MAP&&g.shopMap);
+    command(g,GARAGE_KEY);assert(g.mode==MAP&&g.atlas.selected==g.nearestShop());
     command(g,GARAGE_KEY);assert(g.mode==DRIVE);
     int balance=g.user.wallet;
     for(int i=0;i<stampCount;i++){
-        command(g,MAP_KEY);command(g,JOB_KEY);
-        assert(g.mode==MAP&&g.places);
-        if(i)command(g,DOWN);
+        command(g,MAP_KEY);
+        assert(g.mode==MAP);
+        g.atlas.point(g.map,stampFirst+i);
         V from=g.car.p;
         command(g,ACCEPT);
         assert(g.mode==DRIVE&&g.visiting()&&len2(g.car.p-from)==0);
@@ -161,10 +161,46 @@ void revisedChecks(){
     assert(legacy.load(g.savePath)&&legacy.wallet==paid&&legacy.resume.stamps==g.user.resume.stamps);
     assert(!legacy.posters&&!legacy.windowed&&!legacy.duelsWon);
     legacy.posters=0x9a;legacy.duelsWon=2;legacy.displayWidth=1920;legacy.displayHeight=1080;
+    original=fopen(g.savePath.c_str(),"wb");assert(original);
+    fwrite("KZ03",1,4,original);fwrite(&legacy,816,1,original);fclose(original);
+    Profile v3;assert(v3.load(g.savePath)&&v3.posters==0x9a&&v3.displayWidth==1920&&v3.savedDeck==1);
+    legacy.adjustGraphics(1+SHADOWS,1);legacy.savedDeck=3;
     assert(legacy.save(g.savePath));
     Profile current;assert(current.load(g.savePath)&&current.posters==0x9a&&current.duelsWon==2);
     assert(current.displayWidth==1920&&current.displayHeight==1080);
+    assert(current.quality==CUSTOM&&current.graphics()[SHADOWS]==3&&current.savedDeck==3);
     remove(g.savePath.c_str());remove((g.savePath+".bak").c_str());
+}
+
+// Drive a single continuous route using steering and pedals. The driver
+// must leave the road, find both side ramps, turn on the third floor and
+// reach the exit again without resets or changes to its position.
+void throughParking(Game& g,const Parking& lot){
+    auto p=flat;
+    Path path;
+    auto line=curve({p(0,100),p(0,51),p(0,32),p(3,23),p(12,19),p(37,19),p(53,19),
+                     p(62,15),p(64,6),p(64,-21),p(64,-46),p(62,-55),p(54,-59),
+                     p(34,-58),p(0,-58),p(-34,-58),p(-54,-59),p(-62,-55),p(-64,-46),
+                     p(-64,-20),p(-64,6),p(-61,15),p(-51,20),p(-30,20),p(-9,20),
+                     p(2,17),p(6,7),p(6,-32),p(6,-47),p(5,-54),p(0,-57),p(-5,-54),
+                     p(-6,-47),p(-6,-30),p(-6,6),p(-10,16),p(-20,20),p(-51,20),
+                     p(-61,15),p(-64,6),p(-64,-20),p(-64,-46),p(-62,-55),p(-54,-59),
+                     p(-34,-58),p(0,-58),p(34,-58),p(54,-59),p(62,-55),p(64,-46),
+                     p(64,-21),p(64,6),p(62,15),p(53,19),p(37,19),p(12,19),p(3,23),
+                     p(0,32),p(0,51),p(0,100)});
+    for(V point:line)path.add(lot.center+point);
+    g.teleport(lot.street(),0);
+    float d=0;bool top=false;
+    for(int tick=0;tick<120*160&&d<path.total-4;tick++){
+        auto& car=g.car;
+        while(d<path.total-1&&len2(car.p-path.atDistance(d+1))<len2(car.p-path.atDistance(d)))d++;
+        float a=wrap(yaw(path.atDistance(d+5)-car.p)-car.h);
+        float speed=car.speed();
+        g.tick(1.f/120,{clamp(7-speed),clamp(speed-7),clamp(a*3.1f,-1,1)});
+        top|=car.deck==3&&!car.link;
+    }
+    if(!top||d<path.total-5)fprintf(stderr,"Parking test at %s failed %.1f/%.1f, %f %f, tier %d\n",lot.name,d,path.total,g.car.p.x-lot.center.x,g.car.p.z-lot.center.z,g.car.deck);
+    assert(top&&d>path.total-5&&fabsf(g.car.lift)<.1f);
 }
 
 void playSpaceChecks(const Map* scenery=nullptr){
@@ -186,6 +222,7 @@ void playSpaceChecks(const Map* scenery=nullptr){
         }
     }
     for(auto& lot:parking){
+        throughParking(g,lot);
         g.teleport(lot.street(),0);
         // Enter from the actual street, cross the deck, and reverse onto the road.
         for(int i=0;i<2000&&g.car.p.z>lot.center.z-21;i++)
@@ -193,6 +230,21 @@ void playSpaceChecks(const Map* scenery=nullptr){
         assert(fabsf(g.car.lift-lot.level)<.02f&&g.car.p.z<lot.center.z-20);
         for(int i=0;i<2800&&g.car.p.z<lot.center.z+99;i++)g.tick(1.f/120,{0,1});
         assert(fabsf(g.car.lift)<.01f&&g.car.p.z>lot.center.z+98);
+        for(int lane=1;lane<=2;lane++){
+            float direction=lane==1?-1:1;
+            V approach=lot.center+flat(lot.lane(lane),lot.start(lane)-direction*10);
+            g.teleport(approach,lane==1?0:pi,lane);
+            bool sloped=false;
+            for(int i=0;i<1700&&lot.t(lane,g.car.p.z-lot.center.z)<1.17f;i++){
+                g.tick(1.f/120,{g.car.speed()<11?1.f:0.f});
+                sloped|=g.car.link==lane&&fabsf(g.car.grade)>.1f;
+            }
+            assert(sloped&&g.car.deck==lane+1&&!g.car.link&&fabsf(g.car.lift-lot.level*(lane+1))<.02f);
+            g.car.v={};
+            for(int i=0;i<2100&&lot.t(lane,g.car.p.z-lot.center.z)>-.13f;i++)
+                g.tick(1.f/120,{0,g.car.speed()<10?1.f:0.f});
+            assert(g.car.deck==lane&&!g.car.link&&fabsf(g.car.lift-lot.level*lane)<.02f);
+        }
     }
     int start=g.user.wallet;
     g.teleport(stunts[0].at(31)+flat(5.7f,0),0);
@@ -220,19 +272,33 @@ void playSpaceChecks(const Map* scenery=nullptr){
         for(int t=0;t<1100&&s.length(g.car.p)<140;t++)g.tick(1.f/120,{1});
         assert(g.user.wallet==start+(i+1)*1000);
     }
-    puts("PASS: six open gravel routes, four parking decks, crates, six launches and landings, eight poster runs, no double payments.");
+    puts("PASS: six open gravel routes, twelve parking floors and both directions on every ramp, crates, six jumps and eight posters.");
 }
 
 void cityChecks(){
     Game g;
     g.traffic.clear();g.localCars.clear();
+    g.savePath="build/check-parking.bin";
+    for(auto& lot:parking)for(int lane=1;lane<=2;lane++){
+        g.teleport(lot.center+flat(lot.lane(lane),-18),lane==1?0:pi,lane,lane);
+        V p=g.car.base();assert(g.save());
+        g.teleport({},0);g.loadProfile();
+        assert(g.car.link==lane&&len2(p-g.car.base())<.01f);
+    }
+    remove(g.savePath.c_str());remove((g.savePath+".bak").c_str());g.savePath.clear();
     g.display.begin();
     g.display.change(1);g.display.preview();assert(g.display.confirm>0);
     g.display.tick(13);assert(g.display.confirm<=0&&!g.display.current.windowed);
-    g.mode=TITLE;g.titleRow=5;command(g,ACCEPT);assert(g.mode==DISPLAY);
+    g.mode=TITLE;g.titleRow=5;command(g,ACCEPT);assert(g.mode==SETTINGS);
+    command(g,RIGHT);command(g,RIGHT);assert(g.user.quality==ULTRA);
+    command(g,DOWN);command(g,LEFT);assert(g.user.quality==CUSTOM&&g.user.graphics()[SCALE]==3);
+    command(g,UP);command(g,LEFT);assert(g.user.quality==ULTRA&&g.user.graphics()[SCALE]==4);
+    command(g,RIGHT);assert(g.user.graphics()[SCALE]==3);
+    command(g,NEXT_TAB);command(g,ACCEPT);assert(g.mode==DISPLAY);
     command(g,RIGHT);command(g,DOWN);command(g,RIGHT);command(g,DOWN);command(g,ACCEPT);
     assert(g.display.confirm>0);command(g,ACCEPT);
-    assert(g.mode==TITLE&&g.user.windowed&&g.user.displayWidth);
+    assert(g.mode==SETTINGS&&g.user.windowed&&g.user.displayWidth);
+    command(g,CANCEL);assert(g.mode==TITLE);
     g.mode=DRIVE;
     for(int t=0;t<280;t++){
         Light a=signal({},true,t*.1f),b=signal({},false,t*.1f);
@@ -284,8 +350,56 @@ void cityChecks(){
     puts("PASS: screen mode confirmation and rollback, red/green traffic queues, stopped player, decline, rolling duel and both outcomes.");
 }
 
+void mapChecks(){
+    Game g;Controls c{};
+    command(g,MAP_KEY);
+    auto& a=g.atlas;
+    for(int id=0;id<pinCount;id++){
+        assert(a.visible(a.pins[id],14));
+        for(int j=0;j<id;j++)assert(len(a.pins[id]-a.pins[j])>29);
+        a.pick(a.pins[id]);assert(a.selected==id);
+        command(g,NEXT_TAB);assert(a.selected==id&&a.zoom==1);
+        command(g,PREVIOUS_TAB);assert(a.selected==id&&a.zoom==0);
+    }
+    V p=Controls::uiCoordinates(960,540,1920,1080);
+    assert(len(p-xy(640,400))<.1f);
+    SDL_Event e{};e.type=0x401;e.mouse.button=1;
+    e.mouse.x=int(a.pins[parkFirst].x);e.mouse.y=int(a.pins[parkFirst].y);
+    c.mouse(g,e);assert(g.mode==DRIVE&&g.tracked==parkFirst);
+    command(g,MAP_KEY);command(g,GARAGE_KEY);assert(a.selected==parkFirst+1);
+    command(g,ACCEPT);assert(g.tracked==parkFirst+1);
+    command(g,MAP_KEY);a.pick(xy(840,375));assert(a.selected<0);
+    command(g,ACCEPT);assert(g.tracked==waypointId&&g.map.surface(g.waypoint).edge<0);
+    for(int i=0;i<raceCount;i++){
+        command(g,MAP_KEY);a.point(g.map,raceFirst+i);
+        V start=g.map.races[i].path.points.front();
+        V was=g.car.p;
+        command(g,ACCEPT);
+        assert(g.activity==ROAM&&g.tracked==raceFirst+i&&!g.finishGate()&&len2(g.car.p-was)==0);
+        assert(len2(g.guidance.points.back()-start)<.1f);
+        g.teleport(start,0);g.followDirections(.1f);assert(g.nearbyRace()==i&&g.tracked==-1);
+        command(g,GARAGE_KEY);assert(g.mode==EVENT&&g.activity==ROAM&&g.event==i&&!g.liveGate());
+        command(g,CANCEL);assert(g.mode==DRIVE&&!g.liveGate());
+        command(g,GARAGE_KEY);command(g,ACCEPT);assert(g.activity==RACING&&!g.liveGate());
+        g.countdown=0;assert(g.liveGate()&&!g.finishGate());
+        g.checkpoint=int(g.race().gates.size())-1;assert(g.finishGate());
+        g.finishActivity();assert(!g.liveGate()&&!g.finishGate());
+        g.teleport(g.race().path.points.back(),0);assert(!g.finishGate());
+    }
+    command(g,MAP_KEY);a.point(g.map,raceFirst);command(g,JOB_KEY);
+    assert(g.mode==EVENT&&!g.liveGate());command(g,CANCEL);assert(g.mode==MAP);
+    command(g,JOB_KEY);command(g,ACCEPT);assert(g.activity==RACING);
+    command(g,MAP_KEY);assert(g.mode==MAP&&!g.liveGate());
+    a.point(g.map,0);command(g,JOB_KEY);assert(g.activity==RACING&&g.mode==MAP);
+    command(g,ACCEPT);assert(g.mode==DRIVE&&g.activity==RACING&&g.event==0);
+    g.finishActivity();g.car.build=stock(BUS);g.user.car=BUS;
+    g.startJob();V stop=g.destination();command(g,MAP_KEY);assert(g.mode==MAP);
+    command(g,ACCEPT);assert(g.mode==DRIVE&&g.activity==WORKING&&len2(stop-g.destination())==0);
+    puts("PASS: cursor, 39 pins, zoom, road waypoint, all drive-up race starts, cancel and finish visibility.");
+}
+
 void checks(){
-    cityChecks();playSpaceChecks();
+    mapChecks();cityChecks();playSpaceChecks();
     exploreChecks();
     revisedChecks();
     driveRoutes();
@@ -302,12 +416,12 @@ void checks(){
             assert(len(path.points.back()-workshops[b].apron())<.1f);
             for(float d=0;d<path.total-14;d+=4)assert(g.map.surface(path.atDistance(d)).edge<.1f);
         }
-        command(g,MAP_KEY);command(g,GARAGE_KEY);command(g,DOWN);
+        command(g,MAP_KEY);
         int target=(a+1)%workshopCount;
-        assert(g.shopMap&&g.selectedShop==target);
+        g.atlas.point(g.map,target);assert(g.atlas.selected==target);
         command(g,ACCEPT);assert(g.mode==DRIVE&&g.tracked==target);
         g.teleport(workshops[target].apron(),0);g.followDirections(.1f);assert(g.tracked==-1);
-        command(g,MAP_KEY);command(g,GARAGE_KEY);command(g,UP);command(g,JOB_KEY);
+        command(g,MAP_KEY);g.atlas.point(g.map,a);command(g,JOB_KEY);
         assert(g.mode==GARAGE&&g.bay==a&&len(g.car.p-workshops[a].apron())<1);
         command(g,CANCEL);
     }

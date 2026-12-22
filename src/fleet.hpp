@@ -1,5 +1,6 @@
 #pragma once
 #include "core.hpp"
+#include "settings.hpp"
 #include <cstddef>
 #include <cerrno>
 enum Body {COUPE,JEEP,MUSCLE,HATCH,SPORT,PICKUP,GT,RALLY,VAN,EXOTIC,WAGON,HYPER,TAXI,BUS,TRUCK};
@@ -84,6 +85,15 @@ struct Profile {
     Resume resume;
     u32 posters=0;
     int displayWidth=0,displayHeight=0,windowed=0,duelsWon=0;
+    Graphics custom=presets[DECK];
+    int savedDeck=1,savedLink=0,fov=2,shake=1,sensitivity=2;
+    Graphics graphics()const{return quality==CUSTOM?custom:presets[quality];}
+    void adjustGraphics(int row,int step){
+        if(!row){quality=cycle(quality+step,CUSTOM+1);return;}
+        if(quality!=CUSTOM){custom=graphics();quality=CUSTOM;}
+        int& item=custom[row-1];
+        item=cycle(item+step,optionCount[row-1]);
+    }
     Profile(){for(int i=0;i<carCount;i++){owned[i]=!cars[i].price;builds[i]=stock(i);}}
     int quote(Build b)const{
         int i=b[MODEL],total=owned[i]?0:cars[i].price;
@@ -105,9 +115,11 @@ struct Profile {
     }
     void earn(int amount){wallet=std::min(99999999,wallet+amount);}
     bool valid()const{
+        if(!custom.valid()||savedDeck<1||savedDeck>3||savedLink<0||savedLink>2||
+           fov<0||fov>4||shake<0||shake>1||sensitivity<0||sensitivity>4)return false;
         if(displayWidth<0||displayWidth>32768||displayHeight<0||displayHeight>32768||windowed<0||windowed>1||duelsWon<0)return false;
         if(wallet<0||wallet>99999999||car<0||car>=carCount||!owned[car]||difficulty<0||difficulty>2||
-            quality<0||quality>2||volume<0||volume>10||music<0||music>3||
+            quality<0||quality>CUSTOM||volume<0||volume>10||music<0||music>3||
             !(fabsf(resume.x)<1981&&fabsf(resume.z)<1981&&fabsf(resume.h)<=pi+.01f&&
               resume.hour>=0&&resume.hour<24&&resume.weather>=0&&resume.weather<240)||
             resume.camera<0||resume.camera>2||resume.stamps<0||resume.stamps>0xfff||resume.driftBest<0)return false;
@@ -122,7 +134,7 @@ struct Profile {
         string tmp=path+".tmp",bak=path+".bak";
         auto f=openGameFile(tmp,true);
         if(!f)return false;
-        bool written=fwrite("KZ03",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
+        bool written=fwrite("KZ04",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
         if(fclose(f)!=0||!written){removeGameFile(tmp);return false;}
         // Preserve the last readable profile before replacing the main file.
         Profile old;
@@ -136,7 +148,8 @@ struct Profile {
             // KZ01 is the same prefix without the new resume data.
             size_t bytes=!memcmp(id,"KZ01",4)?offsetof(Profile,resume):
                          !memcmp(id,"KZ02",4)?offsetof(Profile,posters):
-                         !memcmp(id,"KZ03",4)?sizeof(Profile):0;
+                         !memcmp(id,"KZ03",4)?offsetof(Profile,custom):
+                         !memcmp(id,"KZ04",4)?sizeof(Profile):0;
             ok=ok&&bytes&&fread(&next,bytes,1,f)&&next.valid();
             fclose(f);if(ok)*this=next;
             return ok;
@@ -146,3 +159,4 @@ struct Profile {
 };
 static_assert(offsetof(Profile,resume)==764,"Keep the original KZ01 layout stable");
 static_assert(offsetof(Profile,posters)==796,"Keep KZ02 saves readable");
+static_assert(offsetof(Profile,custom)==816,"Keep KZ03 saves readable");

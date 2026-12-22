@@ -19,9 +19,9 @@ The executable targets x86-64 Linux. It uses SDL2, desktop OpenGL 3.3, the GNU C
 
 ## Choose a resolution
 
-Open **Display** from the main menu or Pause. Use Left and Right on **Screen Mode** and **Resolution**. Fullscreen offers **Native** for a borderless desktop view and the modes reported by your monitor. Windowed offers common sizes up to your desktop resolution. Select **Apply**, then press Enter or A within 12 seconds to save. Esc or B restores the old settings. The preview also reverts automatically if you wait.
+Open **Settings** from the main menu or Pause. Switch to **Display** with RB or E and choose **Screen Mode & Resolution**. Pause also has a direct Display shortcut. Use Left and Right on **Screen Mode** and **Resolution**. Fullscreen offers **Native** for a borderless desktop view and the modes reported by your monitor. Windowed offers common sizes up to your desktop resolution. Select **Apply**, then press Enter or A within 12 seconds to save. Esc or B restores the old settings. The preview also reverts automatically if you wait.
 
-F11 switches modes for this session. To recover from a display problem, start with `KazeDrive.exe --windowed` on Windows or `./kaze-drive --windowed` on Linux and select Display again.
+F11 switches modes for this session. To recover from a display problem, start with `KazeDrive.exe --windowed` on Windows or `./kaze-drive --windowed` on Linux and select Settings → Display again.
 
 ## Controls
 
@@ -35,10 +35,18 @@ F11 switches modes for this session. To recover from a display problem, start wi
 | Look left, right, up and down | Right stick | Q, E, I and K |
 | Change view | Click right stick | C |
 | Reset to road | LB | R |
-| Enter nearby garage or open garage map | X | G |
-| Race map | View | M |
-| Places from the race map | Y | J |
-| Switch between Places and Drive Spots | X | G |
+| Enter a garage or open its location on the island map | X | G |
+| Open or close the island map | View | M |
+| Move the map cursor | Left stick | Mouse or WASD |
+| Snap to the next pin in a direction | D-pad | Arrow keys |
+| Cycle parking locations on the map opened with View or M | X | G |
+| Zoom out or in | LB or RB | Mouse wheel or Q and E |
+| Pan when zoomed | Right stick | Drag with middle mouse button |
+| Recenter map | Click left stick | R |
+| Set or clear a route | A | Left click or Enter |
+| Fast travel to garage or quick race at selected pin | Y | J |
+| Enter a race at its roadside start | X | G or Enter |
+| Switch Settings tabs | LB or RB | Q and E |
 | Accept a street duel | Y | J |
 | Decline a street duel | B | N |
 | Quick save | Click left stick | F5 |
@@ -59,9 +67,11 @@ To drift, enter a bend above 31 km/h, steer and **tap A or Space**. Leave the th
 
 Hold RB or Shift to use Focus. A full meter lasts about 8.7 seconds. The world runs at 23.5% speed, the tires grip and the car turns more sharply. Release the button to recharge. Drifting helps recharge it faster.
 
-## Finding places
+## Using the island map
 
-Press **View, then Y** on a controller or **M, then J** on the keyboard. Choose a destination to preview its road route. Press A or Enter to follow the mint arrows. Select the same destination again to clear the route. Move the right stick vertically to look up at taller landmarks.
+Press **View** on a controller or **M** on the keyboard. All 39 locations share one map. Pink chevrons mark the eight race starts, mint G symbols mark the seven tuning garages, blue and violet P symbols mark four public car parks, gold flowers mark the twelve landmarks, and orange ramps mark eight stunts. A small tick marks a win, collected stamp or broken poster.
+
+Move the cursor over a symbol to preview the road route and distance. Select it with A, Enter or a left click. Pick the same symbol again to clear the route. Selecting empty space creates a waypoint on the nearest road. Use the right stick to look around once you resume driving. During a race or job you can open the same map to inspect the route. Your objective stays active and A or Enter resumes the drive.
 
 Drive through the gold stamp at each place in free roam. Each of the 12 stamps pays ¥700 once, refills Focus and stays marked as visited. Try the Asahi Wheel at dusk, the old ferry from the western bridge or the lantern stalls below Kasumi Castle. Your pause menu shows the total collected.
 
@@ -69,9 +79,11 @@ Drive through the gold stamp at each place in free roam. Each of the 12 stamps p
 
 ## Parking, jumps and gravel trails
 
-From the race map open Places, then press X or G to switch to **Drive Spots**. The first four destinations are public parking. Choose **Hikari Sky Park** or **Aobane Rooftop** to climb above the streets, or **Hikari Underpass** or **Kasumi Basement** for underground parking. Follow the directions to the street, then drive through the P gate. The same ramp takes you back out. The mint G garages still handle customization.
+Open the map with **View or M** and tap **X or G** to focus a parking entrance. Repeat to visit the other pins. Choose **Hikari Sky Park** or **Aobane Rooftop** for an open roof. **Hikari Underpass** is beneath a department store and **Kasumi Basement** is under an inn. Each site has three floors. The mint G garages handle customization.
 
-For a first jump, select **Bay Launch**. Turn toward the striped ramp at the end of the route, line up between the marker posts and hold the accelerator. Six sites have a jump and two have a ground-level poster. Each poster you smash in free roam pays ¥1,000 once and restores Focus. Your poster count stays on the Drive Spots map. Wooden crates at the jumps and in parking areas break apart and reset after you leave.
+For the closest rooftop from Sakura Quay, drive north across the bridge, turn left at the first junction and follow the blue P signs to Hikari Sky Park. Drive through the gate on the south side. At the top of the entrance ramp, turn right. Turn left at the outer wall and take the side ramp to P2. Follow the arrows across the far aisle to the opposite ramp for P3. The underground garages follow the same layout. Follow the yellow exit signs to return to the street.
+
+For a first jump, select **Bay Launch**. Turn toward the striped ramp at the end of the route, line up between the marker posts and hold the accelerator. Six sites have a jump and two have a ground-level poster. Each poster you smash in free roam pays ¥1,000 once and restores Focus. Your poster count stays on the island map. Wooden crates at the jumps and in parking areas break apart and reset after you leave.
 
 The thin tan lines on the map are six gravel trails. Follow the green TRAIL signs off the asphalt. The wheel tracks give more grip than the surrounding grass.
 
@@ -81,11 +93,13 @@ City lights cycle through green, amber and red. Both directions stop briefly bef
 
 Drive a non-work car in free roam without a GPS route. When you're moving with traffic, a nearby driver may flash a **Race Me?** invitation. Press **Y or J** to race, **B or N** to decline, or let the invitation expire. Accepting starts a rolling one-on-one race with that same driver. You keep your speed and position. Follow the gates to a randomly chosen finish along the road. Traffic stays on the course.
 
-The winner earns ¥2,000 on Easy, ¥3,000 on Normal or ¥4,500 on Hard. Second place earns nothing in a duel. Change difficulty on the race map. Pause and choose Abandon Event to leave early.
+The winner earns ¥2,000 on Easy, ¥3,000 on Normal or ¥4,500 on Hard. Second place earns nothing in a duel. Change difficulty in Settings → Driving & Audio or on a race entry screen. Pause and choose Abandon Event to leave early.
 
 ## Racing
 
-Open the race map anywhere in free roam. The pink flag icons on the minimap mark race starts. The map preselects a nearby race when you're close. Choose one of eight events and a difficulty. Confirm to travel to the grid. Race five rivals through the mint gates in order. Only the last checkpoint shows a finish gate. Rivals brake for corners and can be pushed off line in collisions. The gold dot on the minimap marks the next gate. A race reset returns you to the last gate with a two-second time penalty.
+Drive to a pink double-chevron start. Press **X** on the controller or **G or Enter** on the keyboard when the Enter Race prompt appears. Choose a difficulty with Left or Right and confirm with A or Enter. Back cancels without starting. For a shortcut, select a race on the island map and press Y or J to open the same entry screen.
+
+Race five rivals through the mint gates in order. The checkered finish banner appears at the final checkpoint of an accepted race. Rivals brake for corners and can be pushed off line in collisions. The gold dot on the minimap marks the next gate. A race reset returns you to the last gate with a two-second penalty.
 
 | Finish | Easy | Normal | Hard |
 |---|---:|---:|---:|
@@ -94,7 +108,7 @@ Open the race map anywhere in free roam. The pink flag icons on the minimap mark
 | 3rd | ¥1,800 | ¥2,700 | ¥4,050 |
 | 4th through 6th | ¥0 | ¥0 | ¥0 |
 
-When you finish, keep driving. The brief slow-motion finish flows into free roam. The results panel shows times for drivers who finished and the distances other rivals had left when you crossed. Press Y or J to replay, B or Esc to hide the panel, or let it fade away. Pause and select Abandon Event to leave an unfinished race or job. The race map keeps your best times and marks races you have won.
+When you finish, keep driving. The brief slow-motion finish flows into free roam. The results panel shows times for drivers who finished and the distances other rivals had left when you crossed. Press Y or J to replay, B or Esc to hide the panel, or let it fade away. Pause and select Abandon Event to leave an unfinished race or job. The island map keeps your best times and marks races you have won.
 
 ## Earning money on the road
 
@@ -110,10 +124,9 @@ Select one of the three work vehicles in the garage and confirm Drive. Tap Y or 
 
 Look for mint G signs on the roadside and minimap. There are seven garages at Sakura Quay, Hikari West, Shiro Pass, Kasumi, Ume Valley, Nagisa Coast and Aobane.
 
-- In free roam, press X or G near a garage to enter. Away from the garages, this button opens the garage map. Tap the same button again to close it.
-- You can also open the race map with View or M, then use X or G to switch between the two maps.
-- Choose a garage with the D-pad or arrow keys. Press A or Enter to set a route. Follow the mint arrows and the line on the minimap. The route recalculates if you go off course. Selecting the same route again clears it.
-- Press Y or J on the garage map to fast-travel into the selected garage for free. When you exit, you'll be parked outside that location. All seven locations share your collection and balance.
+- In free roam, press X or G near a garage to enter. Away from garages and races this opens the island map focused on the nearest garage. Tap the same button again to close it.
+- Select a mint G pin on the map. Press A or Enter for directions. The route recalculates if you go off course.
+- Press Y or J with a mint G selected to fast-travel there for free. When you exit, you'll be parked outside that location. All seven garages share your collection and balance.
 
 ## Building a car
 
@@ -125,10 +138,24 @@ The total includes the car if unowned, any finish changes and all new upgrade st
 
 Use **Save Game** in Pause, click the left stick or press F5. The game also saves automatically about every 45 seconds of driving, when you quit, and after purchases, payments, stamps, results and settings changes. **Continue** restores your free-roam position, heading, car, camera, time and weather. It keeps your wallet, builds, job counts, stamps and records. An unfinished race or shift returns you to the last saved free-roam position.
 
-The game reads saves from both previous builds. Your first save in this version upgrades the profile. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
+The game reads all three earlier save formats and stores your current parking floor or ramp. Your first save in this version upgrades the profile. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
 
 On Windows the save is normally in `%APPDATA%\KazeDrive\KazeDrive\driver.bin`. On Linux the default is `~/.local/share/KazeDrive/KazeDrive/driver.bin`, with SDL following XDG_DATA_HOME if set. To transfer progress manually, close the game on both machines, back up any existing saves and copy driver.bin into the target save folder. Screen settings carry over too. Use Native when changing monitors.
 
-Deck is the default graphics preset. It reduces scenery range, then shadows, then 3D resolution if the frame rate stays below target. Resolution recovers in steps. Fast uses 80% 3D resolution, disables dynamic shadows and reduces view distance. Menus and instruments stay at native resolution. Far prioritizes scenery detail. Use `--fast` for a lower-load launch. Pause lets you change the clock and weather in free roam or adjust sound and radio. D-pad Left or T cycles through Neon FM, Coast FM, Summit FM and Off. The three stations use original synthesized music. To listen to your own music, turn the radio off and play audio in a separate app. Engine and tire sounds stay on.
+## Graphics and controls
+
+Open **Settings** in the main menu or Pause and use LB and RB or Q and E to change tabs. Move up and down to select a row. Change it with Left and Right. Back saves the settings.
+
+| Preset | Rendering |
+|---|---|
+| Fast | 80% scale, 630 m view distance, dynamic shadows and light halos off |
+| Deck | 100% scale, 1,120 m range and soft shadows. Adaptive quality reduces detail, shadows and then 3D resolution if performance drops. |
+| High | 100% scale, 1,510 m range, more detail, stronger light glow, reflections and particles |
+| Ultra | 125% scale, 2,000 m range and a 4,096 × 4,096 shadow map |
+| Custom | Adjust any graphics row to copy the active preset into Custom. Switching to a preset and back preserves your custom values. |
+
+Render scale changes the 3D scene from 70% to 150%. The HUD stays at display resolution. Higher scales need more GPU time. Use Display for resolution, field of view, impact shake and the FPS counter. Driving & Audio includes stick response, volume, radio, race difficulty and the control guide.
+
+Use `--fast` for a lower-load launch. Pause lets you change time and weather in free roam. D-pad Left or T cycles through Neon FM, Coast FM, Summit FM and Off. The three stations use original synthesized music. To listen to your own music, turn the radio off and play audio in a separate app. Engine and tire sounds stay on.
 
 Run `./kaze-drive --benchmark --windowed` in a terminal to measure three 1280 × 800 rendering runs. It prints average fps, 99th-percentile frame time and worst frame time. At 60 fps each frame has about 16.67 ms. The benchmark uses scripted camera positions without adaptive reductions and does not change saves. Check sustained gameplay on the actual device as well.

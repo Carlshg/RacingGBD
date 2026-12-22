@@ -10,7 +10,7 @@ An original, single-player arcade racer set on a fictional Japanese island. Driv
 
 Extract the full ZIP and launch **KazeDrive/KazeDrive.exe**. The build targets 64-bit Windows 10 and 11 and needs an OpenGL 3.3 graphics driver. Keep SDL2.dll and the assets folder with the game. This test build is unsigned.
 
-Open **Display** from the main menu or Pause. Choose fullscreen or windowed, then a resolution. **Native** uses your desktop resolution. Select **Apply** and confirm within 12 seconds to save. The previous mode returns automatically if you wait. Use `--windowed` at launch to recover from a display problem.
+Open **Settings → Display → Screen Mode & Resolution** from the main menu or use **Display** in Pause. Choose fullscreen or windowed, then a resolution. **Native** uses your desktop resolution. Select **Apply** and confirm within 12 seconds to save. The previous mode returns automatically if you wait. Use `--windowed` at launch to recover from a display problem.
 
 Drive with WASD, tap Space to drift and hold Shift for Focus. Open the map with M or pause with Esc. Use the arrow keys to navigate menus and Enter to select.
 
@@ -21,23 +21,39 @@ Drive with WASD, tap Space to drift and hold Shift for Focus. Open the map with 
 In Desktop Mode, extract the archive and run `KazeDrive/kaze-drive`. Keep the assets folder beside it. Add the executable to Steam as a non-Steam game for Gaming Mode. Use a standard gamepad layout and leave forced Proton compatibility off.
 
 - **RT** accelerates, **LT** brakes or reverses, tapping **A** mid-turn initiates a drift and holding **RB** activates Focus.
-- **View** opens the races. Choose the event with D-pad up and down and the difficulty with left and right.
-- **X** enters the nearby garage or opens the garage map. On the map, press **A** for road directions or **Y** to fast-travel.
+- **View** opens the island map. Aim with the left stick or snap to a symbol with the D-pad. Set a route with **A**. Press **X** on the map to find public parking.
+- **X** on the road opens a nearby race or tuning garage. To fast-travel to a workshop, select a mint G on the island map and press **Y**.
 - **Y** in free roam starts a shift in a taxi, bus or refuse truck. You keep driving from your current position. Follow the gold route to the first stop.
 - **Menu** opens the pause screen. Use **Save Game**, click the left stick or press **F5** for a manual save. Autosave runs roughly every 45 seconds and on purchases, rewards and exit.
 - **D-pad Left** or **T** cycles the three original radio stations and Off.
 
-Both previous save formats load automatically. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+Profiles from all three earlier builds load automatically. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
 
-The target is 60 fps at 1280 × 800. The default Deck preset adjusts draw distance and shadows first. If frame rates stay low, it can render the 3D view at 80% or 70% while keeping the HUD sharp. Fast runs the 3D view at 80% with shorter range and dynamic shadows off. A physical Steam Deck performance test is still needed to confirm the minimum frame rate.
+## Settings
 
-## Drive Spots
+Open **Settings** from the main menu or Pause. Switch between Graphics, Display and Driving & Audio with **LB / RB** or **Q / E**. Choose Fast, Deck, High or Ultra. Changing an individual graphics option creates a Custom preset. You can switch presets and return to Custom without losing those changes.
 
-Open **M → J → G** on a keyboard or **View → Y → X** on a controller from free roam. Select a destination with Enter or A. The route ends at the street entrance. Look for an illuminated P gate or a pair of launch markers.
+![Graphics settings with the Deck preset](docs/settings.jpg)
 
-![Drive Spots with a route to Bay Launch](docs/spots.jpg)
+Deck targets 60 fps at 1280 × 800. It adapts distance and detail, shadows and then 3D resolution if performance drops. For more detail, try High at 100% scale. Ultra uses 125% scale, 4K shadows and a 2 km view distance. Check the FPS counter before deciding which settings to keep. Performance on a physical Steam Deck still needs verification.
 
-Drive up to **Hikari Sky Park** or **Aobane Rooftop** for an elevated view. Head down to **Hikari Underpass** or **Kasumi Basement** for a covered parking run. Watch for pillars, parked cars and crates. Return to the road by the same ramp.
+## One island map
+
+Press **M** or **View** to open all 39 destinations. Move the cursor with the mouse, WASD or left stick. Arrow keys and the D-pad snap to nearby pins. Use the scroll wheel, Q / E or LB / RB to zoom. Left click, Enter or A sets a route. Pick an empty spot for a custom road waypoint. During a race or shift the same map displays your active route.
+
+![Island map with every type of destination and a road route to Hikari Sky Park](docs/map.jpg)
+
+## Public parking and stunts
+
+On the map, press **G** or **X** to focus the parking entrances in turn. Blue P symbols mark the two rooftop garages. Violet P symbols lead underground. For a first visit, follow the route to **Hikari Sky Park** just west of the bridge in Hikari City.
+
+Drive in from the south and take the first right. The first side ramp leads to the second floor. Cross the far aisle and take the opposite ramp for the third floor. Follow yellow exit signs to return to the street. Your floor and ramp position are saved.
+
+| Entering Hikari Sky Park | The first ramp to P2 |
+|---|---|
+| ![Street entrance to three floors](docs/entrance.jpg) | ![Wayfinding arrows on the P2 ramp](docs/ramp.jpg) |
+| **Hikari department store** | **Kasumi inn** |
+| ![Parking below the department store](docs/mall.jpg) | ![B1 to B3 below the inn](docs/inn.jpg) |
 
 | Hikari Sky Park | Hikari Underpass |
 |---|---|
@@ -67,7 +83,7 @@ Choose **Sunrise Drive** for the waterfront at dawn, or select **Sunrise Here** 
 
 ![The 12 places and a road route to the Asahi Wheel](docs/places.jpg)
 
-Open **View → Y** or **M → J** for Places. Pick a landmark, follow the mint route and drive through its gold stamp. Each first visit pays ¥700 and fully restores Focus. All 12 stamps stay on your saved profile.
+Select a gold flower on the map, follow the mint route and drive through its gold stamp. Each first visit pays ¥700 and fully restores Focus. All 12 stamps stay on your saved profile.
 
 | Asahi riverfront | Kasumi market |
 |---|---|
@@ -77,9 +93,15 @@ Open **View → Y** or **M → J** for Places. Pick a landmark, follow the mint 
 
 ## Race for the podium
 
+Route to a pink double chevron. When you reach the start, press **X** on the controller or **G or Enter** on the keyboard. Choose difficulty, review the payouts and confirm. To jump straight to the entry screen from the map, highlight a race and press **Y** or **J**.
+
+| Roadside start | Race entry |
+|---|---|
+| ![Start prompt in free roam](docs/roadstart.jpg) | ![Difficulty and podium prizes](docs/entry.jpg) |
+
 ![Six-car starting grid on the waterfront](docs/race.jpg)
 
-There are eight checkpoint events including two city circuits. Five computer-controlled drivers steer, brake for bends and change pace with difficulty. You can ram rivals and nearby traffic. Impacts change their speed, position and heading. The race map tracks personal bests and wins. Only the top three earn money.
+There are eight checkpoint events including two city circuits. Five computer-controlled drivers steer, brake for bends and change pace with difficulty. You can ram rivals and nearby traffic. Impacts change their speed, position and heading. The island map tracks personal bests and wins. Only the top three earn money.
 
 | Difficulty | First | Second | Third | Fourth to sixth |
 |---|---:|---:|---:|---:|
@@ -88,6 +110,10 @@ There are eight checkpoint events including two city circuits. Five computer-con
 | Hard | ¥13,500 | ¥8,100 | ¥4,050 | ¥0 |
 
 The finish gate appears only for the last checkpoint of an active race. Cross it and keep driving as the standings and payout appear. Press **Y** or **J** to replay, or let the panel fade as you return to free roam.
+
+| Free roam | Final checkpoint |
+|---|---|
+| ![Open road at the Redline Bay endpoint](docs/freeroam.jpg) | ![The same intersection with an accepted race at its final checkpoint](docs/lastgate.jpg) |
 
 ![The race results panel while the car keeps moving](docs/finish.jpg)
 
@@ -134,8 +160,8 @@ make
 
 | Command | What it checks or produces |
 |---|---|
-| `make test` | Race and work routes, duel invitations and outcomes, traffic queues, parking, jumps, poster rewards, resolution rollback, old profiles and game systems |
-| `make smoke` | Offscreen OpenGL checks for 43 scenes and menus, route checks and drives with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
+| `make test` | All 39 map pins, eight drive-up race starts, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
+| `make smoke` | Offscreen OpenGL checks for 66 scenes and menus, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
 | `./kaze-drive --benchmark --windowed` | Three 1280 × 800 scripted rendering runs with fixed scenery settings, average fps and frame times. Add `--fast` to test the lighter preset with a 1024 × 640 scene and 1280 × 800 HUD. |
 | `./kaze-drive --screenshots` | Writes the visual test scenes to PPM files in the current directory |
 | `make package` | Builds the Linux archive in the build directory |
@@ -156,6 +182,6 @@ For handheld verification, check the waterfront grid, Hikari in rain and Shiro P
 ### SHA-256 checksums
 
 ```text
-cf649c6aa6659dd0239635c05599e63ec8830e097653526d41f6b7a6bd65f9ea  KazeDrive-Windows-x64.zip
-6d151d28868f6e53ae6bbef6792f120db9b2247ce3a77cc268ad63541bf0ab8b  KazeDrive-linux-x86_64.tar.gz
+0845fd1603b415d35e227586902bbe6e70f21d661c1dd19d38455f05e5a56760  KazeDrive-Windows-x64.zip
+7469269d23bd5b675e68f52ed994116aefa03c1751bafcf16e57d9617dee8009  KazeDrive-linux-x86_64.tar.gz
 ```

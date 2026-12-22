@@ -1,0 +1,48 @@
+#pragma once
+#include "core.hpp"
+
+// Presets pick a complete set. Custom stores the current values separately
+// so trying a preset never destroys the driver's previous adjustments.
+enum Quality {FAST,DECK,HIGH,ULTRA,CUSTOM};
+enum Graphic {SCALE,RANGE,DETAIL,SHADOWS,REFLECTIONS,LIGHTS,PARTICLES,ADAPTIVE,GRAPHIC_COUNT};
+constexpr const char* qualityNames[]={"FAST","DECK","HIGH","ULTRA","CUSTOM"};
+constexpr const char* optionNames[]={"RENDER SCALE","VIEW DISTANCE","SCENERY DETAIL","SHADOWS","WET REFLECTIONS","LIGHT GLOW","PARTICLES","ADAPTIVE QUALITY"};
+constexpr int optionCount[]={6,4,4,4,3,3,3,2};
+constexpr int percentages[]={70,80,90,100,125,150};
+constexpr int distances[]={630,1120,1510,2000};
+constexpr int details[]={167,272,389,540};
+struct Graphics {
+    int value[GRAPHIC_COUNT];
+    int& operator[](int i){return value[i];}
+    int operator[](int i)const{return value[i];}
+    bool valid()const{
+        for(int i=0;i<GRAPHIC_COUNT;i++)if(value[i]<0||value[i]>=optionCount[i])return false;
+        return true;
+    }
+    string label(int row)const{
+        int v=value[row];
+        const char* levels[]={"LOW","MEDIUM","HIGH","ULTRA"};
+        const char* strength[]={"OFF","STANDARD","HIGH"};
+        const char* shadows[]={"OFF","CRISP","SOFT","ULTRA SOFT"};
+        switch(row){
+        case SCALE:return fmt("%d%%",percentages[v]);
+        case RANGE:return fmt("%d M",distances[v]);
+        case DETAIL:return levels[v];
+        case SHADOWS:return shadows[v];
+        case REFLECTIONS:case LIGHTS:return strength[v];
+        case PARTICLES:return levels[v];
+        default:return v?"ON":"OFF";
+        }
+    }
+};
+constexpr Graphics presets[]={
+    {{1,0,0,0,0,0,0,0}},
+    {{3,1,1,2,1,1,1,1}},
+    {{3,2,2,2,2,2,2,0}},
+    {{4,3,3,3,2,2,2,0}}
+};
+struct Options {
+    int page=0,row=0;
+    int rows()const{return page==0?GRAPHIC_COUNT+1:page==1?4:5;}
+    void tab(int step){page=cycle(page+step,3);row=0;}
+};

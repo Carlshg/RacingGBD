@@ -22,6 +22,9 @@ union SDL_Event {
     struct {u32 type,time,window; u8 event;} window;
     struct {u32 type,time,window; u8 state,repeat,pad[2]; int scancode;} key;
     struct {u32 type,time; int32_t which; u8 button,state,pad[2];} button;
+    struct {u32 type,time,window,which,state;int x,y,dx,dy;} motion;
+    struct {u32 type,time,window,which;u8 button,state,clicks,pad;int x,y;} mouse;
+    struct {u32 type,time,window,which;int x,y;u32 direction;} wheel;
     u8 padding[56];
     uint64_t align;
 };

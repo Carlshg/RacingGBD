@@ -119,10 +119,16 @@ void main(){
     if(shadows>.5 && fade<1. && q.z<1. && q.z>0.){
         q.z-=.00048+.001*(1.-sun);
         float visibility=texture(depths,q);
-        if(d<80.){
+        if(shadows>1.5&&d<80.){
             vec2 tap=vec2(.00062,.00029);
+            if(shadows>2.5)tap*=.61;
             visibility=(visibility+texture(depths,q+vec3(tap,0.))+texture(depths,q-vec3(tap,0.))+
                 texture(depths,q+vec3(-tap.y,tap.x,0.))+texture(depths,q+vec3(tap.y,-tap.x,0.)))*.2;
+        }
+        if(shadows>2.5&&d<80.){
+            vec2 more=vec2(.00067,.00028);
+            visibility=(visibility*5.+texture(depths,q+vec3(more,0.))+texture(depths,q-vec3(more,0.))+
+                texture(depths,q+vec3(-more.y,more.x,0.))+texture(depths,q+vec3(more.y,-more.x,0.)))/9.;
         }
         shade=mix(visibility,1.,fade);
     }
@@ -133,6 +139,9 @@ void main(){
     diffuse*=mix(vec3(1.),vec3(1.02,.86,.92),dusk);
     vec4 pool=texture(lightMap,pos.xz/4096.+.5);
     float interior=(kind!=2&&kind!=10)?smoothstep(.42,2.9,-pos.y):0.;
+    bool parking=(abs(pos.x+100.)<74.&&abs(pos.z-79.)<53.)||
+                 (abs(pos.x-1300.)<74.&&abs(pos.z-879.)<53.);
+    if(parking&&pos.y>6.&&pos.y<23.5)interior=max(interior,.54);
     float evening=max(max(night,dusk*.52),interior);
     diffuse=mix(diffuse,vec3(.39,.46,.64)+.11*max(n.y,0.),interior);
     // Warm low sun reflected from the road and cool fill on shaded faces.
@@ -151,7 +160,7 @@ void main(){
             color+=vec3((rough-.5)*.032*(1.-smoothstep(5.,40.,d)));
             vec2 grid=abs(fract(pos.xz*.052)-.5);
             color-=.023*step(max(grid.x,grid.y),.016);
-            if(rain+evening>0.){
+            if((rain>0.||evening>0.)&&polish>.5){
                 float wet=rain*(.25+.75*smoothstep(.0,.8,1.-dot(look,n)));
                 color=mix(color,horizon,wet*.28);
                 float reflection=max(dot(reflect(-look,n),lightDir),0.);
@@ -160,11 +169,15 @@ void main(){
                 vec2 smear=pos.xz+look.xz*(2.+rough*1.6);
                 color+=texture(lightMap,smear/4096.+.5).rgb*evening*(.14+rain*.34)*(.87+.26*rough);
                 color+=vec3(1.,.38,.14)*pow(reflection,26.)*dusk*(.32+.6*rain);
-                if(polish>.5&&d<105.&&rain+interior>0.){
+                if(d<105.&&rain+interior>0.){
                     vec2 offset=look.xz*(.6+rough*2.);
                     vec3 streak=texture(lightMap,(smear+offset*2.)/4096.+.5).rgb;
                     streak+=texture(lightMap,(smear+offset*4.)/4096.+.5).rgb;
-                    color+=streak*evening*(rain*.26+interior*.16)*(.23+.77*rough);
+                    if(polish>1.5){
+                        streak+=texture(lightMap,(smear+offset*6.)/4096.+.5).rgb*.77;
+                        streak+=texture(lightMap,(smear+offset*8.)/4096.+.5).rgb*.5;
+                    }
+                    color+=streak*evening*(rain*.26+interior*.064)*(.23+.77*rough);
                 }
             }
         }

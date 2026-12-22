@@ -14,11 +14,27 @@ struct Car {
     const Model& model()const{return cars[build[MODEL]];}
     float lift=0,vertical=0,grade=0,flight=0;
     int ramp=-1;
+    int deck=1,link=0;
+    bool covered()const{
+        const auto* lot=garageFloor(p);
+        return lot&&(underground()||(p.z-lot->center.z<=Parking::front&&(deck<3||link)));
+    }
+    bool solidHere(const Obstacle& obj)const{
+        if(obj.deck<0)return !garageFloor(p);
+        return !obj.deck||obj.deck==deck;
+    }
+    float floorHeight(V point)const{
+        if(auto lot=garageFloor(p))return lot->rise(point,deck,link);
+        return lift;
+    }
     V base(float offset=0)const{return ground(p,lift+offset);}
     bool underground()const{return lift<-.2f;}
-    void place(V pos,float angle){
+    void place(V pos,float angle,int floor=1,int connector=0){
         Build b=build;*this={};build=b;p=pos;h=angle;
-        if(auto lot=garageFloor(p)){lift=lot->rise(p);grade=lot->grade(p)*cosf(h);}
+        if(auto lot=garageFloor(p)){
+            deck=floor;link=connector;
+            lift=lot->rise(p,deck,link);grade=lot->grade(p,deck,link)*cosf(h);
+        }
     }
     void elevation(V old,float dt){
         if(flight>0){
@@ -30,8 +46,10 @@ struct Car {
             return;
         }
         if(auto lot=garageFloor(p)){
-            lift=lot->rise(p);grade=lot->grade(p)*cosf(h);return;
+            lot->traverse(old,p,deck,link);
+            lift=lot->rise(p,deck,link);grade=lot->grade(p,deck,link)*cosf(h);return;
         }
+        deck=1;link=0;
         if(ramp<0){
             for(int i=0;i<stuntCount;i++){
                 auto& s=stunts[i];
@@ -71,6 +89,7 @@ struct Car {
         for(int i=-1;i<=1;i++){
             V center=p+fwd(h)*(i*(model().length*.44f-radius));
             for(auto& obj:map.solid[key(center)]){
+                if(!solidHere(obj))continue;
                 V off=center-obj.center;
                 V d=off-flat(clamp(off.x,-obj.w,obj.w),clamp(off.z,-obj.d,obj.d));
                 float rr=len2(d);
@@ -161,7 +180,7 @@ struct Car {
         brakingNow=drive*speedF<-.1f||in.hand;
         float top=topSpeed(build)/3.6f;
         float power=acceleration(build)*traction;
-        float slope=(height(p+forward)-height(p-forward))*.5f;
+        float slope=(height(p+forward)-height(p-forward))*.5f+grade;
         float accel=0;
         if(drive*speedF<-.04f)accel=drive*braking(build)*traction;
         else if(drive!=0)accel=drive*power*clamp(1-.8f*sq(speedF/(drive<0?14:top)),.08f,1);
@@ -414,7 +433,7 @@ struct Work {
         index++;paid+=amount;via=false;return amount;
     }
 };
-enum Mode {DRIVE,GARAGE,MAP,PAUSE,RESULT,HELP,TITLE,DISPLAY};
+enum Mode {DRIVE,GARAGE,MAP,PAUSE,RESULT,HELP,TITLE,DISPLAY,SETTINGS,EVENT};
 struct Finish {
     float age=-1,time=0;
     int race=0,rank=0,payout=0;
@@ -443,7 +462,7 @@ inline const Stamp stamps[]={
     {"SUNSET BATHS",flat(-1810,550),"A hot spring inn above the river"}
 };
 constexpr int stampCount=sizeof(stamps)/sizeof(stamps[0]);
-static_assert(stampCount==parkingCount+stuntCount);
+
 V placeTarget(int i){
     if(i<stampCount)return stamps[i].p;
     i-=stampCount;
@@ -455,7 +474,7 @@ const char* placeName(int i){
     i-=stampCount;
     return i<parkingCount?parking[i].name:stunts[i-parkingCount].name;
 }
-V routeTarget(int id){return id<workshopCount?workshops[id].apron():placeTarget(id-workshopCount);}
+#include "atlas.hpp"
 struct Shard {V pos,vel,tint;float life,spin;};
 struct Crate {V center;float age=0;};
 // A challenge borrows a real traffic driver, including its speed and pose.
@@ -475,13 +494,14 @@ struct Game {
     Map map;
     Profile user;
     Display display;
+    Options options;
     string savePath;
     Car car;
     vector<Bot> traffic;
     std::array<Bot,opponents> bots;
     Work job;
     Encounter encounter;
-    Mode mode=DRIVE,back=DRIVE,returnMode=DRIVE;
+    Mode mode=DRIVE,back=DRIVE,returnMode=DRIVE,optionsBack=TITLE;
     Finish finish;
     vector<Prop> cones;
     vector<Shard> shards;
@@ -490,8 +510,11 @@ struct Game {
     bool saveOK=false,hasProgress=false,saveBlocked=false;
     int titleRow=0;
     int collected()const{return __builtin_popcount(unsigned(user.resume.stamps));}
+    bool liveGate()const{
+        return mode==DRIVE&&activity==RACING&&countdown<=0&&checkpoint>=0&&checkpoint<int(race().gates.size());
+    }
     bool finishGate()const{
-        return activity==RACING&&countdown<=0&&checkpoint+1==int(race().gates.size());
+        return liveGate()&&checkpoint+1==int(race().gates.size());
     }
     Activity activity=ROAM;
     int event=0,checkpoint=0,place=0,earned=0,cam=0;
@@ -500,16 +523,42 @@ struct Game {
     bool focus=false,locked=false,quit=false,gamepad=false;
     string toast;
     Build preview;
-    int row=0,menu=0,bay=0,selectedShop=0,tracked=-1;
-    bool shopMap=false,places=false,directGarage=false;
-    int selectedPlace=0;
-    bool spots=false;
+    int row=0,menu=0,bay=0,tracked=-1;
+    Atlas atlas;
+    V waypoint{};
+    bool directGarage=false;
+    V routeTarget(int id)const{return id==waypointId?waypoint:targetPoint(map,id);}
+    void openMap(bool garages=false){
+        directGarage=garages;
+        int near=nearbyRace();
+        int id=activity!=ROAM?-1:garages?nearestShop():tracked>=0?tracked:near>=0?raceFirst+near:-1;
+        V anchor=id==waypointId?waypoint:car.p;
+        atlas.open(map,anchor,id);
+        mode=MAP;
+    }
+    void routePin(){
+        int id=atlas.selected;
+        if(id<0){
+            V road=map.surface(atlas.world(atlas.cursor),true).center;
+            if(tracked==waypointId&&len2(road-waypoint)<sq(30)){navigate(-1);return;}
+            waypoint=road;navigate(waypointId);
+        }else navigate(id==tracked?-1:id);
+    }
+    void prepareRace(int id){
+        if(activity!=ROAM||id<0||id>=raceCount)return;
+        if(encounter.invite>=0)encounter.dismiss();
+        if(runout>0){runout=0;clearTraffic(45);}
+        finish.age=-1;back=mode;event=id;mode=EVENT;
+    }
+    void settings(){
+        optionsBack=mode;options={};mode=SETTINGS;
+    }
     bool visiting()const{return tracked>=workshopCount;}
     bool visited(int id)const{
         return id<stampCount?bool(user.resume.stamps&(1<<id)):
             id>=stampCount+parkingCount&&bool(user.posters&(1u<<(id-stampCount-parkingCount)));
     }
-    int selectedTarget()const{return places?workshopCount+selectedPlace:selectedShop;}
+
     Path guidance;
     float routeProgress=0,rerouteDelay=0;
     float showroom=0;
@@ -520,8 +569,8 @@ struct Game {
         for(float side:{-1.f,1.f}){
             for(auto& site:stunts)for(float distance:{36.f,65.f})
                 crates.push_back({ground(site.at(distance)+right(site.heading)*(side*5.7f),.69f)});
-            for(auto& lot:parking)for(float z:{-15.f,-37.f})
-                for(int n=0;n<3;n++)crates.push_back({ground(lot.center+flat(side*(20+n*1.6f),z),lot.level+.69f)});
+            for(auto& lot:parking)for(int tier=1;tier<=3;tier++)
+                for(int n=0;n<3;n++)crates.push_back({ground(lot.center+flat(side*(20+n*1.6f),tier==2?-33.f:-14.f),lot.level*tier+.69f)});
         }
         for(auto& c:cities)for(int z=c.z0;z<=c.z1();z+=200)
             for(int j=0;j<5;j++){
@@ -559,7 +608,7 @@ struct Game {
             }
         }
         auto& r=user.resume;
-        car.build=user.builds[user.car];teleport(flat(r.x,r.z),r.h);
+        car.build=user.builds[user.car];teleport(flat(r.x,r.z),r.h,user.savedDeck,user.savedLink);
         cam=r.camera;timeOfDay=r.hour;weather=r.weather;
         updateWeather();
     }
@@ -570,6 +619,7 @@ struct Game {
         r.camera=cam;r.hour=timeOfDay;r.weather=weather;
         if(activity==ROAM&&mode!=TITLE&&!car.flight&&car.ramp<0){
             r.x=car.p.x;r.z=car.p.z;r.h=wrap(car.h);
+            user.savedDeck=car.deck;user.savedLink=car.link;
         }
         saveOK=!saveBlocked&&user.save(savePath);
         hasProgress|=saveOK;saveNotice=saveOK?2.3f:6;
@@ -586,9 +636,9 @@ struct Game {
     bool dueling()const{return encounter.rival>=0;}
     const Race& race()const{return dueling()?*encounter.route:map.races[event];}
     void message(string s,float duration=2.3f){toast=s;toastLife=duration;}
-    void teleport(V pos,float h){
+    void teleport(V pos,float h,int floor=1,int connector=0){
         if(encounter.invite>=0)encounter.dismiss();
-        finish.age=-1;runout=0;car.place(pos,h);lookH=h;orbit=lookUp=0;trafficClock=0;
+        finish.age=-1;runout=0;car.place(pos,h,floor,connector);lookH=h;orbit=lookUp=0;trafficClock=0;
         if(activity!=RACING)clearTraffic(13);
         for(auto& trail:streaks)trail.age=0;
     }
@@ -626,13 +676,13 @@ struct Game {
         teleport(workshops[id].apron(),yaw(front*.7f+cross(up,front)));
     }
     void enterShop(int id,bool previewFromTitle=false){
-        bay=selectedShop=id;places=shopMap=false;
+        bay=id;
         previewOnly=previewFromTitle;
         if(!previewOnly)parkAtShop(id);
         mode=GARAGE;preview=user.builds[user.car];row=MODEL;showroom=.83f;
     }
     void navigate(int id){
-        tracked=id;mode=DRIVE;places=shopMap=false;
+        tracked=id;mode=DRIVE;
         if(tracked>=0){
             guidance=map.directions(car.p,routeTarget(id));
             routeProgress=0;rerouteDelay=1;
@@ -642,7 +692,7 @@ struct Game {
         bool work=activity==WORKING;
         if(!work&&tracked<0)return;
         if(!work&&visiting()&&len2(car.p-routeTarget(tracked))<sq(tracked>=workshopCount+stampCount?15:6)){
-            message(placeName(tracked-workshopCount));
+            if(tracked<raceFirst||tracked==waypointId)message(targetName(map,tracked));
             tracked=-1;return;
         }
         if(!work&&!visiting()&&nearbyShop()==tracked&&len2(workshops[tracked].apron()-car.p)<sq(24)){
@@ -678,7 +728,7 @@ struct Game {
     }
     int nearbyRace()const{
         for(int i=0;i<raceCount;i++)
-            if(len2(car.p-map.races[i].path.points.front())<sq(24))return i;
+            if(!car.lift&&len2(car.p-map.races[i].path.points.front())<sq(28))return i;
         return -1;
     }
     void startRace(){

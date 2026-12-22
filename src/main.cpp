@@ -25,14 +25,26 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     driveRoutes(&g.map);playSpaceChecks(&g.map);
     g.gamepad=true;
     g.mode=TITLE;draw("title");
-    g.titleRow=5;command(g,ACCEPT);command(g,DOWN);draw("display");command(g,CANCEL);
+    g.titleRow=5;command(g,ACCEPT);draw("settings");
+    command(g,DOWN);command(g,RIGHT);draw("custom");
+    command(g,NEXT_TAB);draw("video");command(g,ACCEPT);command(g,DOWN);draw("display");command(g,CANCEL);
+    command(g,NEXT_TAB);draw("audio");command(g,CANCEL);g.user.quality=DECK;
     g.titleRow=0;command(g,ACCEPT);draw("sunrise");
     g.timeOfDay=14.75f;draw("start");
     command(g,GARAGE_KEY);draw("garage");
     g.preview=stock(BUS);draw("bus");command(g,CANCEL);
-    command(g,MAP_KEY);draw("map");command(g,JOB_KEY);command(g,DOWN);draw("places");
-    command(g,JOB_KEY);command(g,GARAGE_KEY);command(g,DOWN);draw("directory");command(g,GARAGE_KEY);command(g,ACCEPT);draw("race");
+    command(g,MAP_KEY);command(g,GARAGE_KEY);draw("map");
+    g.atlas.point(g.map,stampFirst+1);draw("places");
+    g.atlas.point(g.map,1);draw("directory");
+    g.atlas.point(g.map,parkFirst+1);command(g,NEXT_TAB);draw("zoom");
+    command(g,PREVIOUS_TAB);g.atlas.point(g.map,raceFirst);draw("routestart");
+    command(g,ACCEPT);g.teleport(flat(-3,1203),0);g.followDirections(.1f);draw("roadstart");
+    command(g,GARAGE_KEY);draw("entry");command(g,ACCEPT);draw("race");
+    command(g,MAP_KEY);draw("raceatlas");command(g,CANCEL);
     g.countdown=0;g.teleport(flat(-3,485),0);g.checkpoint=9;draw("bridge");
+    auto& course=g.race().path;
+    g.checkpoint=int(g.race().gates.size())-1;g.teleport(course.atDistance(course.total-35),yaw(course.dir(course.total)));
+    draw("lastgate");
     g.checkpoint=int(g.race().gates.size())-1;g.timer=93.12f;
     g.teleport(g.race().path.points.back(),pi);g.car.v=flat(0,37);
     for(int i=0;i<opponents;i++){
@@ -42,9 +54,17 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     }
     g.tick(.008f,{});
     g.finish.age=4;draw("finish");
-    g.finishActivity();g.teleport(flat(-6,-330),0);g.timeOfDay=23;g.weather=130;g.tick(.01f,{});draw("night");
+    g.finishActivity();
+    // Every finish location must be empty without a live, accepted race.
+    for(const auto& item:g.map.races){
+        g.teleport(item.path.points.back(),0);
+        r.marker(g);assert(r.moving.v.empty()&&r.effects.v.empty());
+    }
+    g.teleport(course.atDistance(course.total-35),yaw(course.dir(course.total)));draw("freeroam");
+    g.teleport(flat(-6,-330),0);g.timeOfDay=23;g.weather=130;g.tick(.01f,{});draw("night");
     command(g,MENU_KEY);draw("pause");command(g,DOWN);command(g,ACCEPT);draw("guide");command(g,CANCEL);command(g,CANCEL);
     g.teleport(flat(-78,804),-pi/2);g.user.car=TRUCK;g.car.build=stock(TRUCK);g.startJob();draw("work");
+    command(g,MAP_KEY);draw("shiftatlas");command(g,CANCEL);
     g.earned=g.job.paid=5100;g.job.delivered=6;g.mode=RESULT;draw("result");
     g.finishActivity();g.car.build=stock(EXOTIC);g.user.car=EXOTIC;
     g.timeOfDay=11;g.weather=0;g.tick(.01f,{});
@@ -62,14 +82,21 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.teleport(flat(1196,797),-.74f);g.lookUp=.148f;g.timeOfDay=10;draw("docks");
     g.teleport(flat(97,1703),pi-.21f);g.lookUp=.107f;draw("coast");
     g.teleport(g.map.surface(flat(-754,-1735),true).center,-.87f);g.lookUp=.19f;draw("dome");
-    command(g,MAP_KEY);command(g,JOB_KEY);command(g,GARAGE_KEY);
-    g.selectedPlace=stampCount+4;draw("spots");command(g,CANCEL);
+    command(g,MAP_KEY);g.atlas.point(g.map,stuntFirst);draw("spots");command(g,CANCEL);
     g.tracked=-1;g.weather=0;g.rain=g.mist=0;g.timeOfDay=12;
     g.traffic.clear();g.localCars.clear();
-    g.teleport(parking[0].center+flat(0,98),0);draw("entrance");
-    g.teleport(parking[0].center+flat(0,16),-.21f);draw("rooftop");
+    g.teleport(parking[0].center+flat(0,105),0);g.lookUp=.17f;draw("entrance");
+    g.teleport(parking[0].center+flat(0,23),.24f);draw("firstdeck");
+    g.teleport(parking[0].center+flat(64,22),0);draw("ramp");
+    g.teleport(parking[0].center+flat(64,-24),0,2,1);draw("midramp");
+    g.teleport(parking[0].center+flat(36,-56),-pi/2,2);draw("seconddeck");
+    g.teleport(parking[0].center+flat(-32,21),.55f,3);draw("rooftop");
+    g.teleport(parking[1].center+flat(-47,105),.68f);g.lookUp=.36f;draw("mall");
+    g.teleport(parking[3].center+flat(-44,105),.61f);g.lookUp=.29f;draw("inn");
     g.teleport(parking[1].center+flat(0,51),0);draw("downhill");
-    g.teleport(parking[1].center+flat(0,12),-.19f);draw("basement");
+    g.teleport(parking[1].center+flat(0,23),-.16f);draw("basement");
+    g.teleport(parking[1].center+flat(-64,-60),pi,2);draw("lowramp");
+    g.teleport(parking[1].center+flat(-6,-25),.8f,3);draw("bottom");
     auto& jump=stunts[0];
     g.teleport(jump.at(43),jump.heading);g.car.v=jump.axis()*31;
     draw("jump");
@@ -92,8 +119,13 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
         g.teleport(trail[3],yaw(trail[4]-trail[3]));draw(i==0?"grove":i==1?"maple":"country");
     }
     g.teleport(flat(-4,1018),0);g.weather=128;g.timeOfDay=20.1f;g.tick(.008f,{});draw("lanterns");
-    g.user.quality=1;
-    for(int i=0;i<8;i++)r.adapt(34,1);
+    g.user.quality=ULTRA;draw("ultra");
+    assert(r.sceneWidth==1600&&r.sceneHeight==1000&&r.shadowPixels==4096);
+    g.user.quality=HIGH;draw("high");assert(r.shadowPixels==2048);
+    g.user.quality=CUSTOM;g.user.custom=presets[FAST];g.user.custom[SCALE]=5;
+    draw("supersample");assert(r.sceneWidth==1920&&r.sceneHeight==1200);
+    g.user.quality=DECK;
+    for(int i=0;i<8;i++)r.adapt(34,true);
     draw("adaptive");
     assert(r.surfaceReady&&r.sceneWidth==896&&r.sceneHeight==560);
     for(int i=0;i<80;i++)r.adapt(60,1);
@@ -173,7 +205,7 @@ int main(int argc,char** argv){
                 float dt=clamp(float(now-then),0,.1f);then=now;
                 if(avg>=.5){
                     fps=frames/avg;frames=0;avg=0;
-                    if(g.mode==DRIVE)renderer.adapt(fps,g.user.quality);
+                    if(g.mode==DRIVE)renderer.adapt(fps,g.user.graphics()[ADAPTIVE]);
                 }
                 Input in=controls.read(g,dt);
                 if(g.mode==DRIVE){
