@@ -176,11 +176,9 @@ struct Renderer {
             float gap=dist+(g.cam?7.4f:4.47f)+std::max(0.f,tall-1.36f)*1.61f+smooth(4,70,car.speed())*.86f;
             V p=car.p-fwd(angle)*gap;
             // Keep the eye above the actual road behind us on descents.
-            float y=height(p)+tall+(g.cam?3.14f:1.55f);
-            if(garageFloor(car.p)){
-                y=height(p)+car.floorHeight(p)+tall+(g.cam?3.14f:1.55f);
-                if(car.covered())y=std::min(y,height(p)+car.floorHeight(p)+5.1f);
-            }else if(car.lift>0)y+=car.lift;
+            float road=height(p)+car.floorHeight(p);
+            float y=road+tall+(g.cam?3.14f:1.55f);
+            if(car.covered())y=std::min(y,road+5.1f);
             y=std::max(y,car.base().y+tall+.39f);
             eye={p.x,y,p.z};
             // Move in if the chase camera intersects a facade.

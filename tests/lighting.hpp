@@ -31,10 +31,10 @@ void lampChecks(){
             V forward=tilted.body(tilted.layout.headlamp(1))-tilted.body.z*17;
             assert(fabsf(tilted.worldToBody().project(forward).y-tilted.layout.lightY)<.001f);
         }
-        for(const auto& lot:parking){
-            car.place(lot.center+flat(64,-13),0,1,1);
+        for(const auto& lot:parking)for(int link=1;link<=2;link++)for(float x:{-lot.lane,lot.lane}){
+            car.place(lot.center+flat(x,-21),x<0?pi:0,link+1,link);
             V p=car.p+fwd(car.h)*18;
-            V surface=ground(p,lot.rise(p,1,1));
+            V surface=ground(p,lot.rise(p,car.deck,link));
             assert(fabsf(LampRig(car).worldToBody().project(surface).y)<.1f);
         }
     }

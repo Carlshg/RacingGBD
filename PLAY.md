@@ -124,7 +124,12 @@ Drive through the gold stamp at each place in free roam. Each of the 12 stamps p
 
 Open the map with **View or M** and tap **X or G** to focus a parking entrance. Repeat to visit the other pins. Choose **Hikari Sky Park** or **Aobane Rooftop** for an open roof. **Hikari Underpass** is beneath a department store and **Kasumi Basement** is under an inn. Each site has three floors. Look for the P signs among Hikari’s shopfronts, the orange steelwork at Aobane and the tiled gateway at Kasumi. The mint G garages handle customization.
 
-For the closest rooftop from Sakura Quay, drive north across the bridge, turn left at the first junction and follow the blue P signs to Hikari Sky Park. Drive through the gate on the south side. At the top of the entrance ramp, turn right. Turn left at the outer wall and take the side ramp to P2. Follow the arrows across the far aisle to the opposite ramp for P3. The underground garages follow the same layout. Follow the yellow exit signs to return to the street.
+For the closest rooftop from Sakura Quay, drive north across the bridge, turn left at the first junction and follow the blue P signs to Hikari Sky Park. Enter through the south gate. In free roam the minimap switches to a north-up floor plan. The white arrow shows your position and heading.
+
+- **Mint leads to the next level.** Turn right as you enter, then left onto the ramp along the east wall. On level 2, turn left at the landing, left into the centre aisle and left again to reach the next ramp.
+- **Yellow leads out.** Cross the rear aisle to the opposite wall and take the west ramp. From level 3, follow the yellow loop on level 2 to the next west ramp. On level 1, continue straight through the separate exit to the street.
+
+The same markings work underground. Mint takes you deeper, and yellow brings you back up. You can back off a ramp if you miss a turn.
 
 For a first jump, select **Bay Launch**. Turn toward the striped ramp at the end of the route, line up between the marker posts and hold the accelerator. Six sites have a jump and two have a ground-level poster. Each poster you smash in free roam pays ¥1,000 once and restores Focus. Your poster count stays on the island map. Wooden crates at the jumps and in parking areas break apart and reset after you leave.
 
@@ -183,7 +188,7 @@ The total includes the car if unowned, any finish changes and all new upgrade st
 
 Use **Save Game** in Pause, click the left stick or press F5. The game also saves automatically about every 45 seconds of driving, when you quit, and after purchases, payments, stamps, results and settings changes. **Continue** restores your free-roam position, heading, car, camera, time and weather. It keeps your wallet, builds, job counts, stamps and records. An unfinished race or shift returns you to the last saved free-roam position.
 
-Version 9 imports saves from versions 1 through 8. The new KZ07 profile keeps input preferences, per-car drift graphics and the ninth race record. Older builds cannot read the new format. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
+Version 9.1 imports saves from versions 1 through 9. If you saved on the old ramp between levels 2 and 3, Continue puts you at the same height on the new route, facing the same destination. Earlier builds cannot read the new KZ08 format. Keep a backup of driver.bin if you plan to switch versions. The game also keeps a .bak file of the previous readable save.
 
 On Windows the save is normally in `%APPDATA%\KazeDrive\KazeDrive\driver.bin`. On Linux the default is `~/.local/share/KazeDrive/KazeDrive/driver.bin`, with SDL following XDG_DATA_HOME if set. To transfer progress manually, close the game on both machines, back up any existing saves and copy driver.bin into the target save folder. Screen settings carry over too. Use Native when changing monitors.
 

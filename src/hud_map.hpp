@@ -35,10 +35,77 @@ void symbol(V p,int id,float r,bool complete=false){
         line(a+xy(-3,0),a+xy(-1,2),1.7f,mint);line(a+xy(-1,2),a+xy(3,-2),1.7f,mint);
     }
 }
+// Keep the plan north-up like the island map. Each floor has different
+// connections. In particular, both routes loop on the middle floor.
+void parkingPlan(const Game& g,const Parking& lot){
+    auto& car=g.car;
+    int floor=car.deck;
+    float bottom=g.user.car>=TAXI?719:768;
+    float top=bottom-(floor==1?232:177);
+    auto at=[&](float x,float z){return xy(140+1.18f*x,top+99+1.14f*z);};
+    box(32,top,216,bottom-top,navy,.95f);
+    box(32,top,216,3,amber);
+    V a=at(-74,lot.back),b=at(74,lot.front);
+    box(a.x,a.y,b.x-a.x,b.y-a.y,slate);
+    for(float side:{-1.f,1.f}){
+        for(float z:{-46.f,-4.f}){
+            line(at(13*side,z),at(49*side,z),10,blue);
+            for(int j=0;j<=6;j++){
+                float x=(13+6*j)*side;
+                line(at(x,z-4),at(x,z+4),1,faint,.6f);
+            }
+        }
+        line(at(54*side,lot.farEnd),at(54*side,lot.nearEnd),2,ink);
+    }
+    auto path=[&](V color,std::initializer_list<V> points){
+        for(auto b=points.begin()+1;b!=points.end();++b)line(*(b-1),*b,3.8f,color);
+    };
+    auto direction=[&](V p,float angle,V color){
+        circle(p,7,ink);
+        arrow(p,angle,.59f,color);
+    };
+    float east=lot.lane,west=lot.exitX;
+    if(floor==1){
+        for(float x:{0.f,west})line(at(x,lot.front),at(x,lot.gate),22,slate);
+        path(mint,{at(0,lot.gate),at(0,27),at(8,19),at(55,19),at(east,10),at(east,lot.nearEnd)});
+        path(gold,{at(west,lot.nearEnd),at(west,lot.gate)});
+        for(int x=-56;x<-9;x+=10)line(at(x,19),at(x+5,19),3,gold,.82f);
+        direction(at(-32,19),-pi/2,gold);
+        direction(at(0,59),0,mint);
+        direction(at(west,59),pi,gold);
+    }else if(floor==2){
+        path(mint,{at(east,lot.farEnd),at(56,-58),at(13,-58),at(6,-51),at(6,11),
+                   at(14,19),at(55,19),at(east,10),at(east,lot.nearEnd)});
+        path(gold,{at(west,lot.nearEnd),at(-54,19),at(-14,19),at(-6,11),
+                   at(-6,-51),at(-13,-58),at(-56,-58),at(west,lot.farEnd)});
+        direction(at(6,-35),pi,mint);
+        direction(at(-6,-11),0,gold);
+    }else{
+        path(gold,{at(east,lot.farEnd),at(56,-58),at(-56,-58),at(west,lot.farEnd)});
+    }
+    if(floor<3)direction(at(34,19),pi/2,mint);
+    if(floor>1)direction(at(-34,-58),-pi/2,gold);
+    for(float x:{west,east}){
+        V color=x<0||floor==3?gold:mint;
+        line(at(x,lot.farEnd),at(x,lot.nearEnd),13,color,.24f);
+        line(at(x,lot.farEnd),at(x,lot.nearEnd),3.8f,color);
+        direction(at(x,-21),x<0?pi:0,color);
+    }
+    V local=car.p-lot.center,me=at(local.x,local.z);
+    circle(me,10,ink);
+    arrow(me,car.h,.99f,white);
+    text(46,bottom-24,floor==1?"EXIT":"EXIT  "+lot.floorName(floor-1),12,gold,1);
+    text(140,bottom-24,lot.floorName(floor),13,white,1,.5f);
+    if(floor<3)text(234,bottom-24,"TO  "+lot.floorName(floor+1),12,mint,1,1);
+}
 Path previewRoute;
 int previewId=-1;
 V previewFrom{};
 void mapDisplay(Game& g,bool big){
+    if(!big&&g.activity==ROAM)if(auto lot=garageFloor(g.car.p)){
+        parkingPlan(g,*lot);
+        return;
+    }
     auto& view=g.atlas;
     V center=big?view.origin:xy(141,653);
     float r=101,angle=big?0:g.lookH;
@@ -285,7 +352,7 @@ void eventMap(Game& g){
     }else if(id<stuntFirst){
         bool tower=parking[id-parkFirst].level>0;
         line1=tower?"P1 - P3   /   Open rooftop":"B1 - B3   /   Underground";
-        line2="Enter from the south. Turn right inside.";
+        line2="South gate. Right for levels, left for exit.";
     }else if(id<raceFirst){
         line1=stunts[id-stuntFirst].jump?"Line up and launch through the poster.":"Break the poster at road level.";
         line2=g.visited(id-stampFirst)?"Poster smashed":"First smash   /   +1,000 JPY and Focus";

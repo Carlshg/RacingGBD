@@ -2,40 +2,43 @@
 #include "core.hpp"
 
 // The same floor plan drives mesh generation, tires, camera and save restores.
-// Each side lane connects one pair of floors. Turn left at the far wall
-// after the first climb to reach the next ramp.
+// From the south gate, take the right side to reach the next floor.
+// The left side returns to street level through its own gate. Both sides
+// stack parallel grades, so a link identifies a floor pair, not a lane.
 struct Parking {
     enum Site {SKY,MALL,PORT,INN};
     const char* name;V center;float level;Site site;
     static constexpr float front=32,back=-74,gate=86;
+    static constexpr float lane=64,halfWidth=10,exitX=-lane;
+    static constexpr float nearEnd=8,farEnd=-50,run=nearEnd-farEnd;
     V street()const{return center+flat(0,100);}
+    static bool driveway(float x){
+        return fabsf(x)<=halfWidth||fabsf(x-exitX)<=halfWidth;
+    }
     bool inside(V p)const{
         V q=p-center;
-        return q.z>=back&&q.z<=gate&&fabsf(q.x)<=(q.z>front?10.f:74.f);
+        return q.z>=back&&q.z<=gate&&(q.z>front?driveway(q.x):fabsf(q.x)<=lane+halfWidth);
     }
-    static float lane(int i){return i==1?64.f:-64.f;}
-    static float start(int i){return i==1?8.f:-50.f;}
-    static float end(int i){return start(3-i);}
-    static float t(int i,float z){return (z-start(i))/(end(i)-start(i));}
+    static float t(float z){return (nearEnd-z)/run;}
     float rise(V p,int deck=1,int link=0)const{
         float z=p.z-center.z;
-        if(link)return level*(link+clamp(t(link,z)));
+        if(link)return level*(link+clamp(t(z)));
         return level*(deck==1?clamp((gate-z)/(gate-front)):float(deck));
     }
     float grade(V p,int deck=1,int link=0)const{
         float z=p.z-center.z;
-        if(link)return level/(start(link)-end(link));
+        if(link)return level/run;
         return deck==1?level/(gate-front)*smooth(front-2,front+2,z)*smooth(gate+2,gate-2,z):0;
     }
     void traverse(V old,V p,int& deck,int& link)const{
         V q=p-center;
-        if(!link)for(int i=1;i<=2;i++){
-            if(fabsf(q.x-lane(i))>10)continue;
-            float a=t(i,old.z-center.z),b=t(i,q.z);
-            if((deck==i&&a<=0&&b>0)||(deck==i+1&&a>=1&&b<1))link=i;
+        float along=t(q.z);
+        if(!link&&fabsf(fabsf(q.x)-lane)<=halfWidth){
+            float before=t(old.z-center.z);
+            if(deck<3&&before<=0&&along>0)link=deck;
+            if(deck>1&&before>=1&&along<1)link=deck-1;
         }
         if(link){
-            float along=t(link,q.z);
             deck=link+(along>=.5f);
             if(along<=0||along>=1)link=0;
         }

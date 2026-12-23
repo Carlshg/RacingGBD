@@ -136,6 +136,9 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.teleport(parking[0].center+flat(64,-24),0,2,1);draw("midramp");
     g.teleport(parking[0].center+flat(36,-56),-pi/2,2);draw("seconddeck");
     g.teleport(parking[0].center+flat(-32,21),.55f,3);draw("rooftop");
+    g.teleport(parking[0].center+flat(-64,-65),pi,3);draw("returnentry");
+    g.teleport(parking[0].center+flat(-64,-18),pi,2,2);draw("returnramp");
+    g.teleport(parking[0].center+flat(-64,16),pi,1);draw("westgate");
     g.teleport(parking[2].center+flat(-66,-65),-.84f,2);draw("aobane");
     g.teleport(parking[2].center+flat(-66,-65),-.84f,3);draw("aobaneroof");
     g.teleport(parking[0].center+flat(-30,-19),pi,1);draw("parked");
@@ -145,6 +148,7 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.teleport(parking[1].center+flat(0,23),-.16f);draw("basement");
     g.teleport(parking[1].center+flat(-64,-60),pi,2);draw("lowramp");
     g.teleport(parking[1].center+flat(-6,-25),.8f,3);draw("bottom");
+    g.teleport(parking[1].center+flat(-64,43),pi,1);draw("basementexit");
     auto& jump=stunts[0];
     g.teleport(jump.at(43),jump.heading);g.car.v=jump.axis()*31;
     draw("jump");

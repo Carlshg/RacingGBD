@@ -40,11 +40,19 @@ struct Car {
     }
     float floorHeight(V point)const{
         if(auto lot=garageFloor(p)){
-            // Only the entry lane follows the street ramp. The chase camera
+            // Only the two driveways follow street grades. The chase camera
             // can be behind the front wall while the car is in a side aisle.
-            if(!link&&deck==1&&fabsf(point.x-lot->center.x)>10&&p.z<=lot->center.z+Parking::front)
+            if(!link&&deck==1&&!lot->driveway(point.x-lot->center.x)&&p.z<=lot->center.z+Parking::front)
                 return lot->level;
-            return lot->rise(point,deck,link);
+            // The camera and light patches can still be on the incline when
+            // the front of the car has crossed the landing.
+            int floor=deck,rampLink=link;
+            lot->traverse(p,point,floor,rampLink);
+            return lot->rise(point,floor,rampLink);
+        }
+        if(auto lot=garageFloor(point)){
+            if(p.z>=lot->center.z+Parking::gate&&lot->driveway(p.x-lot->center.x))
+                return lot->rise(point);
         }
         return lift;
     }

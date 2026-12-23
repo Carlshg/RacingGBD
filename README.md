@@ -27,7 +27,15 @@ In Desktop Mode, extract the archive and run `KazeDrive/kaze-drive`. Keep the as
 - **Menu** opens Pause. Press **Y** there to open Settings during free roam, a race or a job. Use **Save Game**, click the left stick or press **F5** for a manual save. Autosave runs roughly every 45 seconds and on purchases, rewards and exit.
 - **D-pad Left** or **T** cycles the three original radio stations and Off.
 
-Version 9 imports profiles from versions 1 through 8 and preserves saved Custom graphics. Back up your profile before switching versions, as earlier games cannot read the new save format. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+Version 9.1 imports profiles from versions 1 through 9 and preserves saved Custom graphics. Back up your profile before switching versions, as earlier games cannot read the new save format. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+
+## Separate parking exits in 9.1
+
+All four [public car parks](#public-parking-and-stunts) now have a return ramp on the opposite side of each floor and a separate exit to the street. Follow the mint arrows to explore and the yellow arrows to leave. In free roam the minimap shows your floor and both routes.
+
+| Hikari Sky Park, P3 to P2 | Hikari Underpass, B1 to the street |
+|---|---|
+| ![Yellow exit ramp on the west side of the roof](docs/returnentry.jpg) | ![The separate exit from the basement to street level](docs/basementexit.jpg) |
 
 ## Island Loop update
 
@@ -125,7 +133,7 @@ Select **Settings** in Pause or the main menu, press **Y** while paused, or use 
 |---|---|
 | ![Settings on Deck](docs/settings.jpg) | ![Settings in a paused game](docs/setup.jpg) |
 
-**Deck matches Extreme** at 150% render scale with 4K shadows, a 2.6 km view distance, 730 m of nearby detail, extra particles and live reflections. **Adaptive Quality is off by default.** Enable it under **Settings → Graphics** to reduce detail, shadows and then resolution during sustained slowdowns. High uses 100% scale and Ultra uses 125%. Check **Settings → Display → FPS Counter** on your hardware. Version 9 has yet to be benchmarked on a physical Steam Deck.
+**Deck matches Extreme** at 150% render scale with 4K shadows, a 2.6 km view distance, 730 m of nearby detail, extra particles and live reflections. **Adaptive Quality is off by default.** Enable it under **Settings → Graphics** to reduce detail, shadows and then resolution during sustained slowdowns. High uses 100% scale and Ultra uses 125%. Check **Settings → Display → FPS Counter** on your hardware. Version 9.1 has yet to be benchmarked on a physical Steam Deck.
 
 | Ultra | Extreme |
 |---|---|
@@ -143,9 +151,11 @@ Press **M** or **View** to open all 40 destinations. Move the cursor with the mo
 
 On the map, press **G** or **X** to focus the parking entrances in turn. Blue P symbols mark the two rooftop garages. Violet P symbols lead underground. For a first visit, follow the route to **Hikari Sky Park** just west of the bridge in Hikari City.
 
-Drive in from the south and take the first right. The first side ramp leads to the second floor. Cross the far aisle and take the opposite ramp for the third floor. Follow yellow exit signs to return to the street. Your floor and ramp position are saved.
+Enter from the south. The **right side** takes you to P2 and P3 or down to B2 and B3. The **left side** takes you back to the street. On the middle floor, follow the matching arrows through the centre aisle to stay on the same route. On the third floor, cross the rear aisle to the yellow EXIT sign. After reaching the first floor, keep straight through the exit gate.
 
-The renderer now checks the full building at every camera angle, including the rear corners of Aobane Rooftop. Cars in the bays have weight and parking brakes. Hit one at an angle and it can slide or turn before rolling to a stop.
+Continue restores your floor and ramp position. The lift lobbies and vending machines sit farther back to give buses and trucks room to turn.
+
+Cars in the bays have weight and parking brakes. Hit one at an angle and it can slide or turn before rolling to a stop.
 
 | Aobane on P2 | Parking bays at Hikari |
 |---|---|
@@ -154,6 +164,8 @@ The renderer now checks the full building at every camera angle, including the r
 | Entering Hikari Sky Park | The first ramp to P2 |
 |---|---|
 | ![Street entrance to three floors](docs/entrance.jpg) | ![Wayfinding arrows on the P2 ramp](docs/ramp.jpg) |
+| **Returning from P3** | **Heading out from P1** |
+| ![The yellow loop through P2](docs/returnramp.jpg) | ![The west gate opens onto the street](docs/westgate.jpg) |
 | **Hikari department store** | **Kasumi inn** |
 | ![Parking below the department store](docs/mall.jpg) | ![B1 to B3 below the inn](docs/inn.jpg) |
 
@@ -264,8 +276,8 @@ make
 
 | Command | What it checks or produces |
 |---|---|
-| `make test` | Nitrous, traffic passes, blocked lanes, drift volume, bus doors, wheel wells, boat routes, shore recovery, street joins, weather, rain direction, all 15 vehicle meshes, collision response, menu inputs, all 40 map pins, nine drive-up race starts, wet bus turns, radio decoding, custom bindings and toggles, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
-| `make smoke` | Offscreen OpenGL checks for 113 scenes and menus, wet slopes, hill lighting, beam stability at full steering lock, 1,728 parking views, all cherry trunks, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
+| `make test` | Nitrous, traffic passes, blocked lanes, drift volume, bus doors, wheel wells, boat routes, shore recovery, street joins, weather, rain direction, all 15 vehicle meshes, collision response, menu inputs, all 40 map pins, nine drive-up race starts, wet bus turns, radio decoding, custom bindings and toggles, jobs, duels, queues, all 16 internal parking ramps in both directions, mid-ramp save migration, rewards, settings, resolution rollback and previous profiles |
+| `make smoke` | Offscreen OpenGL checks for 117 scenes and menus, wet slopes, hill lighting, beam stability at full steering lock, 1,728 parking views, all cherry trunks, all presets, race gate visibility and drives through every parking level with scenery collisions, including a wet run in the bus. Requires SDL's offscreen driver and a working GL implementation. |
 | `./kaze-drive --benchmark --windowed` | Three 1280 × 800 scripted rendering runs with fixed scenery settings, average fps and frame times. Add `--fast` or `--extreme` to compare presets. |
 | `./kaze-drive --screenshots` | Writes the visual test scenes to PPM files in the current directory |
 | `make package` | Builds the Linux archive in the build directory |
@@ -286,6 +298,6 @@ For handheld verification, check the waterfront grid, Hikari in rain and Shiro P
 ### SHA-256 checksums
 
 ```text
-7ffee658bb08d7648c02882d6e0a1d087eb81323a7b5b19858999b6f4db8e38c  KazeDrive-Windows-x64.zip
-36ad818e04fd16c6b8bc95b2079384ea6b19e91493cad29ba4f0dc430127bc06  KazeDrive-linux-x86_64.tar.gz
+8bbb1d339cff1b0ccda3b15599ce26da640e72ffdbf3aeb442b3349749c262e1  KazeDrive-Windows-x64.zip
+7a6630fabac1b72f39ee6f0071fdc2953e05d7e69f145783e017da8eb643d4bf  KazeDrive-linux-x86_64.tar.gz
 ```

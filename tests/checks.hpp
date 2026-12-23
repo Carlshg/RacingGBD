@@ -224,35 +224,47 @@ void revisedChecks(){
     remove(g.savePath.c_str());remove((g.savePath+".bak").c_str());
 }
 
-// Drive a single continuous route using steering and pedals. The driver
-// must leave the road, find both side ramps, turn on the third floor and
-// reach the exit again without resets or changes to its position.
+// A continuous drive with steering and pedals, from the south entrance
+// to the third floor and out through the west gate without ever reversing.
 void throughParking(Game& g,const Parking& lot){
     auto p=flat;
     Path path;
-    auto line=curve({p(0,100),p(0,51),p(0,32),p(3,23),p(12,19),p(37,19),p(53,19),
-                     p(62,15),p(64,6),p(64,-21),p(64,-46),p(62,-55),p(54,-59),
-                     p(34,-58),p(0,-58),p(-34,-58),p(-54,-59),p(-62,-55),p(-64,-46),
-                     p(-64,-20),p(-64,6),p(-61,15),p(-51,20),p(-30,20),p(-9,20),
-                     p(2,17),p(6,7),p(6,-32),p(6,-47),p(5,-54),p(0,-57),p(-5,-54),
-                     p(-6,-47),p(-6,-30),p(-6,6),p(-10,16),p(-20,20),p(-51,20),
-                     p(-61,15),p(-64,6),p(-64,-20),p(-64,-46),p(-62,-55),p(-54,-59),
-                     p(-34,-58),p(0,-58),p(34,-58),p(54,-59),p(62,-55),p(64,-46),
-                     p(64,-21),p(64,6),p(62,15),p(53,19),p(37,19),p(12,19),p(3,23),
-                     p(0,32),p(0,51),p(0,100)});
+    Line points={p(0,100),p(0,51),p(0,32),p(3,23),p(12,19)};
+    for(int i=1;i<=2;i++){
+        points.insert(points.end(),{p(37,19),p(53,19),p(62,15),p(64,6),p(64,-21),
+                                    p(64,-46),p(62,-55),p(54,-59),p(34,-58)});
+        if(i==1)points.insert(points.end(),{p(14,-58),p(6,-55),p(4,-46),p(4,-21),
+                                           p(4,6),p(7,15),p(16,19)});
+    }
+    points.push_back(p(0,-58));
+    for(int i=2;i>=1;i--){
+        points.insert(points.end(),{p(-34,-58),p(-54,-59),p(-62,-55),p(-64,-46),
+                                    p(-64,-21),p(-64,6)});
+        if(i==2)points.insert(points.end(),{p(-61,15),p(-51,20),p(-30,20),p(-14,20),
+                     p(-6,16),p(-4,7),p(-4,-30),p(-4,-47),p(-6,-55),p(-14,-58)});
+    }
+    points.insert(points.end(),{p(-64,22),p(-64,51),p(-64,100)});
+    auto line=curve(points);
     for(V point:line)path.add(lot.center+point);
     g.teleport(lot.street(),0);
-    float d=0;bool top=false;
+    float d=0;bool top=false,westGate=false;
+    vector<int> ramps;
     for(int tick=0;tick<120*160&&d<path.total-4;tick++){
         auto& car=g.car;
         while(d<path.total-1&&len2(car.p-path.atDistance(d+1))<len2(car.p-path.atDistance(d)))d++;
         float a=wrap(yaw(path.atDistance(d+5)-car.p)-car.h);
         float speed=car.speed();
+        int previous=car.link;
         g.tick(1.f/120,{clamp(7-speed),clamp(speed-7),clamp(a*3.1f,-1,1)});
+        if(car.link&&!previous)ramps.push_back(car.p.x>lot.center.x?car.link:-car.link);
         top|=car.deck==3&&!car.link;
+        V local=car.p-lot.center;
+        if(fabsf(local.x-lot.exitX)<3&&fabsf(local.z-59)<.1f)
+            westGate=fabsf(car.lift-lot.level*.5f)<.03f;
     }
     if(!top||d<path.total-5)fprintf(stderr,"Parking test at %s failed %.1f/%.1f, %f %f, tier %d\n",lot.name,d,path.total,g.car.p.x-lot.center.x,g.car.p.z-lot.center.z,g.car.deck);
-    assert(top&&d>path.total-5&&fabsf(g.car.lift)<.1f);
+    assert((ramps==vector<int>{1,2,-2,-1}));
+    assert(top&&westGate&&d>path.total-5&&fabsf(g.car.lift)<.1f&&g.car.deck==1);
 }
 
 void playSpaceChecks(const Map* scenery=nullptr){
@@ -275,6 +287,19 @@ void playSpaceChecks(const Map* scenery=nullptr){
     }
     for(auto& lot:parking){
         throughParking(g,lot);
+        // The chase camera can trail the player by several metres.
+        // Keep it on the correct grade just after each landing.
+        for(int link=1;link<=2;link++){
+            g.teleport(lot.center+flat(lot.exitX,lot.nearEnd+1),pi,link);
+            V q=lot.center+flat(lot.exitX,lot.nearEnd-6);
+            assert(fabsf(g.car.floorHeight(q)-lot.rise(q,link,link))<.01f);
+            g.teleport(lot.center+flat(lot.lane,lot.farEnd-1),0,link+1);
+            q=lot.center+flat(lot.lane,lot.farEnd+6);
+            assert(fabsf(g.car.floorHeight(q)-lot.rise(q,link,link))<.01f);
+        }
+        g.teleport(lot.center+flat(lot.exitX,lot.gate+1),pi);
+        V q=lot.center+flat(lot.exitX,lot.gate-6);
+        assert(fabsf(g.car.floorHeight(q)-lot.rise(q))<.01f);
         g.teleport(lot.street(),0);
         // Enter from the actual street, cross the deck, and reverse onto the road.
         for(int i=0;i<2000&&g.car.p.z>lot.center.z-21;i++)
@@ -282,20 +307,19 @@ void playSpaceChecks(const Map* scenery=nullptr){
         assert(fabsf(g.car.lift-lot.level)<.02f&&g.car.p.z<lot.center.z-20);
         for(int i=0;i<2800&&g.car.p.z<lot.center.z+99;i++)g.tick(1.f/120,{0,1});
         assert(fabsf(g.car.lift)<.01f&&g.car.p.z>lot.center.z+98);
-        for(int lane=1;lane<=2;lane++){
-            float direction=lane==1?-1:1;
-            V approach=lot.center+flat(lot.lane(lane),lot.start(lane)-direction*10);
-            g.teleport(approach,lane==1?0:pi,lane);
+        for(float x:{lot.lane,lot.exitX})for(int link=1;link<=2;link++){
+            V approach=lot.center+flat(x,lot.nearEnd+10);
+            g.teleport(approach,0,link);
             bool sloped=false;
-            for(int i=0;i<1700&&lot.t(lane,g.car.p.z-lot.center.z)<1.17f;i++){
+            for(int i=0;i<1700&&lot.t(g.car.p.z-lot.center.z)<1.17f;i++){
                 g.tick(1.f/120,{g.car.speed()<11?1.f:0.f});
-                sloped|=g.car.link==lane&&fabsf(g.car.grade)>.1f;
+                sloped|=g.car.link==link&&fabsf(g.car.grade)>.1f;
             }
-            assert(sloped&&g.car.deck==lane+1&&!g.car.link&&fabsf(g.car.lift-lot.level*(lane+1))<.02f);
+            assert(sloped&&g.car.deck==link+1&&!g.car.link&&fabsf(g.car.lift-lot.level*(link+1))<.02f);
             g.car.v={};
-            for(int i=0;i<2100&&lot.t(lane,g.car.p.z-lot.center.z)>-.13f;i++)
+            for(int i=0;i<2100&&lot.t(g.car.p.z-lot.center.z)>-.13f;i++)
                 g.tick(1.f/120,{0,g.car.speed()<10?1.f:0.f});
-            assert(g.car.deck==lane&&!g.car.link&&fabsf(g.car.lift-lot.level*lane)<.02f);
+            assert(g.car.deck==link&&!g.car.link&&fabsf(g.car.lift-lot.level*link)<.02f);
         }
     }
     int start=g.user.wallet;
@@ -324,18 +348,43 @@ void playSpaceChecks(const Map* scenery=nullptr){
         for(int t=0;t<1100&&s.length(g.car.p)<140;t++)g.tick(1.f/120,{1});
         assert(g.user.wallet==start+(i+1)*1000);
     }
-    puts("PASS: six open gravel routes, twelve parking floors and both directions on every ramp, crates, six jumps and eight posters.");
+    if(scenery){
+        // The long-wheelbase bus used to snag a vending machine at the
+        // rear of the first ramp when turning on wet tires.
+        g.user.car=BUS;g.car.build=stock(BUS);
+        g.weather=118;
+        throughParking(g,parking[2]);
+    }
+    puts("PASS: six open gravel routes, four gate-to-gate drives, twelve parking floors and sixteen reversible ramps, crates, six jumps and eight posters.");
 }
 
 void cityChecks(){
     Game g;
     g.traffic.clear();g.localCars.clear();
     g.savePath="build/check-parking.bin";
-    for(auto& lot:parking)for(int lane=1;lane<=2;lane++){
-        g.teleport(lot.center+flat(lot.lane(lane),-18),lane==1?0:pi,lane,lane);
-        V p=g.car.base();assert(g.save());
-        g.teleport({},0);g.loadProfile();
-        assert(g.car.link==lane&&len2(p-g.car.base())<.01f);
+    for(auto& lot:parking){
+        for(float x:{lot.lane,lot.exitX})for(int link=0;link<=2;link++){
+            g.teleport(lot.center+flat(link?x:(x<0?x:0),link?-18:59),x>0?0:pi,link?link:1,link);
+            V p=g.car.base();assert(g.save());
+            g.teleport({},0);g.loadProfile();
+            assert(g.car.link==link&&len2(p-g.car.base())<.01f);
+        }
+        // A V9 driver saved a quarter of the way from level 2 to 3.
+        // Match the exact height, and face the same destination on reload.
+        for(bool returning:{false,true}){
+            auto& profile=g.user;
+            profile.savedDeck=profile.savedLink=2;
+            profile.resume.x=lot.center.x-63;
+            profile.resume.z=lot.center.z-35.5f;
+            profile.resume.h=returning?0:pi;
+            FILE* f=openGameFile(g.savePath,true);assert(f);
+            assert(fwrite("KZ07",4,1,f)&&fwrite(&profile,sizeof(profile),1,f));
+            fclose(f);
+            g.loadProfile();
+            assert(g.car.link==2&&fabsf(g.car.lift-2.25f*lot.level)<.01f);
+            assert(fabsf(g.car.p.x-lot.center.x-(returning?-63:63))<.01f);
+            assert(fabsf(cosf(g.car.h)-(returning?-1:1))<.01f);
+        }
     }
     remove(g.savePath.c_str());remove((g.savePath+".bak").c_str());g.savePath.clear();
     g.display.begin();

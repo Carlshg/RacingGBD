@@ -128,10 +128,18 @@ struct World {
             for(auto& lot:parking)if(lot.level<0&&fabsf(a.x+6-lot.center.x)<21&&
                 a.z-lot.center.z>=12&&a.z-lot.center.z<=86)excavated=true;
             if(excavated)continue;
+            // Keep the landscape RNG sequence fixed outside the garages.
+            float toneA=rng.range(.96f,1.04f),toneB=rng.range(.96f,1.04f);
+            for(auto& lot:parking)if(lot.level<0){
+                float x=lot.center.x+Parking::exitX;
+                if(a.x<x+Parking::halfWidth&&c.x>x-Parking::halfWidth&&
+                   a.z<lot.center.z+Parking::gate&&c.z>lot.center.z+Parking::front)excavated=true;
+            }
+            if(excavated)continue;
             Mesh& m=chunk((a+c)*.5f).base;
             V grass=mix(rgb(0x75b958),rgb(0xb7d857),.5f+.25f*sinf(a.x*.024f)+.25f*cosf(a.z*.039f));
-            m.tri(a,b,d,grass*rng.range(.96f,1.04f),GRASS);
-            m.tri(d,b,c,grass*rng.range(.96f,1.04f),GRASS);
+            m.tri(a,b,d,grass*toneA,GRASS);
+            m.tri(d,b,c,grass*toneB,GRASS);
             auto bank=[&](V a,V b,V step){if(water((a+b)*.5f+step))
                 m.quad(a,b,{b.x,-4,b.z},{a.x,-4,a.z},rgb(0x717083));};
             bank(a,b,flat(-1,0));bank(b,c,flat(0,1));bank(c,d,flat(1,0));bank(d,a,flat(0,-1));

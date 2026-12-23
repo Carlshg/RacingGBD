@@ -1,6 +1,7 @@
 #pragma once
 #include "core.hpp"
 #include "settings.hpp"
+#include "playground.hpp"
 #include <cstddef>
 #include <cerrno>
 enum Body {COUPE,JEEP,MUSCLE,HATCH,SPORT,PICKUP,GT,RALLY,VAN,EXOTIC,WAGON,HYPER,TAXI,BUS,TRUCK};
@@ -143,7 +144,7 @@ struct Profile {
         string tmp=path+".tmp",bak=path+".bak";
         auto f=openGameFile(tmp,true);
         if(!f)return false;
-        bool written=fwrite("KZ07",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
+        bool written=fwrite("KZ08",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
         if(fclose(f)!=0||!written){removeGameFile(tmp);return false;}
         // Preserve the last readable profile before replacing the main file.
         Profile old;
@@ -154,7 +155,8 @@ struct Profile {
         if(auto f=openGameFile(path)){
             Profile next;char id[4]{};
             bool ok=fread(id,4,1,f);
-            if(ok&&!memcmp(id,"KZ07",4))ok=fread(&next,sizeof(next),1,f);
+            bool oldRamps=memcmp(id,"KZ08",4)!=0;
+            if(ok&&(!oldRamps||!memcmp(id,"KZ07",4)))ok=fread(&next,sizeof(next),1,f);
             else{
                 // Pre-09 profiles have eight race slots and no drift art.
                 // KZ06 added nitrous and the tire slider after the old fields.
@@ -173,13 +175,25 @@ struct Profile {
             // Version 4 used the slot now occupied by Extreme for Custom.
             if(!memcmp(id,"KZ04",4)&&next.quality==4)next.quality=CUSTOM;
             ok=ok&&next.valid();
+            // Earlier second ramps pointed south. Rotate a mid-ramp save
+            // onto the new grade, keeping height, travel direction and offset.
+            if(ok&&oldRamps&&next.savedLink==2){
+                auto& r=next.resume;
+                if(auto lot=garageFloor(flat(r.x,r.z))){
+                    if(cosf(r.h)<0){
+                        r.x=2*lot->center.x-r.x;
+                        r.h=wrap(r.h+pi);
+                    }else r.h=wrap(pi-r.h);
+                    r.z=2*lot->center.z+Parking::nearEnd+Parking::farEnd-r.z;
+                }
+            }
             fclose(f);if(ok)*this=next;
             return ok;
         }
         return false;
     }
 };
-static_assert(offsetof(Profile,builds)==88&&sizeof(Build)==48,"KZ07 vehicle layout");
+static_assert(offsetof(Profile,builds)==88&&sizeof(Build)==48,"KZ08 vehicle layout");
 static_assert(offsetof(Profile,resume)==892&&offsetof(Profile,posters)==924&&
               offsetof(Profile,custom)==944&&offsetof(Profile,tireVolume)==996&&
-              offsetof(Profile,controls)==1000&&sizeof(Profile)==1176,"KZ07 profile layout");
+              offsetof(Profile,controls)==1000&&sizeof(Profile)==1176,"KZ08 profile layout");
