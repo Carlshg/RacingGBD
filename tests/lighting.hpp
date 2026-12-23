@@ -54,6 +54,22 @@ bool paintedAbove(const Mesh& mesh,V p){
     }
     return false;
 }
+// Intersect the actual triangles from the side. The hub should be
+// recessed and visible through an opening rather than covered by a
+// door panel or flush with a continuous side panel.
+float outsideFace(const Mesh& mesh,float side,float y,float z){
+    float nearest=0;
+    for(size_t i=0;i<mesh.v.size();i+=3){
+        V a=mesh.v[i].p,b=mesh.v[i+1].p-a,c=mesh.v[i+2].p-a;
+        float area=cross(b,c).x;
+        if(fabsf(area)<1e-7f)continue;
+        V offset=V{0,y,z}-a;
+        float u=cross(offset,c).x/area,v=cross(b,offset).x/area;
+        if(u>=-.0001f&&v>=-.0001f&&u+v<=1.0001f)
+            nearest=std::max(nearest,side*(a.x+u*b.x+v*c.x));
+    }
+    return nearest;
+}
 void bodyworkChecks(){
     Mesh mesh;
     for(int id=0;id<carCount;id++)for(bool close:{false,true})for(float lock:{-1.f,0.f,1.f}){
@@ -77,5 +93,21 @@ void bodyworkChecks(){
             assert(len(sum[i]/float(lenses[i])-mount)<.0001f);
         }
     }
+    for(int id=0;id<carCount;id++)for(int livery=0;livery<4;livery++)for(bool near:{true,false}){
+        Car c;c.build=stock(id);c.build[LIVERY]=livery;c.place({},0);
+        VehicleLayout f(c);mesh.v.clear();vehicle(mesh,c,near);
+        float y=suspension(c).o.y+f.r;
+        for(float axle:{f.front,f.rear}){
+            if(id==BUS)for(int door:{0,1})
+                assert(fabsf(f.door(door)-axle)>f.doorWidth(door)*.5f+f.r+f.clearance()+.04f);
+            for(float s:{-1.f,1.f}){
+                float hub=outsideFace(mesh,s,y,axle);
+                float tire=outsideFace(mesh,s,y+f.r*.80f,axle);
+                assert(hub>f.w-.105f&&hub<f.w-.052f);
+                assert(tire>hub+.02f&&tire<f.w-.015f);
+            }
+        }
+    }
+    puts("PASS: recessed wheels for 15 vehicles, all liveries and both mesh levels, clear bus doors.");
     puts("PASS: tire crowns and headlamp lenses at both mesh detail levels and three steering angles.");
 }

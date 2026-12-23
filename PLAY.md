@@ -30,12 +30,13 @@ F11 switches modes for this session. To recover from a display problem, start wi
 | Accelerate | RT | W or Up |
 | Brake, then reverse | LT | S or Down |
 | Steer | Left stick | A and D or Left and Right |
-| Tap handbrake to drift | A | Space |
+| Hold nitrous after fitting a kit | A | Left Ctrl |
+| Handbrake or tap to drift | X | Space |
 | Focus, hold to use | RB | Either Shift |
 | Look left, right, up and down | Right stick | Q, E, I and K |
 | Change view | Click right stick | C |
 | Reset to road | LB | R |
-| Enter a garage or open its location on the island map | X | G |
+| Enter a garage or open its location on the island map | D-pad Up | G |
 | Open or close the island map | View | M |
 | Move the map cursor | Left stick | Mouse or WASD |
 | Snap to the next pin in a direction | D-pad | Arrow keys |
@@ -45,7 +46,7 @@ F11 switches modes for this session. To recover from a display problem, start wi
 | Recenter map | Click left stick | R |
 | Set or clear a route | A | Left click or Enter |
 | Fast travel to garage or quick race at selected pin | Y | J |
-| Enter a race at its roadside start | X | G or Enter |
+| Enter a race at its roadside start | D-pad Up | G or Enter |
 | Switch Settings tabs | LB or RB | Q and E |
 | Accept a street duel | Y | J |
 | Decline a street duel | B | N |
@@ -60,11 +61,23 @@ F11 switches modes for this session. To recover from a display problem, start wi
 | Back | B | Esc |
 | Fullscreen toggle | Launch option | F11 |
 
+## Nitrous
+
+At any mint G tuning garage, highlight **Nitrous** below Brakes, choose a stage and confirm **Buy & Drive**. Each kit belongs to one vehicle, including work vehicles. The blue N2O meter below Focus appears once the kit is installed.
+
+| Stage | Price to add this stage | Total from stock | Full tank |
+|---|---|---|---|
+| 1 | ¥1,800 | ¥1,800 | 2.5 seconds |
+| 2 | ¥3,600 | ¥5,400 | 3.5 seconds |
+| 3 | ¥5,400 | ¥10,800 | 4.5 seconds |
+
+Hold **A or Left Ctrl** on a clear straight for extra acceleration and a higher speed limit. Release the button to save the rest of the tank. The tank refills while moving forward after a short delay. Drift to refill faster. The foot brake, handbrake, reverse and jumps interrupt the boost. Starting a grid race gives you a full tank. Road resets keep your current fuel.
+
 ## Grip, drift and Focus
 
 For a clean corner, brake before the turn and ease onto the throttle as you straighten the wheel. Steering gets less sensitive at high speed. Rain reduces grip. Expect around 100 km/h on level grass in the starter coupe. The 4×4 can carry more speed across rough ground.
 
-To drift, enter a bend above 31 km/h, steer and **tap A or Space**. Leave the throttle on and keep some steering input to hold the slide. You can also tap the brake while accelerating into a bend. Countersteer, straighten the wheel or lift to recover grip. The brush strokes and tire marks follow the rear wheels. Chain slides less than 1.35 seconds apart to build a score. Pause shows your best.
+To drift, enter a bend above 31 km/h, steer and **tap X or Space**. Leave the throttle on and keep some steering input to hold the slide. You can also tap the brake while accelerating into a bend. Countersteer, straighten the wheel or lift to recover grip. The brush strokes and tire marks follow the rear wheels. Chain slides less than 1.35 seconds apart to build a score. Pause shows your best. Tire noise changes with speed, slip, rain and road surface. Set **Settings → Driving & Audio → Drift Sound** to zero to mute the slide without muting the engine or radio.
 
 Hold RB or Shift to use Focus. A full meter lasts about 8.7 seconds. The world runs at 23.5% speed, the tires grip and the car turns more sharply. Release the button to recharge. Drifting helps recharge it faster.
 
@@ -100,7 +113,7 @@ Drive through the gold stamp at each place in free roam. Each of the 12 stamps p
 
 ## Parking, jumps and gravel trails
 
-Open the map with **View or M** and tap **X or G** to focus a parking entrance. Repeat to visit the other pins. Choose **Hikari Sky Park** or **Aobane Rooftop** for an open roof. **Hikari Underpass** is beneath a department store and **Kasumi Basement** is under an inn. Each site has three floors. The mint G garages handle customization.
+Open the map with **View or M** and tap **X or G** to focus a parking entrance. Repeat to visit the other pins. Choose **Hikari Sky Park** or **Aobane Rooftop** for an open roof. **Hikari Underpass** is beneath a department store and **Kasumi Basement** is under an inn. Each site has three floors. Look for the P signs among Hikari’s shopfronts, the orange steelwork at Aobane and the tiled gateway at Kasumi. The mint G garages handle customization.
 
 For the closest rooftop from Sakura Quay, drive north across the bridge, turn left at the first junction and follow the blue P signs to Hikari Sky Park. Drive through the gate on the south side. At the top of the entrance ramp, turn right. Turn left at the outer wall and take the side ramp to P2. Follow the arrows across the far aisle to the opposite ramp for P3. The underground garages follow the same layout. Follow the yellow exit signs to return to the street.
 
@@ -112,13 +125,13 @@ The thin tan lines on the map are six gravel trails. Follow the green TRAIL sign
 
 City lights cycle through green, amber and red. Both directions stop briefly before the cross street opens. Nearby traffic slows for queues and for a stopped car ahead. Race opponents compete through the junctions.
 
-Drive a non-work car in free roam without a GPS route. When you're moving with traffic, a nearby driver may flash a **Race Me?** invitation. Press **Y or J** to race, **B or N** to decline, or let the invitation expire. Accepting starts a rolling one-on-one race with that same driver. You keep your speed and position. Follow the gates to a randomly chosen finish along the road. Traffic stays on the course.
+Drive a non-work car in free roam without a GPS route. When you're moving with traffic, a nearby driver may flash a **Race Me?** invitation. Press **Y or J** to race, **B or N** to decline, or let the invitation expire. Accepting starts a rolling one-on-one race with that same driver. You keep your speed and position. Follow the gates to a randomly chosen finish along the road. Traffic stays on the course. Your rival checks for gaps, attempts passes, brakes behind a queue and can back out of a jam. On Normal and Hard, look for blue exhaust flames when the rival uses nitrous.
 
 The winner earns ¥2,000 on Easy, ¥3,000 on Normal or ¥4,500 on Hard. Second place earns nothing in a duel. Change difficulty in Settings → Driving & Audio or on a race entry screen. Pause and choose Abandon Event to leave early.
 
 ## Racing
 
-Drive to a pink double-chevron start. Press **X** on the controller or **G or Enter** on the keyboard when the Enter Race prompt appears. Choose a difficulty with Left or Right and confirm with A or Enter. Back cancels without starting. For a shortcut, select a race on the island map and press Y or J to open the same entry screen.
+Drive to a pink double-chevron start. Press **D-pad Up** on the controller or **G or Enter** on the keyboard when the Enter Race prompt appears. Choose a difficulty with Left or Right and confirm with A or Enter. Back cancels without starting. For a shortcut, select a race on the island map and press Y or J to open the same entry screen.
 
 Race five rivals through the mint gates in order. The checkered finish banner appears at the final checkpoint of an accepted race. Rivals brake for corners and can be pushed off line in collisions. The gold dot on the minimap marks the next gate. A race reset returns you to the last gate with a two-second penalty.
 
@@ -145,7 +158,7 @@ Select one of the three work vehicles in the garage and confirm Drive. Tap Y or 
 
 Look for mint G signs on the roadside and minimap. There are seven garages at Sakura Quay, Hikari West, Shiro Pass, Kasumi, Ume Valley, Nagisa Coast and Aobane.
 
-- In free roam, press X or G near a garage to enter. Away from garages and races this opens the island map focused on the nearest garage. Tap the same button again to close it.
+- In free roam, press D-pad Up or G near a garage to enter. Away from garages and races this opens the island map focused on the nearest garage. Use B or Esc to close the map.
 - Select a mint G pin on the map. Press A or Enter for directions. The route recalculates if you go off course.
 - Press Y or J with a mint G selected to fast-travel there for free. When you exit, you'll be parked outside that location. All seven garages share your collection and balance.
 
@@ -159,7 +172,7 @@ The total includes the car if unowned, any finish changes and all new upgrade st
 
 Use **Save Game** in Pause, click the left stick or press F5. The game also saves automatically about every 45 seconds of driving, when you quit, and after purchases, payments, stamps, results and settings changes. **Continue** restores your free-roam position, heading, car, camera, time and weather. It keeps your wallet, builds, job counts, stamps and records. An unfinished race or shift returns you to the last saved free-roam position.
 
-Version 7 reads profiles from versions 1 to 6. The save format matches versions 5 and 6, including your current parking floor or ramp. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
+Version 8 imports saves from versions 1 through 7. It writes the new KZ06 format for nitrous upgrades and drift volume. Older builds cannot read the new format. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
 
 On Windows the save is normally in `%APPDATA%\KazeDrive\KazeDrive\driver.bin`. On Linux the default is `~/.local/share/KazeDrive/KazeDrive/driver.bin`, with SDL following XDG_DATA_HOME if set. To transfer progress manually, close the game on both machines, back up any existing saves and copy driver.bin into the target save folder. Screen settings carry over too. Use Native when changing monitors.
 
@@ -182,6 +195,6 @@ For a performance check, set Weather to Storm in Pause and drive past the lit bu
 
 Render scale changes the 3D scene from 70% to 175%. The HUD stays at display resolution. Higher scales need more GPU time. Use Display for resolution, field of view, impact shake and the FPS counter. Driving & Audio includes stick response, volume, radio, race difficulty and the control guide.
 
-Use `--fast` for a lower-load launch. Add `--extreme` to the benchmark command to measure the highest preset. Pause lets you change time and weather in free roam. D-pad Left or T cycles through Neon FM, Coast FM, Summit FM and Off. The three stations use original synthesized music. To listen to your own music, turn the radio off and play audio in a separate app. Engine and tire sounds stay on.
+Use `--fast` for a lower-load launch. Add `--extreme` to the benchmark command to measure the highest preset. Pause lets you change time and weather in free roam. D-pad Left or T cycles through Neon FM, Coast FM, Summit FM and Off. The three stations use original synthesized music. To listen to your own music, turn the radio off and play audio in a separate app. The music switch leaves engine and tire volume unchanged.
 
 Run `./kaze-drive --benchmark --windowed` in a terminal to measure three 1280 × 800 rendering runs. It prints average fps, 99th-percentile frame time and worst frame time. At 60 fps each frame has about 16.67 ms. The benchmark uses scripted camera positions without adaptive reductions and does not change saves. Check sustained gameplay on the actual device as well.

@@ -4,7 +4,9 @@
 struct Audio {
     u32 device=0;
     std::atomic<float> pitch{0},power{0},slide{0},crash{0},wind{0},volume{0};
-    std::atomic<float> leaves{0},metal{0},rumble{0},spray{0};
+    std::atomic<float> leaves{0},metal{0},rumble{0},spray{0},jet{0};
+    std::atomic<float> rubber{0},texture{0};
+    float scrub=0,center=.11f,low=0,band=0,grit=0,flutter=0;
     std::atomic<int> station{0};
     float tone=0,phase=0,beat=0,noise=0,level=0,bass=0,lead=0;
     unsigned bar=0;
@@ -20,9 +22,18 @@ struct Audio {
     ~Audio(){if(device)SDL_CloseAudioDevice(device);}
     void update(const Game& g,Input input){
         bool drive=g.mode==DRIVE;
+        jet=drive?g.car.jet:0;
         pitch=(33+g.car.rpm*116)*(g.focus?.59f:1)*(g.user.car>=BUS?.65f:1);
         power=drive?.065f+.125f*input.throttle+.055f*input.brake:0;
-        slide=drive?clamp((g.car.slip-3)/12.f)*.21f:0;
+        // Slip moves a damped band of friction noise independently of
+        // engine RPM. Wet asphalt hisses and loose surfaces sound coarser.
+        float slip=smooth(2.4f,15.f,g.car.slip);
+        float loose=garageFloor(g.car.p)?0:smooth(.35f,3.8f,g.map.surface(g.car.p).edge);
+        float wet=g.car.covered()?0:g.wetness();
+        float speed=smooth(4.f,48.f,g.car.speed());
+        texture=clamp(loose+.58f*wet);
+        rubber=(.068f+.063f*speed+.031f*slip-.043f*loose-.021f*wet)*(g.focus?.75f:1);
+        slide=drive&&!g.car.flight&&!g.dip.active?slip*(.55f+.45f*speed)*.021f*g.user.tireVolume:0;
         crash=drive?g.car.impact*.32f:0;
         leaves=drive?g.car.rustle*.074f:0;
         metal=drive?g.car.scrape*.059f:0;
@@ -46,7 +57,8 @@ struct Audio {
     void fill(float* stream,int n){
         float hz=pitch.load(),amount=power.load(),skid=slide.load(),hit=crash.load();
         float gain=volume.load(),hiss=wind.load(),rustle=leaves.load(),scrape=metal.load();
-        float thunder=rumble.load(),wet=spray.load();
+        float thunder=rumble.load(),wet=spray.load(),boost=jet.load();
+        float roughness=texture.load(),frequency=rubber.load();
         int tune=station.load();
         // Fade through silence before changing the sequencer. Three original
         // eight-bar patterns, with their own tempo, voicing and drum grooves.
@@ -71,7 +83,16 @@ struct Audio {
             lowWind+=.016f*(whiteNoise-lowWind);
             deep+=.012f*(lowWind-deep);
             float motor=sinf(phase)+.48f*sinf(2*phase)+.27f*sinf(3.5f*phase)+noise*.59f;
-            float sample=motor*level+noise*hit+whiteNoise*hiss+skid*(.45f*sinf(phase*8+noise)+noise);
+            scrub+=(skid-scrub)*(skid>scrub?.0016f:.00043f);
+            center+=.00058f*(frequency-center);
+            flutter+=.00072f*(whiteNoise-flutter);
+            float f=clamp(center*(1+flutter*2.7f),.03f,.195f);
+            low+=f*band;
+            band+=f*(whiteNoise-low-(.34f+roughness*.74f)*band);
+            grit+=.32f*(whiteNoise-grit);
+            float tire=band*(1.46f-roughness)+(.36f+roughness*.63f)*(grit-lowWind);
+            float sample=motor*level+noise*hit+whiteNoise*hiss+scrub*tire;
+            sample+=boost*((noise-lowWind)*.55f+lowWind*.64f+.041f*sinf(phase*5+noise));
             sample+=thunder*deep*(3.3f+noise)+wet*(noise-lowWind);
             sample+=rustle*(whiteNoise-noise)*(.62f+.37f*sinf(phase*.5f))
                     +scrape*(whiteNoise+.58f*sinf(phase*12+noise*4));

@@ -3,11 +3,26 @@
 #include "coast.hpp"
 #include "display.hpp"
 #include <optional>
-struct Input {float throttle=0,brake=0,steer=0;bool hand=false,focus=false;};
+struct Input {float throttle=0,brake=0,steer=0;bool hand=false,focus=false,nitro=false;};
 struct Car {
     V p{},v{};
     float h=0,steer=0,yawRate=0,slip=0,spin=0,roll=0,pitch=0,rpm=.1f,impact=0;
     int gear=1;
+    float tank=1,refillDelay=0,jet=0;
+    bool boosting=false;
+    void nitrous(Input in,float speedF,float dt){
+        int stage=build[NITRO];
+        boosting=stage&&in.nitro&&tank>0&&in.brake<.08f&&!in.hand&&speedF>=-.1f&&!flight&&!overWater;
+        if(boosting){
+            tank=std::max(0.f,tank-dt/boostSeconds(stage));
+            refillDelay=1.35f;
+        }else if(stage){
+            refillDelay-=dt;
+            if(refillDelay<=0&&speedF>3&&!in.nitro&&!flight)
+                tank=clamp(tank+dt*(drifting()?.22f:.073f));
+        }
+        jet=damp(jet,boosting?1.f:0.f,boosting?18.f:10.f,dt);
+    }
     Build build;
     bool brakingNow=false,overWater=false;
     float speed()const{return len(v);}
@@ -184,6 +199,8 @@ struct Car {
         leaves=0;
         rustle=std::max(0.f,rustle-3.6f*dt);scrape=std::max(0.f,scrape-5*dt);
         const auto& spec=model();
+        nitrous(in,dot(v,fwd(h-rearAngle)),dt);
+        if(boosting)in.throttle=1;
         if(flight>0){
             V previous=p;p+=v*dt;spin+=speed()*dt/.36f;
             h=wrap(h+in.steer*dt*.29f);roll=damp(roll,in.steer*.08f,5,dt);
@@ -248,6 +265,8 @@ struct Car {
         float accel=0;
         if(drive*speedF<-.04f)accel=drive*braking(build)*traction;
         else if(drive!=0)accel=drive*power*clamp(1-.8f*sq(speedF/(drive<0?14:top)),.08f,1);
+        float overrun=boostPower(build[NITRO]);
+        if(boosting)accel+=overrun*traction;
         if(absF>1||drive!=0)accel-=slope*8.5f;
         speedF+=accel*dt;
         float drag=.28f+.14f*power*sq(absF/top);
@@ -259,7 +278,10 @@ struct Car {
         if(!drive)drag+=1.35f;
         drag+=sq(steer)*smooth(8,45,absF)*(6+drift*4)+drift*2.7f;
         if(in.hand)drag+=driftSide?5.4f:14.f;
-        speedF=clamp(speedF,-14,top);
+        // Let a spent boost coast back to the normal limiter smoothly.
+        float limit=top+(boosting?overrun*1.35f:0);
+        if(speedF>limit)drag+=5.5f;
+        speedF=clamp(speedF,-14,std::max(limit,absF));
         speedF-=clamp(speedF,-drag*dt,drag*dt);
         float sideForce=(focus?115.f:48.f)*grip*(1-.64f*impact);
         float change=lateral*(1-expf(-dt*(focus?40.f:24.f)));
@@ -364,6 +386,10 @@ int prize(int place,int difficulty){
     constexpr int places[3][3]={{6000,3600,1800},{9000,5400,2700},{13500,8100,4050}};
     return place>=1&&place<=3?places[difficulty][place-1]:0;
 }
+struct DuelIntent {
+    float lane=-3.3f,target=0,limit=120;
+    bool push=false,rearClear=true;
+};
 struct Bot {
     Car car;
     int road=0;
@@ -435,7 +461,7 @@ struct Bot {
     }
     // The path feeds steering and pedal targets, never the pose of a racing
     // or nearby car. Losing grip, a collision or a missed turn costs time.
-    void drive(const Map& map,const Path& path,float dt,float rain,int difficulty){
+    void drive(const Map& map,const Path& path,float dt,float rain,int difficulty,const DuelIntent* duel=nullptr){
         bool race=difficulty>=0;
         if(race&&along>=path.total)return;
         locate(path,!race);
@@ -446,44 +472,59 @@ struct Bot {
         if(race)along=std::min(along,path.total-.02f);
         auto sample=[&](float d){return path.atDistance(race?d:modulo(d,path.total));};
         float goal=race?(difficulty==0?31.f:difficulty==1?45.f:65.f)*pace:cruise;
-        float corner=race?10.f+difficulty*1.7f:8.f;
+        if(duel)goal=duel->target;
+        float corner=duel?12.4f+1.55f*difficulty:race?10.f+difficulty*1.7f:8.f;
         int i=std::upper_bound(path.dist.begin(),path.dist.end(),along)-path.dist.begin();
         for(;i<int(path.points.size());i++){
             float distance=path.dist[i]-along;
-            if(distance>180)break;
+            if(distance>(duel?350:180))break;
             if(i+1==int(path.points.size())&&race)break;
             V a=path.points[i]-path.points[i-1];
             V b=i+1==int(path.points.size())?path.points[1]-path.points[0]:path.points[i+1]-path.points[i];
             float angle=1-dot(norm(a),norm(b));
             if(angle<.012f)continue;
             float limit=angle>.44f?corner:angle>.1f?corner+9:corner+23;
-            goal=std::min(goal,sqrtf(sq(limit)+21*std::max(0.f,distance-5)));
+            float decel=duel?braking(car.build)*1.57f:21;
+            goal=std::min(goal,sqrtf(sq(limit)+decel*std::max(0.f,distance-5)));
         }
-        float laneTarget=clamp(lane+avoid,-4.75f,4.75f);
+        float laneTarget=duel?duel->lane:clamp(lane+avoid,-4.75f,4.75f);
         avoid*=expf(-dt*2);
         V aim=sample(along+look);
-        V tangent=norm(sample(along+look+4)-sample(along+look-4));
+        V tangent=duel?path.dir(std::min(path.total,along+look),4):
+            norm(sample(along+look+4)-sample(along+look-4));
         V target=aim+cross(tangent,up)*laneTarget;
         float angle=wrap(yaw(target-car.p)-car.h);
         goal=std::min(goal*(1-.12f*rain),cap);
+        if(duel)goal=std::min(goal,duel->limit);
         cap=100;
         if(fabsf(angle)>.56f)goal=std::min(goal,8.f);
         if(fabsf(angle)>1.4f)goal=std::min(goal,5.f);
         float accel=race?(difficulty==0?.58f:difficulty==1?.86f:1.f):.47f;
         float pedal=clamp((goal-speed)*.65f,-1,accel);
+        if(duel)pedal=clamp((goal-speed)*.65f,-1,difficulty?.995f:.77f);
         Input input{std::max(0.f,pedal),std::max(0.f,-pedal),clamp(angle*2.35f,-1,1)};
+        if(duel)input.nitro=duel->push&&goal>speed+3&&fabsf(angle)<.14f;
         if(goal<.25f&&speed<.6f)input={0,0,0,true};
         if(stun>0){
             stun-=dt;input={};
-        }else if(reverse>0){
+        }else if(reverse>0&&(!duel||duel->rearClear)){
             reverse-=dt;input={0,.81f,angle>0?-1.f:1.f};
         }else{
-            stuck=(speed<1.5f&&goal>2)?stuck+dt:0;
-            if(stuck>1.3f){reverse=1.05f;stuck=0;}
+            // Once the reversing manoeuvre ends, use the forward pedal
+            // to stop rolling backwards, even when the target is behind us.
+            if(dot(car.v,fwd(car.h))<-.2f)input={1,0,0};
+            reverse=0;
+            bool blocked=duel&&speed<1.2f&&duel->limit<2.f;
+            bool pinned=duel&&speed<3&&fabsf(angle)>.94f;
+            stuck=(blocked||pinned||(speed<(duel?2.8f:1.5f)&&goal>2))?stuck+dt:0;
+            if(stuck>(blocked?1.18f:duel?.64f:1.3f)&&(!duel||duel->rearClear)){
+                reverse=duel?.85f:1.05f;stuck=0;
+            }
         }
         car.drive(map,input,dt,dt,rain,false,false);
     }
 };
+#include "duel.hpp"
 struct Stop {V p;int board,leave;};
 struct Work {
     vector<Stop> stops;
@@ -587,6 +628,8 @@ struct Encounter {
     float cooldown=12,left=0,origin=0;
     RNG rng{170113};
     std::optional<Race> route;
+    DuelDriver driver;
+    Build streetBuild;
     void dismiss(){
         invite=-1;left=0;cooldown=rng.range(32,66);
     }
@@ -827,7 +870,9 @@ struct Game {
     void teleport(V pos,float h,int floor=1,int connector=0){
         if(encounter.invite>=0)encounter.dismiss();
         dip={};
-        finish.age=-1;runout=0;car.place(pos,h,floor,connector);lookH=h;orbit=lookUp=0;trafficClock=0;
+        float fuel=car.tank,delay=car.refillDelay;
+        finish.age=-1;runout=0;car.place(pos,h,floor,connector);
+        car.tank=fuel;car.refillDelay=delay;lookH=h;orbit=lookUp=0;trafficClock=0;
         if(activity!=RACING)clearTraffic(13);
         for(auto& trail:streaks)trail.age=0;
     }
@@ -843,7 +888,7 @@ struct Game {
         dip={};dip.active=true;dip.entry=car.p;dip.safe=recoveryPoint();
         auto road=map.surface(car.p);
         dip.out=water(road.center)&&road.edge<3?norm(car.p-road.center):-dip.safe.dir;
-        car.overWater=true;car.ramp=-1;car.flight=car.grade=0;
+        car.overWater=true;car.jet=0;car.boosting=false;car.ramp=-1;car.flight=car.grade=0;
         // A slow roll off a lip must still clear the wall as the nose drops.
         float outward=dot(car.v,dip.out);
         car.v+=dip.out*std::max(0.f,car.model().length*1.55f-outward);
@@ -939,7 +984,7 @@ struct Game {
             tracked=-1;return;
         }
         if(!work&&!visiting()&&nearbyShop()==tracked&&len2(workshops[tracked].apron()-car.p)<sq(24)){
-            message(gamepad?"PRESS X TO ENTER GARAGE":"PRESS G TO ENTER GARAGE");
+            message(gamepad?"D-PAD UP TO ENTER GARAGE":"PRESS G TO ENTER GARAGE");
             tracked=-1;return;
         }
         float nearest=1e9f;
@@ -975,7 +1020,7 @@ struct Game {
         return -1;
     }
     void startRace(){
-        save();tracked=-1;activity=RACING;mode=DRIVE;checkpoint=0;timer=0;countdown=3.1f;place=6;charge=1;locked=false;toastLife=0;
+        save();tracked=-1;activity=RACING;mode=DRIVE;checkpoint=0;timer=0;countdown=3.1f;place=6;charge=1;car.tank=1;locked=false;toastLife=0;
         auto& path=race().path;
         // Put the entire staggered grid on the first straight.
         teleport(path.points[0]+cross(path.dir(0),up)*2.3f,yaw(path.dir(0)));
@@ -1072,7 +1117,14 @@ struct Game {
         e.route.emplace("STREET DUEL",SPRINT,points);
         e.origin=start;e.rival=e.invite;e.invite=-1;
         b.along=modulo(b.along-start+loop.total*.5f,loop.total)-loop.total*.5f;
-        b.avoid=0;b.stuck=0;b.cap=100;
+        e.streetBuild=b.car.build;
+        e.driver={};
+        int tune=user.difficulty;
+        b.car.build[ENGINE]=std::min(3,tune+1);
+        b.car.build[TIRES]=b.car.build[BRAKES]=tune;
+        b.car.build[NITRO]=tune;
+        b.car.tank=1;b.car.refillDelay=0;
+        b.avoid=b.stuck=b.reverse=0;b.cap=100;
         activity=RACING;timer=countdown=0;checkpoint=0;place=b.along>0?2:1;
         finish.age=-1;tracked=-1;trafficClock=0;
         message("GO!   /   "+fmt("%.2f KM",race().path.total/1000),1.2f);
@@ -1080,7 +1132,8 @@ struct Game {
     void releaseRival(){
         auto& e=encounter;auto& b=traffic[e.rival];
         b.along=modulo(e.origin+b.along,map.loops[b.road].total);
-        b.avoid=0;b.cap=100;
+        b.car.build=e.streetBuild;b.car.boosting=false;b.car.jet=0;
+        b.stuck=b.reverse=b.avoid=0;b.cap=100;
         e.rival=-1;e.route.reset();e.dismiss();trafficClock=0;
     }
     void updateDuel(){
@@ -1119,18 +1172,23 @@ struct Game {
                 auto& b=traffic[i];
                 auto& path=map.loops[b.road];
                 if(int(i)==encounter.rival){localCars.push_back(int(i));continue;}
-                if(len2(b.car.p-car.p)>sq(350)){
+                bool nearby=len2(b.car.p-car.p)<=sq(350)||
+                    (dueling()&&len2(b.car.p-traffic[encounter.rival].car.p)<sq(180));
+                if(!nearby){
                     b.grid(path,modulo(b.along+b.cruise*.25f,path.total),b.cruise);
                 }
-                if(len2(b.car.p-car.p)<sq(350))localCars.push_back(i);
+                if(nearby)localCars.push_back(i);
             }
         }
         for(int i:localCars){
             auto& b=traffic[i];
             if(i==encounter.rival){
-                b.watch(car,true);
-                for(int j:localCars)if(i!=j)b.watch(traffic[j].car,true);
-                b.drive(map,race().path,dt,rain,user.difficulty);
+                const auto& route=race();
+                float gate=route.gates[checkpoint];
+                float playerAlong=gate-len(car.p-route.path.atDistance(gate));
+                auto& driver=encounter.driver;
+                driver.plan(b,route.path,car,playerAlong,traffic,localCars,user.difficulty,dt);
+                b.drive(map,route.path,dt,rain,user.difficulty,&driver.intent);
                 continue;
             }
             b.obeyLights(worldTime);

@@ -12,7 +12,7 @@ Extract the full ZIP and launch **KazeDrive/KazeDrive.exe**. The build targets 6
 
 Open **Settings → Display → Screen Mode & Resolution** from the main menu or press **F2** while driving and switch to Display. Choose fullscreen or windowed, then a resolution. **Native** uses your desktop resolution. Select **Apply** and confirm within 12 seconds to save. The previous mode returns automatically if you wait. Use `--windowed` at launch to recover from a display problem.
 
-Drive with WASD, tap Space to drift and hold Shift for Focus. Open the map with M or pause with Esc. Click menu items or use the arrow keys and Enter. Right-click or press Esc to go back.
+Drive with WASD, tap Space to drift, hold Left Ctrl for nitrous after fitting a kit and hold Shift for Focus. Open the map with M or pause with Esc. Click menu items or use the arrow keys and Enter. Right-click or press Esc to go back.
 
 ![Display mode and resolution settings](docs/display.jpg)
 
@@ -20,14 +20,38 @@ Drive with WASD, tap Space to drift and hold Shift for Focus. Open the map with 
 
 In Desktop Mode, extract the archive and run `KazeDrive/kaze-drive`. Keep the assets folder beside it. Add the executable to Steam as a non-Steam game for Gaming Mode. Use a standard gamepad layout and leave forced Proton compatibility off.
 
-- **RT** accelerates, **LT** brakes or reverses, tapping **A** mid-turn initiates a drift and holding **RB** activates Focus.
+- **RT** accelerates and **LT** brakes or reverses. Tap **X** mid-turn to drift and hold **RB** for Focus. Hold **A** to use nitrous after fitting a kit.
 - **View** opens the island map. Aim with the left stick or snap to a symbol with the D-pad. Set a route with **A**. Press **X** on the map to find public parking.
-- **X** on the road opens a nearby race or tuning garage. To fast-travel to a workshop, select a mint G on the island map and press **Y**.
+- **D-pad Up** on the road opens a nearby race or tuning garage. To fast-travel to a workshop, select a mint G on the island map and press **Y**.
 - **Y** in free roam starts a shift in a taxi, bus or refuse truck. You keep driving from your current position. Follow the gold route to the first stop.
 - **Menu** opens Pause. Press **Y** there to open Settings during free roam, a race or a job. Use **Save Game**, click the left stick or press **F5** for a manual save. Autosave runs roughly every 45 seconds and on purchases, rewards and exit.
 - **D-pad Left** or **T** cycles the three original radio stations and Off.
 
-Version 7 reads profiles from all six earlier builds and preserves saved Custom graphics. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+Version 8 imports profiles from all seven earlier builds and preserves saved Custom graphics. Back up your profile before switching versions, as earlier games cannot read the new save format. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+
+## Street update
+
+**Nitrous** is the last row in every tuning garage. Stage 1 costs ¥1,800 and lasts 2.5 seconds. Higher stages deliver more power and longer bursts. Hold **A** or **Left Ctrl** and watch the blue N2O gauge. Release to recharge while driving. Drifting refills the tank faster.
+
+| Fitting a nitrous kit | Boosting along the quay |
+|---|---|
+| ![Stage 2 in the garage](docs/tuning.jpg) | ![Twin blue exhaust jets and nitrous meter](docs/nitrous.jpg) |
+
+Street duel rivals judge gaps in both directions, brake when boxed in, recover after contact and change pace for corners and passes. On Normal and Hard they also use nitrous. The same driver returns to traffic at the end of the duel.
+
+All 15 vehicles have recessed wheel wells, rim barrels and inset hubs. The Aoi Liner has a front passenger entrance ahead of the wheel and a wider door between the axles. **Settings → Driving & Audio → Drift Sound** adjusts the new tire sound independently of music and engine volume.
+
+| Aoi Liner | Drift volume |
+|---|---|
+| ![Bus with two clear curbside doors](docs/bus.jpg) | ![Drift volume under Driving and Audio](docs/audio.jpg) |
+
+On Shiro Pass, live reflections follow the incline. The city car parks also have new street entrances, shopfronts, floor markings and district signs.
+
+| Rain on the climb | Storm on the descent |
+|---|---|
+| ![Wet asphalt reflects the gates above Hikari](docs/rainpass.jpg) | ![Torii gates reflected on downhill asphalt](docs/stormpass.jpg) |
+| **Aobane steelwork** | **Kasumi after dark** |
+| ![Orange trusses by Aobane harbour](docs/portgate.jpg) | ![The tiled gateway and shop lights at Kasumi](docs/innnight.jpg) |
 
 ## Island update
 
@@ -77,7 +101,7 @@ Select **Settings** in Pause or the main menu, press **Y** while paused, or use 
 |---|---|
 | ![Settings on Deck](docs/settings.jpg) | ![Settings in a paused game](docs/setup.jpg) |
 
-**Deck matches Extreme** at 150% render scale with 4K shadows, a 2.6 km view distance, 730 m of nearby detail, extra particles and live reflections. **Adaptive Quality is off by default.** Enable it under **Settings → Graphics** to reduce detail, shadows and then resolution during sustained slowdowns. High uses 100% scale and Ultra uses 125%. Check **Settings → Display → FPS Counter** on your hardware. Version 7 has yet to be benchmarked on a physical Steam Deck.
+**Deck matches Extreme** at 150% render scale with 4K shadows, a 2.6 km view distance, 730 m of nearby detail, extra particles and live reflections. **Adaptive Quality is off by default.** Enable it under **Settings → Graphics** to reduce detail, shadows and then resolution during sustained slowdowns. High uses 100% scale and Ultra uses 125%. Check **Settings → Display → FPS Counter** on your hardware. Version 8 has yet to be benchmarked on a physical Steam Deck.
 
 | Ultra | Extreme |
 |---|---|
@@ -149,7 +173,7 @@ Select a gold flower on the map, follow the mint route and drive through its gol
 
 ## Race for the podium
 
-Route to a pink double chevron. When you reach the start, press **X** on the controller or **G or Enter** on the keyboard. Choose difficulty, review the payouts and confirm. To jump straight to the entry screen from the map, highlight a race and press **Y** or **J**.
+Route to a pink double chevron. When you reach the start, press **D-pad Up** on the controller or **G or Enter** on the keyboard. Choose difficulty, review the payouts and confirm. To jump straight to the entry screen from the map, highlight a race and press **Y** or **J**.
 
 | Roadside start | Race entry |
 |---|---|
@@ -177,7 +201,7 @@ The finish gate appears only for the last checkpoint of an active race. Cross it
 
 ![Live preview of paint, aero, trim, lights, tires, brakes and engine stages](docs/garage.jpg)
 
-Start with ¥6,500, a street coupe and all three work vehicles. The 15-vehicle roster includes a 4×4, muscle car, hot hatch, sports car, pickup, grand tourer, rally car, minivan, supercar, wagon and hypercar. Choose primary and secondary paint, livery, spoiler, trim and underglow. Buy up to three stages each for the engine, tires and brakes. Purchases, earnings and records save locally.
+Start with ¥6,500, a street coupe and all three work vehicles. The 15-vehicle roster includes a 4×4, muscle car, hot hatch, sports car, pickup, grand tourer, rally car, minivan, supercar, wagon and hypercar. Choose primary and secondary paint, livery, spoiler, trim and underglow. Buy up to three stages each for the engine, tires, brakes and nitrous. Purchases, earnings and records save locally.
 
 ![Seven garage locations and a route to Hikari West](docs/directory.jpg)
 
@@ -195,7 +219,7 @@ Each garage shares your cars and wallet. Drive to a mint G sign or select a dest
 
 ![A controlled power slide at the quay](docs/drift.jpg)
 
-Turn at over 31 km/h and tap **A** or **Space**. Use throttle and steering to sustain the slide. Countersteer or lift to regain grip. Tire marks, smoke and colored streaks follow the wheels. Pause shows your best drift score. On level grass the starter coupe reaches about 100 km/h.
+Turn at over 31 km/h and tap **X** or **Space**. Use throttle and steering to sustain the slide. Countersteer or lift to regain grip. Tire marks, smoke and colored streaks follow the wheels. Pause shows your best drift score. On level grass the starter coupe reaches about 100 km/h.
 
 Focus lasts about 8.7 seconds on a full charge and slows time to 23.5%. It tightens steering and helps you catch a slide. Drifting speeds up the recharge.
 
@@ -216,8 +240,8 @@ make
 
 | Command | What it checks or produces |
 |---|---|
-| `make test` | Boat routes, shore recovery, street joins, weather, rain direction, all 15 vehicle meshes, collision response, menu inputs, all 39 map pins, eight drive-up race starts, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
-| `make smoke` | Offscreen OpenGL checks for 96 scenes and menus, hill lighting, beam stability at full steering lock, 1,728 parking views, all cherry trunks, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
+| `make test` | Nitrous, traffic passes, blocked lanes, drift volume, bus doors, wheel wells, boat routes, shore recovery, street joins, weather, rain direction, all 15 vehicle meshes, collision response, menu inputs, all 39 map pins, eight drive-up race starts, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
+| `make smoke` | Offscreen OpenGL checks for 104 scenes and menus, wet slopes, hill lighting, beam stability at full steering lock, 1,728 parking views, all cherry trunks, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
 | `./kaze-drive --benchmark --windowed` | Three 1280 × 800 scripted rendering runs with fixed scenery settings, average fps and frame times. Add `--fast` or `--extreme` to compare presets. |
 | `./kaze-drive --screenshots` | Writes the visual test scenes to PPM files in the current directory |
 | `make package` | Builds the Linux archive in the build directory |
@@ -238,6 +262,6 @@ For handheld verification, check the waterfront grid, Hikari in rain and Shiro P
 ### SHA-256 checksums
 
 ```text
-d9f42700a34525891242e46f12aa93bca566b67d9452e36bc15da9125e38b1d9  KazeDrive-Windows-x64.zip
-8962c536baf4d1004de34c83b6fca10d68a32ba29ad8ae51b1cb1f05e4ee299a  KazeDrive-linux-x86_64.tar.gz
+5c07a2301edf90987d709ddcd5ab10b35a9bd762d6277ad6d36d79bfbbfcaf78  KazeDrive-Windows-x64.zip
+d1e8026baac82fcb7c8207fdaf05c787d5f8cb5c30e21c4e02870b82bd23834b  KazeDrive-linux-x86_64.tar.gz
 ```

@@ -108,15 +108,18 @@ void revisedChecks(){
     // A very short A press enters once and cannot pull the handbrake.
     Controls controls{};
     g.mode=TITLE;
-    controls.button(g,0,true);assert(g.mode==DRIVE&&controls.blockHand&&!controls.tapHand);
-    controls.button(g,0,false);assert(!controls.blockHand);
+    controls.button(g,0,true);assert(g.mode==DRIVE&&controls.blockBoost&&!controls.boostDown()&&!controls.tapHand);
+    controls.button(g,0,false);assert(!controls.blockBoost);
     controls.button(g,6,true);controls.button(g,6,false);assert(g.mode==PAUSE);
     controls.stick(g,0,1,.016f);assert(g.menu==1);
     controls.stick(g,0,1,.016f);assert(g.menu==1);
     controls.button(g,1,true);controls.button(g,1,false);assert(g.mode==DRIVE);
     controls.button(g,4,true);controls.button(g,4,false);assert(g.mode==MAP);
     controls.button(g,4,true);controls.button(g,4,false);assert(g.mode==DRIVE);
-    controls.button(g,0,true);controls.button(g,0,false);assert(controls.tapHand);
+    controls.button(g,0,true);assert(controls.boostDown()&&!controls.handDown());
+    controls.button(g,0,false);controls.tapBoost=false;
+    controls.button(g,2,true);controls.button(g,2,false);
+    assert(g.mode==DRIVE&&controls.handDown()&&!controls.boostDown());
     g.car.v=flat(0,-24);
     for(int i=0;i<40;i++)g.car.drive(g.map,{.7f,0,.8f},1.f/120,1.f/120,0,false);
     assert(g.car.slip<1&&g.car.h>.25f&&!g.car.drifting());
@@ -153,16 +156,20 @@ void revisedChecks(){
     assert(other.saveOK);
     FILE* damaged=fopen(g.savePath.c_str(),"wb");assert(damaged);fclose(damaged);
     g.loadProfile();assert(g.user.wallet==prior&&g.hasProgress);
-    FILE* original=fopen(g.savePath.c_str(),"wb");assert(original);
-    fwrite("KZ01",1,4,original);fwrite(&g.user,764,1,original);fclose(original);
+    // Reproduce the exact on-disk records written by the previous games.
+    auto writeOld=[&](const char* id,const Profile& profile,size_t size){
+        FILE* file=fopen(g.savePath.c_str(),"wb");assert(file);
+        fwrite(id,1,4,file);fwrite(&profile,88,1,file);
+        for(auto& build:profile.builds)fwrite(build.part,40,1,file);
+        fwrite(reinterpret_cast<const unsigned char*>(&profile)+offsetof(Profile,records),size-688,1,file);fclose(file);
+    };
+    writeOld("KZ01",g.user,764);
     Profile legacy;assert(legacy.load(g.savePath)&&legacy.wallet==paid&&legacy.resume.stamps==0);
-    original=fopen(g.savePath.c_str(),"wb");assert(original);
-    fwrite("KZ02",1,4,original);fwrite(&g.user,796,1,original);fclose(original);
+    writeOld("KZ02",g.user,796);
     assert(legacy.load(g.savePath)&&legacy.wallet==paid&&legacy.resume.stamps==g.user.resume.stamps);
     assert(!legacy.posters&&!legacy.windowed&&!legacy.duelsWon);
     legacy.posters=0x9a;legacy.duelsWon=2;legacy.displayWidth=1920;legacy.displayHeight=1080;
-    original=fopen(g.savePath.c_str(),"wb");assert(original);
-    fwrite("KZ03",1,4,original);fwrite(&legacy,816,1,original);fclose(original);
+    writeOld("KZ03",legacy,816);
     Profile v3;assert(v3.load(g.savePath)&&v3.posters==0x9a&&v3.displayWidth==1920&&v3.savedDeck==1);
     legacy.quality=HIGH; // Start on Soft, as in the old Deck preset.
     legacy.adjustGraphics(1+SHADOWS,1);legacy.savedDeck=3;
@@ -170,11 +177,16 @@ void revisedChecks(){
     Profile current;assert(current.load(g.savePath)&&current.posters==0x9a&&current.duelsWon==2);
     assert(current.displayWidth==1920&&current.displayHeight==1080);
     assert(current.quality==CUSTOM&&current.graphics()[SHADOWS]==3&&current.savedDeck==3);
-    original=fopen(g.savePath.c_str(),"wb");assert(original);
     legacy.quality=4;
-    fwrite("KZ04",1,4,original);fwrite(&legacy,sizeof(legacy),1,original);fclose(original);
+    writeOld("KZ04",legacy,868);
     assert(current.load(g.savePath)&&current.quality==CUSTOM&&current.graphics()[SHADOWS]==3);
     current.quality=EXTREME;
+    current.builds[HYPER][ENGINE]=3;current.builds[TRUCK][BRAKES]=2;
+    current.records[7]=85.f;
+    writeOld("KZ05",current,868);
+    assert(legacy.load(g.savePath)&&legacy.quality==EXTREME&&legacy.records[7]==85);
+    assert(legacy.builds[HYPER][ENGINE]==3&&legacy.builds[TRUCK][BRAKES]==2);
+    for(auto& build:legacy.builds)assert(!build[NITRO]);
     assert(current.save(g.savePath)&&legacy.load(g.savePath)&&legacy.quality==EXTREME);
     remove(g.savePath.c_str());remove((g.savePath+".bak").c_str());
 }

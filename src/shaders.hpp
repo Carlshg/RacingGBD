@@ -134,7 +134,7 @@ uniform sampler2D type;
 uniform sampler2DShadow depths;
 uniform sampler2D lightMap;
 uniform sampler2D puddles;
-uniform vec3 wetSurface;
+uniform vec3 wetSurface,wetNormal;
 // The lens is the right headlamp in local coordinates. Mirror its X
 // coordinate for the other lamp. Body space has negative Z at the nose.
 struct CarLights { mat4 frame; vec3 lens; };
@@ -171,7 +171,7 @@ float patches(vec2 p){
 }
 void main(){
     bool paved=kind==1 || kind==9 || kind==23;
-    if(wetSurface.x<0. && (pos.y<wetSurface.z+.12 || paved || kind==24))discard;
+    if(wetSurface.x<0. && (dot(pos-car,wetNormal)<.10 || paved || kind==24))discard;
     if(kind==20){
         float r=dot(uv,uv);
         float spread=exp(-r*4.8)*.26+exp(-r*27.)*.52;
@@ -220,7 +220,7 @@ void main(){
     diffuse*=1.-pool.a*.43;
     diffuse*=1.-.28*climate.y*(1.-interior);
     diffuse+=climate.z*vec3(.21,.25,.32)*max(0.,n.y)*(1.-interior);
-    diffuse+=pool.rgb*evening*(.34+.87*max(0.,n.y))*(1.-smoothstep(8.,30.,pos.y));
+    diffuse+=pool.rgb*evening*(.34+.87*max(0.,n.y))*(paved?1.:1.-smoothstep(8.,30.,pos.y-car.y));
     vec3 color=c*diffuse;
     float distanceFog=d/viewRange;
     float fog=smoothstep(.015,1.08,distanceFog)*.89;
@@ -245,8 +245,12 @@ void main(){
                 float rough=1.-smoothness;
                 float fresnel=pow(1.-clamp(dot(look,n),0.,1.),2.);
                 float wet=film*(.21+.79*fresnel)*smoothness;
-                color=mix(color,horizon,wet*.27);
-                float reflection=max(dot(reflect(-look,n),lightDir),0.);
+                // Open stretches reflect the storm sky even where there
+                // are no buildings or cars in the local reflection pass.
+                vec3 ray=reflect(-look,n);
+                vec3 clouds=mix(horizon,zenith,smoothstep(.04,.77,ray.y));
+                color=mix(color,clouds,wet*(.36+.08*haze));
+                float reflection=max(dot(ray,lightDir),0.);
                 float spec=pow(reflection,12.+47.*smoothness)*shade;
                 color+=film*smoothness*spec*vec3(.58,.54,.51)*(1.-haze*.7);
                 color+=vec3(1.,.38,.14)*spec*dusk*(.13+.61*wet);
@@ -254,8 +258,11 @@ void main(){
                 color+=texture(lightMap,smear/4096.+.5).rgb*evening*(.066+film*.34)*smoothness;
                 if(wetSurface.x>0. && wet>.005 && d<92.){
                     vec2 st=gl_FragCoord.xy*wetSurface.xy;
-                    float nearPlane=1.-smoothstep(.09,.48,abs(pos.y-wetSurface.z));
-                    nearPlane*=smoothstep(.986,1.,n.y);
+                    // Fade as the road curves away from the local plane,
+                    // independent of its absolute altitude or steepness.
+                    float gap=abs(dot(pos-car,wetNormal));
+                    float nearPlane=1.-smoothstep(.14+.005*d,.68+.026*d,gap);
+                    nearPlane*=smoothstep(.942,.998,dot(n,wetNormal));
                     float fleck=hash(floor(pos.xz*vec2(16.,21.)))-.5;
                     float ripple=sin(pos.x*8.+pos.z*6.+time*9.)*.0014*rain*poolMask;
                     st+=vec2(fleck*.004,grain*.026)*rough+vec2(0.,ripple);

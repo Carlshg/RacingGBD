@@ -4,6 +4,7 @@
 #include "../tests/checks.hpp"
 #include "../tests/lighting.hpp"
 #include "../tests/island.hpp"
+#include "../tests/drive.hpp"
 void capture(const char* path,int w,int h){
     vector<u8> pixels(w*h*3);
     glReadPixels(0,0,w,h,0x1907,0x1401,pixels.data());
@@ -56,7 +57,9 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.preview=stock(EXOTIC);draw("enma");
     g.preview=stock(HYPER);draw("raijin");
     g.showroom=.83f;
-    g.preview=stock(BUS);draw("bus");command(g,CANCEL);
+    g.preview=stock(BUS);g.showroom=1.28f;draw("bus");
+    g.preview=stock(COUPE);g.showroom=.83f;
+    g.row=NITRO;g.preview[NITRO]=2;draw("tuning");command(g,CANCEL);
     command(g,MAP_KEY);command(g,GARAGE_KEY);draw("map");
     g.atlas.point(g.map,stampFirst+1);draw("places");
     g.atlas.point(g.map,1);draw("directory");
@@ -112,7 +115,9 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.tracked=-1;g.weather=0;g.rain=g.mist=0;g.timeOfDay=12;
     g.traffic.clear();g.localCars.clear();
     g.teleport(parking[0].center+flat(0,105),0);g.lookUp=.17f;draw("entrance");
-    g.teleport(parking[0].center+flat(0,23),.24f);draw("firstdeck");
+    g.teleport(parking[2].center+flat(0,104),0);g.lookUp=.19f;draw("portgate");
+    g.timeOfDay=20;g.teleport(parking[3].center+flat(-28,105),.58f);g.lookUp=.24f;draw("innnight");
+    g.timeOfDay=12;g.teleport(parking[0].center+flat(0,23),.24f);draw("firstdeck");
     g.teleport(parking[0].center+flat(64,22),0);draw("ramp");
     g.teleport(parking[0].center+flat(64,-24),0,2,1);draw("midramp");
     g.teleport(parking[0].center+flat(36,-56),-pi/2,2);draw("seconddeck");
@@ -221,6 +226,30 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.cam=0;g.teleport(parking[0].center+flat(64,-18),0,1,1);draw("rampnight");
     g.teleport(parking[1].center+flat(64,-17),0,1,1);draw("basementnight");
     puts("PASS: uphill and downhill illumination, fixed beam at full steering lock and ramp views.");
+    g.car.build=stock(COUPE);g.user.car=COUPE;g.timeOfDay=16.6f;
+    g.user.quality=CUSTOM;g.user.custom=presets[DECK];
+    // Confirm that the live reflection actually changes pavement pixels
+    // on a grade with no city buildings. Keep weather and camera fixed.
+    for(int i=0;i<2;i++){
+        g.weather=i?150:118;g.updateWeather();
+        g.teleport(i?flat(3,-1000):flat(-3,-987),i?pi:0);
+        vector<u8> live(640*200*4),plain(live.size());
+        g.user.custom[REFLECTIONS]=3;draw(i?"stormpass":"rainpass");
+        assert(r.liveReflections);
+        glReadPixels(320,372,640,200,0x1908,0x1401,live.data());
+        g.user.custom[REFLECTIONS]=2;draw(i?"stormhigh":"rainhigh");
+        assert(!r.liveReflections);
+        glReadPixels(320,372,640,200,0x1908,0x1401,plain.data());
+        int changed=0;
+        for(size_t k=0;k<live.size();k+=4)changed+=abs(int(live[k])-int(plain[k]))>6;
+        assert(changed>800);
+    }
+    puts("PASS: live reflections visible in uphill rain and downhill storms.");
+    g.weather=0;g.updateWeather();g.timeOfDay=13;
+    g.user.quality=DECK;g.teleport(flat(-3,1044),0);
+    g.car.build[NITRO]=2;g.car.v=flat(0,-37);
+    for(int i=0;i<110;i++)g.tick(1.f/120,{1,0,0,false,false,true});
+    assert(g.car.boosting&&g.car.tank<1);draw("nitrous");
     printf("PASS: %d rendered scenes and menus\n",frames);
 }
 void benchmark(Game& g,Renderer& r,Hud& ui,SDL_Window* window,int frames){
@@ -248,7 +277,7 @@ void benchmark(Game& g,Renderer& r,Hud& ui,SDL_Window* window,int frames){
 }
 int main(int argc,char** argv){
     auto flag=[&](const char* arg){for(int i=1;i<argc;i++)if(!strcmp(arg,argv[i]))return true;return false;};
-    if(flag("--test")){lampChecks();bodyworkChecks();islandChecks();checks();return 0;}
+    if(flag("--test")){upgradeChecks();duelChecks();gradeChecks();lampChecks();bodyworkChecks();islandChecks();checks();return 0;}
     bool snapshots=flag("--screenshots"),test=flag("--smoke")||snapshots,bench=flag("--benchmark");
     SDL_SetMainReady();
     if(SDL_Init(0x20|0x2000)){fprintf(stderr,"%s\n",SDL_GetError());return 1;}
@@ -304,7 +333,7 @@ int main(int argc,char** argv){
                 }
                 if(g.mode==GARAGE){g.showroom+=dt*(controls.look*2.45f+.164f);g.toastLife-=dt;}
                 accum+=dt;
-                while(accum>=fixed){g.tick(fixed,in);accum-=fixed;controls.tapHand=false;}
+                while(accum>=fixed){g.tick(fixed,in);accum-=fixed;controls.tapHand=controls.tapBoost=false;}
                 sound.update(g,in);
                 SDL_GL_GetDrawableSize(window,&renderer.width,&renderer.heightPx);
                 if(renderer.width<=0||renderer.heightPx<=0){SDL_Delay(50);continue;}

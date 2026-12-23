@@ -7,8 +7,9 @@ void drivePanel(float x,float y,float w,float h){
 }
 void speed(Game& g){
     auto& car=g.car;
-    const float x=1000,y=607;
-    box(x,y,248,161,navy,.93f);
+    const bool kit=car.build[NITRO]>0;
+    const float x=1000,y=kit?575:607;
+    box(x,y,248,kit?193:161,navy,.93f);
     for(int i=0;i<22;i++){
         V accent=i<16?amber:sun;
         box(x+13+i*10,y+12,7.5f,12,accent,i<car.rpm*22?1:.22f,4);
@@ -23,6 +24,16 @@ void speed(Game& g){
     box(x+85,y+133,145,9,mist,.23f);
     box(x+85,y+133,145*g.charge,9,g.locked?sun:amber);
     for(int i=1;i<5;i++)box(x+85+29*i,y+133,2,9,navy);
+    if(kit){
+        V cyan=car.boosting?paper:rgb(0x54ecff);
+        box(x+15,y+157,35,20,cyan);
+        text(x+32,y+162,pad?"A":"CTRL",10,ink,0,.5f);
+        text(x+57,y+161,"N2O",11,cyan);
+        box(x+85,y+162,145,10,mist,.23f);
+        box(x+85,y+162,145*car.tank,10,cyan);
+        for(int i=1;i<=car.build[NITRO];i++)
+            box(x+85+145.f*i/(car.build[NITRO]+1),y+162,2,10,navy);
+    }
 }
 void location(Game& g){
     drivePanel(32,32,279,94);
@@ -102,13 +113,13 @@ void eventStatus(Game& g){
 }
 void driveActions(Game& g){
     if(g.activity==ROAM){
-        if(g.nearbyRace()>=0)action({523,719,234,49},pad?"X":"G","ENTER RACE",true);
-        else if(g.nearbyShop()>=0&&g.car.speed()>=4)action({523,719,234,49},pad?"X":"G","ENTER GARAGE",true);
+        if(g.nearbyRace()>=0)action({523,719,234,49},pad?"D-UP":"G","ENTER RACE",true);
+        else if(g.nearbyShop()>=0&&g.car.speed()>=4)action({523,719,234,49},pad?"D-UP":"G","ENTER GARAGE",true);
         else if(g.car.speed()<4){
             bool work=g.user.car>=TAXI;
             float x=work?310:376;
             for(int i=0;i<(work?5:4);i++){
-                const char* keys[]={pad?"X":"G",pad?"VIEW":"M",pad?"RB":"SHIFT",pad?"R3":"C",pad?"Y":"J"};
+                const char* keys[]={pad?"D-UP":"G",pad?"VIEW":"M",pad?"RB":"SHIFT",pad?"R3":"C",pad?"Y":"J"};
                 const char* names[]={"GARAGE","MAP","FOCUS","CAMERA","WORK"};
                 action({x+133*i,725,131,43},keys[i],names[i],i==0);
             }

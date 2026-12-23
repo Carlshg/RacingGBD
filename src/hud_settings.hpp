@@ -5,7 +5,7 @@ void settings(Game& g){
     Graphics quality=user.graphics();
     shadeLeft(832,true);
     menuMark(52,39,"SETTINGS",42);
-    text(781,56,"KAZE DRIVE    /    07",12,mist,0,1,1.66f);
+    text(781,56,"KAZE DRIVE    /    08",12,mist,0,1,1.66f);
     const char* pages[]={"GRAPHICS","DISPLAY","DRIVING & AUDIO"};
     for(int t=0;t<3;t++){
         auto r=Menu::tab(t);
@@ -16,7 +16,7 @@ void settings(Game& g){
         if(active)box(r.x,r.y+r.h-4,r.w,4,sun);
     }
     const char* video[]={"SCREEN MODE & RESOLUTION","FIELD OF VIEW","IMPACT SHAKE","FPS COUNTER"};
-    const char* driving[]={"MASTER VOLUME","RADIO","RACE DIFFICULTY","STICK RESPONSE","CONTROL GUIDE"};
+    const char* driving[]={"MASTER VOLUME","RADIO","RACE DIFFICULTY","STICK RESPONSE","DRIFT SOUND","CONTROL GUIDE"};
     const char* descriptions[]={
         "Deck matches Extreme. Enable Adaptive Quality for automatic scaling.",
         "Change 3D resolution. Values above 100% smooth edges.",
@@ -39,6 +39,7 @@ void settings(Game& g){
         "Select an in-game station or turn off the music.",
         "Sets the pace and payouts of your next race or duel.",
         "Adjust how quickly steering reacts near the stick center.",
+        "Adjust or mute tire noise during slides without changing the engine or radio.",
         "Review the keyboard and controller layouts."
     };
     for(int i=0;i<tabs.rows();i++){
@@ -61,7 +62,8 @@ void settings(Game& g){
             if(i==1)value=stations[user.music];
             if(i==2)value=g.activity==ROAM?difficulties[user.difficulty]:"IN EVENT";
             if(i==3)value=fmt("%d / 5",user.sensitivity+1);
-            if(i==4){value="OPEN";link=true;}
+            if(i==4)value=user.tireVolume?fmt("%d / 10",user.tireVolume):"OFF";
+            if(i==5){value="OPEN";link=true;}
         }
         choice(Menu::setting(i),selected,label,value,link);
     }
@@ -119,13 +121,14 @@ void controls(){
     const char* hints[][3]={
         {"Accelerate   /   brake and reverse","RT   /   LT","W   /   S"},
         {"Steer   /   look around","Left stick   /   right stick","A D   /   Q E I K"},
-        {"Tap while turning, then power out to drift","A","Space"},
+        {"Hold to use nitrous after fitting a kit","A","Left Ctrl"},
+        {"Handbrake   /   tap while turning to drift","X","Space"},
         {"Hold for slow motion and tighter steering","RB","Shift"},
         {"Reset on road   /   change camera","LB   /   right stick click","R   /   C"},
-        {"Enter or locate a tuning garage","X","G"},
+        {"Enter or locate a tuning garage","D-pad up","G"},
         {"Island map   /   find parking on map","View   /   X","M   /   G"},
         {"Map cursor   /   zoom","Left stick   /   LB RB","WASD   /   Q E"},
-        {"Join a race at the roadside start","X","G   /   Enter"},
+        {"Join a race at the roadside start","D-pad up","G   /   Enter"},
         {"Start work   /   accept a duel","Y","J"},
         {"Pause   /   settings","Menu   /   Y in Pause","Esc   /   F2"},
         {"Switch settings tabs","LB   /   RB","Q   /   E"},
@@ -137,9 +140,9 @@ void controls(){
     const char* header[]={"ACTION","CONTROLLER","KEYBOARD"};
     box(74,122,1132,39,paper);
     for(int i=0;i<3;i++)text(col[i],134,header[i],15,ink,1,0,1.1f);
-    for(int i=0;i<15;i++){
-        int y=176+i*35;
-        if(i%2==0)box(74,y-10,1132,35,slate,.75f);
+    for(int i=0;i<int(sizeof(hints)/sizeof(hints[0]));i++){
+        int y=176+i*34;
+        if(i%2==0)box(74,y-10,1132,34,slate,.75f);
         for(int j=0;j<3;j++)text(col[j],y,hints[i][j],13,j==1?amber:paper);
     }
     foot();

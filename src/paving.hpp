@@ -3,10 +3,6 @@ void World::paving(){
     StreetNetwork graph(map);
     V asphalt=rgb(0x4d5061),paint=rgb(0xfff9df),gold=rgb(0xffb03a);
     V walk=rgb(0x9295a2),curb=rgb(0xdcd6cb),concrete=rgb(0x645f75);
-    auto roadNormal=[](V p){
-        V x=flat(.75f,0),z=flat(0,.75f);
-        return norm(cross(ground(p+z)-ground(p-z),ground(p+x)-ground(p-x)));
-    };
     // A solid curb with a return down to the verge hides the terrain edge.
     auto edge=[&](Mesh& m,auto section,V n){
         auto strip=[&](float a,float b,float y,float end,V color,int kind){

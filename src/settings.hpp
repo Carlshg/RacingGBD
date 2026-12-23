@@ -46,6 +46,6 @@ constexpr Graphics presets[]={
 static_assert(sizeof(presets)/sizeof(Graphics)==CUSTOM);
 struct Options {
     int page=0,row=0;
-    int rows()const{return page==0?GRAPHIC_COUNT+1:page==1?4:5;}
+    int rows()const{return page==0?GRAPHIC_COUNT+1:page==1?4:6;}
     void tab(int step){page=cycle(page+step,3);row=0;}
 };

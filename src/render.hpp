@@ -29,7 +29,13 @@ struct Renderer {
     bool liveReflections=false;
     // Render a local, mirrored view into a separate half-resolution surface.
     // Uncovered pixels are transparent, leaving the sky/roughness term intact.
-    bool wetRoad(float plane){
+    static Mat mirrorPlane(V p,V n){
+        // Householder reflection about the tangent plane of the pavement.
+        V x=flat(1,0)-n*(2*n.x),y=up-n*(2*n.y),z=flat(0,1)-n*(2*n.z);
+        V t=n*(2*dot(p,n));
+        return {{x.x,x.y,x.z,0, y.x,y.y,y.z,0, z.x,z.y,z.z,0, t.x,t.y,t.z,1}};
+    }
+    bool wetRoad(V p,V normal){
         if(!puddleTarget){
             glGenFramebuffers(1,&puddleTarget);
             glGenTextures(1,&puddleColor);glGenRenderbuffers(1,&puddleDepth);
@@ -56,10 +62,10 @@ struct Renderer {
         glBindTexture(GL_TEXTURE_2D,0); // never sample the active draw target
         glViewport(0,0,w,h);glClearColor(0,0,0,0);
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-        Mat reflection=vp*Mat{{1,0,0,0, 0,-1,0,0, 0,0,1,0, 0,2*plane,0,1}};
-        V mirrored=eye;mirrored.y=2*plane-eye.y;
+        Mat reflection=vp*mirrorPlane(p,normal);
+        V mirrored=eye-normal*(2*dot(eye-p,normal));
         uniform(stage,"camera",reflection);uniform(stage,"eye",mirrored);
-        uniform(stage,"wetSurface",V{-1,0,plane});
+        uniform(stage,"wetSurface",V{-1,0,0});
         actors.draw();
         for(auto& c:world.chunks)if(c.distance2(eye)<sq(166)&&c.visible(reflection)){
             c.distant.draw();if(c.distance2(eye)<sq(85))c.local.draw();
@@ -134,7 +140,7 @@ struct Renderer {
         float tall=car.model().roof;
         float aspect=float(width)/heightPx;
         float angle=g.lookH+g.orbit;
-        float fov=.945f+(g.user.fov-2)*(pi/36)+smooth(6,76,car.speed())*.184f-(g.focus?.079f:0);
+        float fov=.945f+(g.user.fov-2)*(pi/36)+smooth(6,76,car.speed())*.184f-(g.focus?.079f:0)+car.jet*.067f;
         if(g.mode==TITLE){
             float a=.13f+.05f*sinf(g.titleTime*.21f);
             V center=ground(car.p,.52f*tall);
@@ -398,6 +404,31 @@ struct Renderer {
             moving.m={};
         }
     }
+    void exhaustJets(const Car& car,float time){
+        if(car.jet<.025f||car.overWater)return;
+        VehicleLayout body(car);
+        Basis frame=suspension(car);
+        for(float side:{-1.f,1.f}){
+            V p=frame(body.exhaust(side)+flat(0,.14f));
+            float length=car.jet*(1.06f+car.build[NITRO]*.21f+.13f*sinf(time*61+side));
+            V axis=frame.z+frame.y*.088f;
+            V mid=p+axis*(length*.27f);
+            V blue=rgb(0x1678ff),ice=rgb(0x5cfbff);
+            effects.alpha=.73f*car.jet;
+            effects.tube(p,mid,.074f,.136f,blue,7,NEON,false);
+            effects.tube(mid,p+axis*length,.136f,.007f,blue,7,NEON,false);
+            effects.alpha=.96f;
+            effects.tube(p,p+axis*(length*.78f),.08f,.013f,ice,6,NEON,false);
+            for(int i=0;i<4;i++){
+                float t=modulo(time*4.4f+i*.23f,1);
+                V a=mid+frame.x*(sinf(i*2.f)*(.09f+t*.18f))+frame.y*(t*.18f-.04f)+axis*(length*t);
+                effects.alpha=1-t;
+                effects.tri(a,a+axis*(.14f+length*.22f),a+frame.y*.036f,i%2?ice:white,NEON);
+            }
+            glow(mid,ice,.87f,.82f*car.jet);
+        }
+        effects.alpha=1;
+    }
     void driftArt(const Car& car,float time,bool fast){
         // Ink-like strips grow from the rear wheels, with smoke and angular
         // sparks in world space. Keep the strips in the Fast preset too.
@@ -561,6 +592,7 @@ struct Renderer {
             float dist=len(b.car.p-eye);
             if(dist>285||dot(b.car.p-eye,dir)<-7)return;
             vehicle(moving,b.car,dist<43);
+            if(dist<70)exhaustJets(b.car,g.worldTime);
             if(!opening&&dist<38)RainField::spray(effects,g,b.car,0);
             if(glowGain>0)vehicleLights(b.car,intensity);
             int i=int(std::max_element(nearest,nearest+4)-nearest);
@@ -606,6 +638,7 @@ struct Renderer {
             effects.alpha=1;
             if(!opening){
                 roadside(g);posters(g);
+                exhaustJets(car,g.worldTime);
                 driftArt(car,g.worldTime,particles==0);
                 if(!car.lift&&car.speed()>8&&g.map.surface(car.p).edge>1.8f&&g.map.trailGap(car.p)<4.8f){
                     for(int i=0;i<(10+14*particles);i++){
@@ -712,14 +745,15 @@ struct Renderer {
         uniform(stage,"dir",fwd(car.h));uniform(stage,"under",car.build.light());
         uniform(stage,"dimensions",V{car.model().width*.53f,car.model().length*.49f,0});
         uniform(stage,"puddles",3);
-        float plane=height(car.p)+car.lift;
+        V normal=roadNormal(car.p);
+        uniform(stage,"wetNormal",normal);
         liveReflections=options[REFLECTIONS]==3&&!reduced&&!garage&&!car.covered()&&!car.flight
-            &&!car.overWater&&car.ramp<0&&waterFilm>.06f&&wetRoad(plane);
+            &&!car.overWater&&car.ramp<0&&waterFilm>.06f&&wetRoad(car.base(),normal);
         beginScene(resolution);
         glClear(GL_DEPTH_BUFFER_BIT);
         bool scaledScene=resolution!=1&&surfaceReady;
         uniform(stage,"wetSurface",V{liveReflections?1.f/(scaledScene?sceneWidth:width):0.f,
-            1.f/(scaledScene?sceneHeight:heightPx),plane});
+            1.f/(scaledScene?sceneHeight:heightPx),0});
         // Opaque objects occlude distant streets and mountains. Submit the
         // nearest sectors first so the depth test can reject hidden fragments.
         actors.draw();

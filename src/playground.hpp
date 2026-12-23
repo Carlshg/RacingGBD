@@ -5,7 +5,8 @@
 // Each side lane connects one pair of floors. Turn left at the far wall
 // after the first climb to reach the next ramp.
 struct Parking {
-    const char* name;V center;float level;
+    enum Site {SKY,MALL,PORT,INN};
+    const char* name;V center;float level;Site site;
     static constexpr float front=32,back=-74,gate=86;
     V street()const{return center+flat(0,100);}
     bool inside(V p)const{
@@ -42,10 +43,10 @@ struct Parking {
     string floorName(int deck)const{return fmt("%c%d",level>0?'P':'B',deck);}
 };
 inline const Parking parking[]={
-    {"HIKARI SKY PARK",flat(-100,100),8},
-    {"HIKARI UNDERPASS",flat(300,100),-8},
-    {"AOBANE ROOFTOP",flat(1300,900),8},
-    {"KASUMI BASEMENT",flat(-1100,900),-8}
+    {"HIKARI SKY PARK",flat(-100,100),8,Parking::SKY},
+    {"HIKARI UNDERPASS",flat(300,100),-8,Parking::MALL},
+    {"AOBANE ROOFTOP",flat(1300,900),8,Parking::PORT},
+    {"KASUMI BASEMENT",flat(-1100,900),-8,Parking::INN}
 };
 inline const Parking* garageFloor(V p){
     for(auto& lot:parking)if(lot.inside(p))return &lot;

@@ -15,6 +15,10 @@ float height(V p){
         10*smooth(545,1140,p.z)*smooth(-900,-500,p.x)*smooth(900,510,p.x);
 }
 V ground(V p,float offset=0){p.y=height(p)+offset;return p;}
+V roadNormal(V p){
+    V x=flat(.75f,0),z=flat(0,.75f);
+    return norm(cross(ground(p+z)-ground(p-z),ground(p+x)-ground(p-x)));
+}
 bool water(V p){
     return (p.z>290&&p.z<490) || (p.x>21&&p.x<815&&p.z>=490&&p.z<1230) ||
         fabsf(p.x)>1980||fabsf(p.z)>1980;
