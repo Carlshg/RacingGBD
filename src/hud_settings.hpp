@@ -5,7 +5,7 @@ void settings(Game& g){
     Graphics quality=user.graphics();
     shadeLeft(832,true);
     menuMark(52,39,"SETTINGS",42);
-    text(781,56,"KAZE DRIVE    /    06",12,mist,0,1,1.66f);
+    text(781,56,"KAZE DRIVE    /    07",12,mist,0,1,1.66f);
     const char* pages[]={"GRAPHICS","DISPLAY","DRIVING & AUDIO"};
     for(int t=0;t<3;t++){
         auto r=Menu::tab(t);
@@ -18,7 +18,7 @@ void settings(Game& g){
     const char* video[]={"SCREEN MODE & RESOLUTION","FIELD OF VIEW","IMPACT SHAKE","FPS COUNTER"};
     const char* driving[]={"MASTER VOLUME","RADIO","RACE DIFFICULTY","STICK RESPONSE","CONTROL GUIDE"};
     const char* descriptions[]={
-        "Choose a preset or change any option to build a custom setup.",
+        "Deck matches Extreme. Enable Adaptive Quality for automatic scaling.",
         "Change 3D resolution. Values above 100% smooth edges.",
         "Set how far ahead the landscape and buildings are visible.",
         "Set how far away small objects and signs are drawn.",

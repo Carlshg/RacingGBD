@@ -3,6 +3,7 @@
 #include "control.hpp"
 #include "../tests/checks.hpp"
 #include "../tests/lighting.hpp"
+#include "../tests/island.hpp"
 void capture(const char* path,int w,int h){
     vector<u8> pixels(w*h*3);
     glReadPixels(0,0,w,h,0x1907,0x1401,pixels.data());
@@ -23,7 +24,8 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
         glReadPixels(640,400,1,1,0x1908,0x1401,pixel);
         if(!pixel[0]&&!pixel[1]&&!pixel[2])exit(1);
     };
-    lampChecks();bodyworkChecks();
+    lampChecks();bodyworkChecks();islandChecks(&g.map);
+    cherryChecks(g.map,r.world.blossoms);
     driveRoutes(&g.map);playSpaceChecks(&g.map);
     // At Aobane the previous cell centre is over 160 m behind the driver
     // in the far corner. Check the real uploaded meshes in all camera modes.
@@ -159,6 +161,29 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.user.quality=CUSTOM;g.user.custom=presets[FAST];g.user.custom[SCALE]=5;
     draw("supersample");assert(r.sceneWidth==1920&&r.sceneHeight==1200);
     g.user.quality=DECK;
+    g.car.build=stock(COUPE);g.user.car=COUPE;g.timeOfDay=13;
+    g.weather=0;g.updateWeather();g.toastLife=0;
+    g.teleport(flat(596,173),pi-.1f);g.cam=1;draw("junction");
+    g.teleport(flat(-6,818),-.6f);draw("quayturn");
+    g.cam=0;g.teleport(parking[0].center+flat(64,-5),0,1,1);draw("guardrail");
+    g.teleport(parking[1].center+flat(-6,74),0);draw("retainingwall");
+    g.worldTime=0;
+    g.teleport(flat(106,276),pi-.4f);draw("river");
+    g.teleport(flat(12,1043),1.47f);draw("harbour");
+    g.teleport(flat(19,1051),pi/2);g.car.v=flat(16,0);
+    for(int i=0;i<330&&g.dip.age<.287f;i++)g.tick(1.f/120,{});
+    assert(g.dip.active&&g.dip.age>=.28f);draw("splash");
+    for(int i=0;i<240&&g.dip.active;i++)g.tick(1.f/120,{});
+    assert(!water(g.car.p));g.dip.fade=0;draw("recovery");
+    g.teleport(flat(-3,1044),0);g.toastLife=0;
+    g.weather=150;g.updateWeather();g.car.v=flat(0,-37);draw("storm");
+    assert(r.sceneWidth==1920&&r.sceneHeight==1200&&r.shadowPixels==4096&&r.liveReflections&&r.drops.visible>20);
+    g.orbit=1.55f;draw("gust");
+    g.teleport(parking[0].center,0,1);draw("shelter");assert(!r.drops.visible&&!r.liveReflections);
+    g.teleport(flat(-3,-335),0);g.weather=201;g.updateWeather();draw("fog");assert(!r.drops.visible);
+    command(g,MENU_KEY);g.menu=5;draw("climate");command(g,CANCEL);
+    g.weather=0;g.updateWeather();
+    g.user.quality=CUSTOM;g.user.custom=presets[DECK];g.user.custom[ADAPTIVE]=1;
     for(int i=0;i<8;i++)r.adapt(34,true);
     draw("adaptive");
     assert(r.surfaceReady&&r.sceneWidth==896&&r.sceneHeight==560);
@@ -185,7 +210,7 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     };
     g.teleport(flat(-3,-987),0);draw("uphill");
     float left=brightness(-2),rightSide=brightness(2);
-    assert(left>65&&rightSide>65&&!r.lampShadows);
+    assert(left>65&&rightSide>65&&r.lampShadows);
     g.car.steer=1;draw("lock");
     assert(fabsf(brightness(-2)-left)<2&&fabsf(brightness(2)-rightSide)<2);
     g.user.quality=ULTRA;
@@ -223,7 +248,7 @@ void benchmark(Game& g,Renderer& r,Hud& ui,SDL_Window* window,int frames){
 }
 int main(int argc,char** argv){
     auto flag=[&](const char* arg){for(int i=1;i<argc;i++)if(!strcmp(arg,argv[i]))return true;return false;};
-    if(flag("--test")){lampChecks();bodyworkChecks();checks();return 0;}
+    if(flag("--test")){lampChecks();bodyworkChecks();islandChecks();checks();return 0;}
     bool snapshots=flag("--screenshots"),test=flag("--smoke")||snapshots,bench=flag("--benchmark");
     SDL_SetMainReady();
     if(SDL_Init(0x20|0x2000)){fprintf(stderr,"%s\n",SDL_GetError());return 1;}

@@ -27,7 +27,31 @@ In Desktop Mode, extract the archive and run `KazeDrive/kaze-drive`. Keep the as
 - **Menu** opens Pause. Press **Y** there to open Settings during free roam, a race or a job. Use **Save Game**, click the left stick or press **F5** for a manual save. Autosave runs roughly every 45 seconds and on purchases, rewards and exit.
 - **D-pad Left** or **T** cycles the three original radio stations and Off.
 
-Version 6 reads profiles from all five earlier builds, including Custom graphics from version 4. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+Version 7 reads profiles from all six earlier builds and preserves saved Custom graphics. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+
+## Island update
+
+The driving HUD now uses the same sunrise emblem, type and controls as the menus. The minimap shows the shoreline. Roads meet at 85 rebuilt junctions with curved curbs, continuous edge markings and smoother transitions onto side streets. Garage barriers follow the ramps up and down.
+
+| Sakura Quay | Hikari Sky Park |
+|---|---|
+| ![The driving HUD and a curved side street at Sakura Quay](docs/quayturn.jpg) | ![Solid rails along the ramp to P2](docs/guardrail.jpg) |
+
+In free roam, choose **Pause → Weather** to try Clear, Cloudy, Rain, Storm or Fog. Rain falls through the scene, blows across the road in gusts and sprays off the tires. Storm brings lightning and delayed thunder. Fog cuts visibility as the road dries. Asphalt collects puddles, lane paint catches narrow highlights, and concrete and gravel stay duller.
+
+| Storm at the waterfront | Fog in Hikari |
+|---|---|
+| ![Wind-driven rain from the chase camera](docs/storm.jpg) | ![Hikari City in fog after rain](docs/fog.jpg) |
+
+Ferries, launches, sailboats and cargo ships follow 18 routes around the island. You can go over the side of a bridge or drive off a bank. After the splash you return to a clear spot about 10 metres inland, facing away from the water. Races and jobs continue during recovery.
+
+| Asahi River | Going over the quay |
+|---|---|
+| ![Ferry sailing past the observation wheel](docs/river.jpg) | ![Water entry and automatic recovery](docs/splash.jpg) |
+
+| Sakura Quay harbour | Hikari Underpass |
+|---|---|
+| ![Passenger boat and sailboats off Sakura Quay](docs/harbour.jpg) | ![Solid retaining walls at the basement entrance](docs/retainingwall.jpg) |
 
 ## Wheels and headlights
 
@@ -37,7 +61,7 @@ The Enma X and Raijin 01 keep their low hoods. Raised fenders and slightly small
 |---|---|
 | ![Orange Enma X with raised front fenders](docs/enma.jpg) | ![Raijin 01 with the tires tucked beneath the wheel arches](docs/raijin.jpg) |
 
-Headlights follow the body as it turns, pitches and banks. Turn the wheels while parked and the beams stay on the same patch of road. The chase and hood cameras follow the slope on Shiro Pass and on parking ramps. With **Ultra Soft** shadows, hill crests, vehicles and walls can also block the beams. The Deck preset skips that extra shadow pass.
+Headlights follow the body as it turns, pitches and banks. Turn the wheels while parked and the beams stay on the same patch of road. The chase and hood cameras follow the slope on Shiro Pass and on parking ramps. With **Ultra Soft** shadows, hill crests, vehicles and walls can also block the beams. Deck, Ultra and Extreme all include that shadow pass.
 
 | Climbing Shiro Pass | Descending toward Hikari |
 |---|---|
@@ -53,7 +77,7 @@ Select **Settings** in Pause or the main menu, press **Y** while paused, or use 
 |---|---|
 | ![Settings on Deck](docs/settings.jpg) | ![Settings in a paused game](docs/setup.jpg) |
 
-Deck targets 60 fps at 1280 × 800. It adapts distance and detail, shadows and then 3D resolution if performance drops. For more detail, try High at 100% scale. Ultra uses 125% scale, 4K shadows and a 2 km view distance. **Extreme** uses 150% scale, a 2.6 km view distance, 730 m of nearby detail, extra particles and live reflections on rainy streets. Custom lets you take the render scale up to 175%. Check **Settings → Display → FPS Counter** on your hardware. Extreme has yet to be benchmarked on a physical Steam Deck.
+**Deck matches Extreme** at 150% render scale with 4K shadows, a 2.6 km view distance, 730 m of nearby detail, extra particles and live reflections. **Adaptive Quality is off by default.** Enable it under **Settings → Graphics** to reduce detail, shadows and then resolution during sustained slowdowns. High uses 100% scale and Ultra uses 125%. Check **Settings → Display → FPS Counter** on your hardware. Version 7 has yet to be benchmarked on a physical Steam Deck.
 
 | Ultra | Extreme |
 |---|---|
@@ -95,7 +119,7 @@ Hit six ramps and two ground-level runs to smash all eight posters. Each pays ¥
 
 ![A gravel shortcut through Ume Valley](docs/country.jpg)
 
-Bushes, bamboo and saplings bend around the car and scatter leaves. Mature trunks stay rooted. A glancing hit pushes the car aside while a direct hit can stop it.
+Bushes, bamboo and small saplings bend around the car and scatter leaves. All 1,159 cherry trees have solid trunks, including the shorter trees along the streets of Kasumi. A glancing hit pushes the car aside while a direct hit can stop it.
 
 ## Street duels and traffic
 
@@ -192,8 +216,8 @@ make
 
 | Command | What it checks or produces |
 |---|---|
-| `make test` | Tire clearance and lamp mounts on all 15 models, collision response, menu inputs, all 39 map pins, eight drive-up race starts, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
-| `make smoke` | Offscreen OpenGL checks for 83 scenes and menus, hill lighting, beam stability at full steering lock, 1,728 parking views, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
+| `make test` | Boat routes, shore recovery, street joins, weather, rain direction, all 15 vehicle meshes, collision response, menu inputs, all 39 map pins, eight drive-up race starts, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
+| `make smoke` | Offscreen OpenGL checks for 96 scenes and menus, hill lighting, beam stability at full steering lock, 1,728 parking views, all cherry trunks, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
 | `./kaze-drive --benchmark --windowed` | Three 1280 × 800 scripted rendering runs with fixed scenery settings, average fps and frame times. Add `--fast` or `--extreme` to compare presets. |
 | `./kaze-drive --screenshots` | Writes the visual test scenes to PPM files in the current directory |
 | `make package` | Builds the Linux archive in the build directory |
@@ -214,6 +238,6 @@ For handheld verification, check the waterfront grid, Hikari in rain and Shiro P
 ### SHA-256 checksums
 
 ```text
-6d546a017a5407b88e1a03e1432d1f037077c568514a10f3b20883df92165463  KazeDrive-Windows-x64.zip
-0f6668651eb3f6cf56024587bb073353e13c61e2d07847e8ca483ae6056652ff  KazeDrive-linux-x86_64.tar.gz
+d9f42700a34525891242e46f12aa93bca566b67d9452e36bc15da9125e38b1d9  KazeDrive-Windows-x64.zip
+8962c536baf4d1004de34c83b6fca10d68a32ba29ad8ae51b1cb1f05e4ee299a  KazeDrive-linux-x86_64.tar.gz
 ```

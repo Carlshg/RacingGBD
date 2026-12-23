@@ -35,12 +35,13 @@ struct Graphics {
         }
     }
 };
+constexpr Graphics extremeGraphics={{5,4,4,3,3,2,3,0}};
 constexpr Graphics presets[]={
     {{1,0,0,0,0,0,0,0}},
-    {{3,1,1,2,1,1,1,1}},
+    extremeGraphics, // Deck starts at Extreme. Adaptive quality is opt-in.
     {{3,2,2,2,2,2,2,0}},
     {{4,3,3,3,2,2,2,0}},
-    {{5,4,4,3,3,2,3,0}}
+    extremeGraphics
 };
 static_assert(sizeof(presets)/sizeof(Graphics)==CUSTOM);
 struct Options {

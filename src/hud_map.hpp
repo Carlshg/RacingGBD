@@ -110,9 +110,33 @@ void mapDisplay(Game& g,bool big){
         }
         for(auto& s:g.map.segments)segment(proj(s.a),proj(s.b),5.2f+view.zoom*2,ink,.88f);
     }else{
-        circle(center,r+6,ink,.88f,72);
-        circle(center,r,panel,.82f,72);
-        arc(center,r,1.8f,0,tau,white,.38f);
+        circle(center,r+6,navy,.93f,80);
+        circle(center,r,rgb(0x1a5d77),.95f,80);
+        // Clip the island and both river banks to the rotating instrument.
+        auto land=[&](float x,float z,float x1,float z1){
+            if(g.car.p.x<x-330||g.car.p.x>x1+330||g.car.p.z<z-330||g.car.p.z>z1+330)return;
+            Line polygon;
+            for(int i=0;i<80;i++)polygon.push_back(g.car.p+fwd(tau*i/80)*(r/.314f));
+            auto clip=[&](V n,float k){
+                Line result;
+                if(polygon.empty())return;
+                V a=polygon.back();
+                for(V b:polygon){
+                    float da=dot(a,n)-k,db=dot(b,n)-k;
+                    if((da<0)!=(db<0))result.push_back(mix(a,b,da/(da-db)));
+                    if(db>=0)result.push_back(b);
+                    a=b;
+                }
+                polygon.swap(result);
+            };
+            clip(flat(1,0),x);clip(flat(-1,0),-x1);clip(flat(0,1),z);clip(flat(0,-1),-z1);
+            m.alpha=1;
+            for(size_t i=2;i<polygon.size();i++)m.tri(proj(polygon[0]),proj(polygon[i-1]),proj(polygon[i]),slate);
+        };
+        land(-1980,-1980,1980,290);land(-1980,490,21,1230);
+        land(815,490,1980,1230);land(-1980,1230,1980,1980);
+        for(auto& bank:banks)segment(proj(bank.a),proj(bank.b),1.6f,rgb(0x7dbccd));
+        arc(center,r+1,1.6f,0,tau,paper,.51f);
     }
     for(auto& line:g.map.trails)for(size_t i=1;i<line.size();i++)
         segment(proj(line[i-1]),proj(line[i]),big?1.95f+view.zoom:3.76f,rgb(0xe4b382),big?.76f:.82f);
@@ -195,7 +219,7 @@ void mapDisplay(Game& g,bool big){
             circle(me,14,ink,.88f);
         }
         arrow(me,g.car.h-angle,big?1.27f:1.53f,ink);
-        arrow(me,g.car.h-angle,big?.99f:1.2f,white);
+        arrow(me,g.car.h-angle,big?.99f:1.2f,big?white:amber);
     }
     if(big){
         V point=view.cursor;
@@ -216,7 +240,8 @@ void mapDisplay(Game& g,bool big){
         text(1219,680,fmt("%dX",1<<view.zoom),12,white,0,1);
     }else{
         V north=center+xy(-sinf(angle),-cosf(angle))*r;
-        circle(north,11,ink);text(north.x,north.y-5,"N",10,mint,0,.5f);
+        arc(center,r+1,3,-pi*.5f-.28f,-pi*.5f+.28f,sun);
+        circle(north,12,amber);text(north.x,north.y-5,"N",11,ink,0,.5f);
     }
 }
 void eventMap(Game& g){

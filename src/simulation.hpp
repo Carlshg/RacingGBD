@@ -1,6 +1,6 @@
 #pragma once
 #include "fleet.hpp"
-#include "map.hpp"
+#include "coast.hpp"
 #include "display.hpp"
 #include <optional>
 struct Input {float throttle=0,brake=0,steer=0;bool hand=false,focus=false;};
@@ -9,7 +9,7 @@ struct Car {
     float h=0,steer=0,yawRate=0,slip=0,spin=0,roll=0,pitch=0,rpm=.1f,impact=0;
     int gear=1;
     Build build;
-    bool brakingNow=false;
+    bool brakingNow=false,overWater=false;
     float speed()const{return len(v);}
     const Model& model()const{return cars[build[MODEL]];}
     float lift=0,vertical=0,grade=0,flight=0;
@@ -111,7 +111,7 @@ struct Car {
         impact=std::max(impact,smooth(.7f,17.f,closing));
     }
     void foliage(const Obstacle& obj,float radius,float dt){
-        if(lift>2.3f||lift<-.3f)return;
+        if(lift<-.3f||lift>obj.trunkHeight)return;
         V axis=fwd(h);
         float half=model().length*.48f-radius;
         V axle=axis*clamp(dot(obj.center-p,axis),-half,half);
@@ -142,7 +142,7 @@ struct Car {
         float effective=1/model().mass+sq(lever)*invInertia();
         impulse(arm,normal*(closing*1.035f/effective));
     }
-    void collide(const Map& map,float dt=1.f/120){
+    void collide(const Map& map,float dt=1.f/120,bool keepOnLand=true){
         float radius=model().width*.49f;
         for(auto& obj:map.solid[key(p)])if(obj.kind!=STRUCTURE)foliage(obj,radius,dt);
         for(int i=-1;i<=1;i++){
@@ -160,8 +160,9 @@ struct Car {
                 }
             }
         }
+        if(!keepOnLand||!water(p))return;
         auto s=map.surface(p);
-        if(water(p)&&s.edge>-.88f){
+        if(s.edge>-.88f){
             if(s.edge<2&&water(s.center))hit(norm(s.center-p),.9f+s.edge);
             else{
                 // Constrain the car to the nearest quay or riverbank.
@@ -186,7 +187,9 @@ struct Car {
         if(flight>0){
             V previous=p;p+=v*dt;spin+=speed()*dt/.36f;
             h=wrap(h+in.steer*dt*.29f);roll=damp(roll,in.steer*.08f,5,dt);
-            elevation(previous,dt);if(!flight)collide(map,dt);
+            elevation(previous,dt);
+            if(!flight)collide(map,dt,!driver);
+            else for(auto& obj:map.solid[key(p)])if(obj.kind==TRUNK)foliage(obj,model().width*.49f,dt);
             return;
         }
         float speedF=dot(v,fwd(h-rearAngle)),absF=fabsf(speedF);
@@ -264,13 +267,13 @@ struct Car {
         v=forward*speedF+side*lateral;
         V old=p;
         p+=v*dt;
-        p.x=clamp(p.x,-1978,1978);p.z=clamp(p.z,-1978,1978);
-        if(water(p)&&!water(old)&&map.surface(p).edge>-.88f){
+        if(!driver){p.x=clamp(p.x,-1978,1978);p.z=clamp(p.z,-1978,1978);}
+        if(!driver&&water(p)&&!water(old)&&map.surface(p).edge>-.88f){
             V n=flat(0,old.z<p.z?-1:1);
             if(!water(flat(old.x,p.z)))n=flat(old.x<p.x?-1:1,0);
             p=old;hit(n,.05f);
         }
-        collide(map,dt);
+        collide(map,dt,!driver);
         if(driver)elevation(old,dt);
         slip=fabsf(dot(v,right(h)));
         spin+=dt*speedF/.36f;
@@ -287,6 +290,7 @@ struct Car {
 // other. Find the shallowest separating axis, then the actual contacting
 // portion of the two faces, rather than applying a shove at their centres.
 float bump(Car& a,Car& b){
+    if(a.overWater||b.overWater)return 0;
     if(a.lift>b.lift+b.model().roof||b.lift>a.lift+a.model().roof)return 0;
     V delta=b.p-a.p;
     constexpr float round=.27f;
@@ -590,6 +594,7 @@ struct Encounter {
 enum Activity {ROAM,RACING,WORKING};
 struct Trail {V a,b;float age;};
 struct Game {
+    WaterEntry dip;
     Map map;
     Profile user;
     Display display;
@@ -657,6 +662,23 @@ struct Game {
     Activity activity=ROAM;
     int event=0,checkpoint=0,place=0,earned=0,cam=0;
     float timer=0,countdown=0,timeOfDay=6.58f,weather=0,worldTime=0,rain=0,mist=0;
+    float storm=0,fog=0,lightning=0,thunder=0;
+    V wind{},rainDrift{};
+    float wetness()const{return std::max(rain,.68f*smooth(151,173,weather)*smooth(230,197,weather));}
+    int weatherType()const{
+        if(storm>.31f)return 3;
+        if(fog>.22f)return 4;
+        if(rain>.1f)return 2;
+        return mist>.22f?1:0;
+    }
+    const char* weatherName()const{
+        static constexpr const char* names[]={"CLEAR","CLOUDY","RAIN","STORM","FOG"};
+        return names[weatherType()];
+    }
+    void changeWeather(int step){
+        static constexpr float phase[]={0,64,100,150,198};
+        weather=phase[cycle(weatherType()+step,5)];updateWeather();
+    }
     float charge=1,used=0,drift=0,driftLife=0,toastLife=0,lookH=0,orbit=0,lookUp=0;
     bool focus=false,locked=false,quit=false,gamepad=false;
     string toast;
@@ -768,7 +790,10 @@ struct Game {
         if(savePath.empty())return false;
         auto& r=user.resume;
         r.camera=cam;r.hour=timeOfDay;r.weather=weather;
-        if(activity==ROAM&&mode!=TITLE&&!car.flight&&car.ramp<0){
+        if(activity==ROAM&&mode!=TITLE&&dip.active){
+            r.x=dip.safe.p.x;r.z=dip.safe.p.z;r.h=yaw(dip.safe.dir);
+            user.savedDeck=1;user.savedLink=0;
+        }else if(activity==ROAM&&mode!=TITLE&&!car.flight&&car.ramp<0&&!openWater(map,car.p)){
             r.x=car.p.x;r.z=car.p.z;r.h=wrap(car.h);
             user.savedDeck=car.deck;user.savedLink=car.link;
         }
@@ -777,8 +802,20 @@ struct Game {
         return saveOK;
     }
     void updateWeather(){
-        rain=smooth(88,116,weather)*smooth(174,151,weather);
-        mist=smooth(48,85,weather)*smooth(222,181,weather);
+        // Preserve the saved 240-second cycle. Rain eases into wet fog,
+        // with a drying interval as the clouds lift.
+        mist=smooth(39,77,weather)*smooth(237,210,weather);
+        storm=smooth(131,148,weather)*smooth(184,169,weather);
+        rain=smooth(82,102,weather)*smooth(193,175,weather)*(.79f+.21f*storm);
+        fog=smooth(179,197,weather)*smooth(231,212,weather);
+        float gust=storm*(.78f+.16f*sinf(worldTime*2.2f)+.06f*cosf(worldTime*5));
+        wind=flat(1.7f+gust*13.f,.86f+gust*4.4f);
+        lightning=thunder=0;
+        for(float strike:{144.5f,152.1f,164.7f,174.8f}){
+            float age=weather-strike;
+            lightning+=storm*smooth(-.09f,0,age)*smooth(.56f,0,age);
+            thunder+=storm*smooth(.91f,1.17f,age)*smooth(4.6f,1.17f,age);
+        }
     }
     void sunrise(bool quay=true){
         timeOfDay=6.58f;weather=0;updateWeather();
@@ -789,9 +826,64 @@ struct Game {
     void message(string s,float duration=2.3f){toast=s;toastLife=duration;}
     void teleport(V pos,float h,int floor=1,int connector=0){
         if(encounter.invite>=0)encounter.dismiss();
+        dip={};
         finish.age=-1;runout=0;car.place(pos,h,floor,connector);lookH=h;orbit=lookUp=0;trafficClock=0;
         if(activity!=RACING)clearTraffic(13);
         for(auto& trail:streaks)trail.age=0;
+    }
+    Rescue recoveryPoint()const{
+        return shoreExit(map,dip.entry,car.model().length,car.model().width,[&](V p){
+            if(activity!=RACING)return true;
+            if(dueling())return len2(p-traffic[encounter.rival].car.p)>sq(14);
+            for(auto& bot:bots)if(!bot.retired&&len2(bot.car.p-p)<sq(12))return false;
+            return true;
+        });
+    }
+    void enterWater(){
+        dip={};dip.active=true;dip.entry=car.p;dip.safe=recoveryPoint();
+        auto road=map.surface(car.p);
+        dip.out=water(road.center)&&road.edge<3?norm(car.p-road.center):-dip.safe.dir;
+        car.overWater=true;car.ramp=-1;car.flight=car.grade=0;
+        // A slow roll off a lip must still clear the wall as the nose drops.
+        float outward=dot(car.v,dip.out);
+        car.v+=dip.out*std::max(0.f,car.model().length*1.55f-outward);
+        car.slip=car.rearAngle=car.yawRate=0;
+        driftLife=0;focus=false;toastLife=0;
+        if(encounter.invite>=0)encounter.dismiss();
+    }
+    void fall(float dt){
+        float y=car.base().y;
+        if(dip.age<0){
+            dip.airTime+=dt;
+            V next=car.p+car.v*dt;
+            if(openWater(map,next))car.p=next;
+            else car.v={};
+            car.v*=expf(-.65f*dt);
+            y+=car.vertical*dt-9.8f*dt*dt;
+            car.vertical-=19.6f*dt;
+            car.pitch=damp(car.pitch,-.32f*dot(fwd(car.h),dip.out),4,dt);
+            car.roll=damp(car.roll,.18f*dot(right(car.h),dip.out),5,dt);
+            if(y<=seaLevel){
+                dip.splash=car.p+up*seaLevel;dip.age=0;y=seaLevel;
+                car.vertical=0;car.v*=.27f;
+            }
+        }else{
+            dip.age+=dt;
+            V next=car.p+car.v*dt;
+            if(openWater(map,next))car.p=next;
+            car.v*=expf(-5.4f*dt);
+            y=seaLevel-(.46f+.66f*car.model().roof)*smooth(0,1.05f,dip.age);
+            if(dip.age>=1.12f){
+                Rescue exit=recoveryPoint();
+                teleport(exit.p,yaw(exit.dir));
+                dip.fade=.31f;
+                if(activity==WORKING)jobRoute();
+                if(tracked>=0)navigate(tracked);
+                message("BACK ON SHORE",1.35f);
+                return;
+            }
+        }
+        car.lift=y-height(car.p);
     }
     void reset(){
         if(activity==RACING){
@@ -1204,7 +1296,7 @@ struct Game {
         if(countdown>0){
             countdown-=dt;if(countdown<=0)message("GO!",.9f);return;
         }
-        focus=in.focus&&charge>0&&!locked;
+        focus=!dip.active&&in.focus&&charge>0&&!locked;
         if(focus){charge=std::max(0.f,charge-dt*.115f);used=.72f;if(!charge)locked=true;}
         else{
             if(!in.focus)locked=false;
@@ -1217,8 +1309,23 @@ struct Game {
         timeOfDay=modulo(timeOfDay+step*.041f,24);
         weather=modulo(weather+step,240);
         updateWeather();
+        rainDrift+=wind*step;
+        rainDrift.x=modulo(rainDrift.x,40);
+        rainDrift.z=modulo(rainDrift.z,40);
+        dip.fade=std::max(0.f,dip.fade-dt);
         V previous=car.p;
-        car.drive(map,in,step,dt,rain,focus);
+        if(!dip.active){
+            car.drive(map,in,step,dt,rain,focus);
+            if(openWater(map,car.p))enterWater();
+        }
+        if(dip.active){
+            // World time, rivals and fares keep running. A fall cannot
+            // collect a reward, cross a checkpoint or complete a job.
+            if(activity==RACING&&!dueling())advanceRivals(step);
+            else updateTraffic(step);
+            if(activity==WORKING){job.hold=0;if(job.index>0)job.clock+=step;}
+            fall(step);return;
+        }
         moveParked(step);
         breakPanels(previous,step);
         touchWorld(step);

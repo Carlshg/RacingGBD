@@ -1,5 +1,5 @@
 #pragma once
-#include "map.hpp"
+#include "roads.hpp"
 #include "mesh.hpp"
 
 constexpr int chunkCount=32;
@@ -45,6 +45,8 @@ struct World {
     Buffer back,terrain;
     Mesh land,peaks;
     vector<V> blossoms,rotors;
+    struct Rail {V a,b;bool quay;float broken=-100;};
+    vector<Rail> shoreRails;
     struct Emitter {V p,tint;float radius;};
     vector<Emitter> emitters;
     // Bake world-space light falloff once, after all procedural placement.
@@ -113,7 +115,12 @@ struct World {
         vector<int> xs={21,815},zs={290,490,1230};
         for(int i=-1980;i<=1980;i+=12){xs.push_back(i);zs.push_back(i);}
         std::sort(xs.begin(),xs.end());std::sort(zs.begin(),zs.end());
-        auto vert=[](int x,int z){return ground(flat(x,z),-.24f);};
+        auto vert=[&](int x,int z){
+            V p=flat(x,z);
+            // Keep the coarse hillside triangles below the finer street mesh.
+            float inset=height(p)>.1f?.24f*smooth(10,-1,map.surface(p).edge):0;
+            return ground(p,-.24f-inset);
+        };
         for(size_t i=1;i<xs.size();i++)for(size_t j=1;j<zs.size();j++){
             V a=vert(xs[i-1],zs[j-1]),b=vert(xs[i-1],zs[j]),c=vert(xs[i],zs[j]),d=vert(xs[i],zs[j-1]);
             if(water((a+c)*.5f))continue;
@@ -126,82 +133,35 @@ struct World {
             m.tri(a,b,d,grass*rng.range(.96f,1.04f),GRASS);
             m.tri(d,b,c,grass*rng.range(.96f,1.04f),GRASS);
             auto bank=[&](V a,V b,V step){if(water((a+b)*.5f+step))
-                m.quad(a,b,b-up*42,a-up*42,rgb(0x717083));};
+                m.quad(a,b,{b.x,-4,b.z},{a.x,-4,a.z},rgb(0x717083));};
             bank(a,b,flat(-1,0));bank(b,c,flat(0,1));bank(c,d,flat(1,0));bank(d,a,flat(0,-1));
         }
         terrain.upload(land);land=Mesh();
     }
-    bool junction(V p,V f,float margin=2){
-        for(auto& s:map.nearRoad[key(p)]){
-            V d=s.b-s.a;
-            if(fabsf(dot(norm(d),f))>.79f)continue;
-            if(len(p-(s.a+d*clamp(dot(p-s.a,d)/len2(d))))<s.half+margin)return true;
-        }
-        return false;
-    }
+    void paving();
     void asphalt(){
-        for(auto& road:map.roads){
-            float w=road.width*.5f;
-            Line& points=road.pts;
-            auto edge=[&](int i){
-                V a=norm(points[i]-points[std::max(i-1,0)]),b=norm(points[std::min(i+1,int(points.size()-1))]-points[i]);
-                V r=cross(norm(a+b),up);
-                return r/std::max(.7f,dot(r,cross(i?a:b,up)));
-            };
-            for(int i=1;i<int(points.size());i++){
-                V a=points[i-1],b=points[i],f=norm(b-a);
-                V r0=edge(i-1),r1=edge(i);
-                float dist=len(b-a);
-                int n=int(ceilf(dist/6));
-                for(int j=0;j<n;j++){
-                    float t=float(j)/n,s=float(j+1)/n;
-                    V p=mix(a,b,t),q=mix(a,b,s),r=mix(r0,r1,t),u=mix(r0,r1,s),mid=(p+q)*.5f;
-                    Chunk& ch=chunk(mid);Mesh& m=ch.base;
-                    bool join=junction(mid,f),bridge=water(mid);
-                    // Use the same surface plane for paint and asphalt on a slope.
-                    auto pt=[&](float x,float offset,float along){
-                        V start=mix(ground(p-r*w),ground(p+r*w),(x+w)/(2*w));
-                        V end=mix(ground(q-u*w),ground(q+u*w),(x+w)/(2*w));
-                        return mix(start,end,along)+up*offset;
-                    };
-                    auto strip=[&](float x,float y,float off,V color,int mat=STRIPE,float end=1){
-                        m.quad(pt(x,off,0),pt(y,off,0),pt(y,off,end),pt(x,off,end),color,mat,up);
-                    };
-                    strip(-w,w,.02f,rgb(0x4d5061),ROAD);
-                    if(join)continue;
-                    V paint=rgb(0xfff9df),gold=rgb(0xffaa32);
-                    strip(-.11,.11,.047f,gold);
-                    for(float side:{-1.f,1.f}){
-                        float x=(w-.65f)*side;
-                        strip(x-.105f,x+.105f,.053f,paint);
-                        if(w>=9)strip(w*.49f*side-.09f,w*.49f*side+.09f,.055f,paint,STRIPE,.50f);
-                        if(!bridge){
-                            strip(w*side,(w+2.7f)*side,-.06f,rgb(0x93959b),MATTE);
-                            strip(w*side,(w+.29f)*side,.036f,rgb(0xddd4c6),MATTE);
-                        }else{
-                            V l=pt(w*side,0,0),k=pt(w*side,0,1);
-                            m.quad(l,k,k-up*4,l-up*4,rgb(0x6a6275));
-                            m.beam(l+up*.7f,k+up*.7f,.17f,rgb(0xf4eeeb));
-                            m.beam(l,l+up*.85f,.14f,rgb(0x404566));
-                        }
-                    }
-                }
-            }
-        }
+        paving();
         for(auto [p,i]:map.signals){
             Mesh& m=chunk(p).detail;
             m.m=at(ground(p),i*pi*.5f);
+            auto stripe=[&](float x,float z,float w,float length){
+                auto pt=[&](float a,float b){return ground(m.m({a,0,b}),.086f);};
+                V a=pt(x,z),b=pt(x+w,z),c=pt(x+w,z+length),d=pt(x,z+length);
+                Basis saved=m.m;m.m={};m.quad(a,b,c,d,rgb(0xf1eddd),STRIPE,up);m.m=saved;
+            };
             // A zebra crossing at an event endpoint read like a permanent
             // finish line. Keep only the lane's stop bar at these junctions.
             bool eventJunction=false;
             for(auto& race:map.races)if(len2(p-race.path.points.front())<sq(48)||
                                         len2(p-race.path.points.back())<sq(48))eventJunction=true;
             if(!eventJunction)for(float a=-6.6;a<7;a+=1.2f)
-                m.quad({a,.077f,-14},{a+.48f,.077f,-14},{a+.48f,.077f,-11},{a,.077f,-11},rgb(0xc3c2b9),STRIPE,up);
-            m.box({8.2f,3.8f,-12},{.16f,7.6f,.16f},rgb(0x383c52));
-            m.box({5,7.25f,-12},{6.4f,.12f,.13f},rgb(0x383c52));
+                stripe(a,-14.5f,.48f,3.f);
+            float pole=1.55f-map.surface(p+fwd(i*pi*.5f)*26).edge;
+            m.box({pole,3.8f,-16.7f},{.19f,7.6f,.19f},rgb(0x383c52));
+            m.box({pole,7.25f,-14.35f},{.18f,.18f,4.76f},rgb(0x383c52));
+            m.box({(pole+1.8f)*.5f,7.25f,-12},{pole-1.8f,.14f,.15f},rgb(0x383c52));
             m.box({2.5f,6.85f,-12},{2.5f,.85f,.35f},rgb(0x1e2339));
-            m.quad({.35f,.078f,-16},{7,.078f,-16},{7,.078f,-15.58f},{.35f,.078f,-15.58f},white,STRIPE,up);
+            stripe(.35f,-16.3f,6.65f,.42f);
             m.m={};
         }
     }
@@ -241,9 +201,12 @@ struct World {
                 ch.detail.rock(k,{size*.54f,size*.38f,size*.6f},mix(tint,sak?rgb(0xffdfed):rgb(0xf4ef61),rng.range(.05f,.65f)),MATTE,6);
             }
         }
-        bool sapling=size<3.86f;
-        map.plant(p,sapling?.48f:clamp(size*.065f,.22f,.44f),sapling,
-            kind==2?0xff94be:kind==3?0xff7c28:kind==0?0x35966c:0x9aca4b);
+        // Even the short street cherries have a woody trunk. Register the
+        // radius of the visible taper at bumper height, never the canopy.
+        bool sapling=kind!=2&&size<3.86f;
+        float radius=kind==2?.095f*size-.053f:sapling?.48f:clamp(size*.065f,.22f,.44f);
+        map.plant(p,radius,sapling,
+            kind==2?0xff94be:kind==3?0xff7c28:kind==0?0x35966c:0x9aca4b,size-.3f);
         m.foliage(first,b.y,sapling);
         ch.detail.foliage(nearFirst,b.y,sapling);
     }
@@ -515,9 +478,8 @@ struct World {
             // Paving, sea wall and lacquered railing
             for(int j=0;j<3;j++){
                 V a=ground(flat(11,z+j*7)),b=ground(flat(11,z+j*7+7));
-                d.quad(a,b,b+flat(10,0),a+flat(10,0),rgb(0xd3c2b9),MATTE,up);
-                for(float dy:{.44f,1.f})d.beam(a+V{7,dy,0},b+V{7,dy,0},.081f,rgb(0xb72d2a));
-                d.box(a+V{7,.46f,0},{.24f,1.23f,.23f},rgb(0xfc4a2d));
+                d.quad(a,b,b+flat(10,0),a+flat(10,0),rgb(0xd3c2b9),CONCRETE,up);
+                if(i%4!=3||j==0)shoreRails.push_back({a+flat(7,0),b+flat(7,0),true});
             }
             if(i%2){
                 V a=ground(flat(-14.6f,z));
@@ -548,13 +510,28 @@ struct World {
         m.kanji(p+V{-3.8f,8.04f,.305f},{1,0,0},U"光市",1.03f,white);
         m.word(p+V{-7.8f,6.72f,.31f},{1,0,0},"KASUMI",.6f,white);
         m.word(p+V{-3.8f,6.72f,.31f},{1,0,0},"HIKARI",.6f,white);
-        for(int k=0;k<15;k++){
-            float x=rng.range(60,710),z=rng.range(545,1180);
-            Mesh& b=chunk(flat(x,z)).base;
-            b.box({x,-1.7f,z},{11,1.5f,3.45f},rgb(0xf6eeec));
-            b.beam({x,-1,z},{x,11,z},.1f,white);
-            b.tri({x,10,z},{x,.1f,z},{x+5,.1f,z},rgb(k%2?0xff7968:0xfff2d5));
+        // The quay is visible from below during a fall. Continue the
+        // coping down past the waterline with fenders and tide markings.
+        for(int i=0;i<74;i++){
+            float z=490+10*i;
+            Mesh& m=chunk(flat(21,z)).detail;
+            V a=ground(flat(21.09f,z)),b=ground(flat(21.09f,z+10));
+            m.quad(a,b,{b.x,-2.5f,b.z},{a.x,-2.5f,a.z},rgb(i%2?0x707485:0x797f8c),MATTE,flat(1,0));
+            m.beam(a,b,.19f,rgb(0xe4ddca));
+            m.box({21.23f,-1.62f,z+5},{.34f,.78f,10},rgb(0x355261));
+            float height=a.y+2;
+            m.box({21.36f,a.y-height*.5f,z+.14f},{.49f,height,.67f},rgb(0x2a3447));
+            for(int j=0;j<3;j++)
+                m.box(a+V{.31f,-.5f-.54f*j,.14f},{.49f,.23f,.69f},rgb(0xffb536));
+            if(i%3==0){
+                V top=a+V{.25f,0,4.7f};
+                for(float s:{-.69f,.69f})m.beam(top+flat(0,s),top+flat(0,s)-up*height,.07f,rgb(0xe0bb70));
+                for(float k=.43f;k<height;k+=.57f)
+                    m.beam(top+flat(0,-.7f)-up*k,top+flat(0,.7f)-up*k,.055f,rgb(0xd0c8b3));
+            }
         }
+        // Preserve the established island seed when replacing the static boats.
+        for(int k=0;k<30;k++)rng.next();
     }
     void countryside(){
         for(int i=0;i<7900;i++){
@@ -796,7 +773,7 @@ struct World {
             }
             Basis plane=at(p,shop.face);
             auto pad=[&](float x,float z,float dy){return ground(plane({x,0,z}),dy);};
-            d.quad(pad(-10.6f,8,0),pad(-10.6f,20,0),pad(10.6f,20,0),pad(10.6f,8,0),rgb(0x424359),ROAD,up);
+            d.quad(pad(-10.6f,8,0),pad(-10.6f,20,0),pad(10.6f,20,0),pad(10.6f,8,0),rgb(0x424359),CONCRETE,up);
             for(float side:{-1.f,1.f})for(float z:{14.f,16.f,18.f})
                 d.quad(pad(0,z,.08f),pad(side*2,z+1,.08f),pad(side*2,z+1.49f,.08f),pad(0,z+.49f,.08f),mint,LAMP,up);
         }
@@ -815,6 +792,7 @@ struct World {
     }
 };
 
+#include "paving.hpp"
 #include "landmarks.hpp"
 #include "parking.hpp"
 #include "wilds.hpp"

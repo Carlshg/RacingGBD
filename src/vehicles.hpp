@@ -6,6 +6,7 @@ Basis suspension(const Car& car){
     V f=fwd(car.h),r=right(car.h);
     V forward=norm(ground(car.p+f)-ground(car.p-f)+up*((car.pitch+car.grade)*2));
     V side=norm(ground(car.p+r)-ground(car.p-r)+up*(car.roll*2));
+    if(car.overWater){forward=norm(f+up*car.pitch);side=norm(r+up*car.roll);}
     V normal=norm(cross(side,forward));
     return {car.base(.07f),norm(cross(forward,normal)),normal,-forward};
 }

@@ -39,7 +39,7 @@ void World::wilds(){
                 Mesh& m=chunk(p).base;
                 V one=mix(left,rightEdge,t),two=mix(left,rightEdge,u);
                 auto strip=[&](float x,float z,V c){
-                    m.quad(ground(p+one*x),ground(p+one*z),ground(q+two*z),ground(q+two*x),c,MATTE,up);
+                    m.quad(ground(p+one*x),ground(p+one*z),ground(q+two*z),ground(q+two*x),c,GRAVEL,up);
                 };
                 V base=rgb(0xae8057)*r.range(.95f,1.05f);
                 strip(-1,1,base);
@@ -47,7 +47,7 @@ void World::wilds(){
                     strip(s,s*2.35f,base*1.17f);strip(s*2.35f,s*4.74f,base);
                     V point=p+one*s*r.range(4.5f,6.45f);
                     auto& d=chunk(p).detail;
-                    d.tri(ground(p+one*s*4.5f),ground(point),ground(q+two*s*4.5f),base,MATTE,up);
+                    d.tri(ground(p+one*s*4.5f),ground(point),ground(q+two*s*4.5f),base,GRAVEL,up);
                     if(j%2)d.rock(ground(point),{.31f,.17f,.26f},rgb(0x91857c),MATTE,4);
                 }
             }

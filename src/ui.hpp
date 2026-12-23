@@ -88,9 +88,6 @@ struct Hud {
         text(x+w+11,y+6.5f,desc,11,white,0,0,.35f);
         return x+w+30+textWidth(desc,11,0,.35f);
     }
-    void logo(float x,float y,float s){
-        for(int i=0;i<3;i++)box(x+(i*10)*s,y,7*s,24*s,i==2?mint:pink,1,11*s);
-    }
     void arrow(V p,float angle,float scale,V col){
         V f=xy(sinf(angle),-cosf(angle))*scale,r=xy(cosf(angle),sinf(angle))*scale;
         m.alpha=1;
@@ -100,65 +97,14 @@ struct Hud {
     #include "hud_menus.hpp"
     #include "hud_settings.hpp"
     #include "hud_map.hpp"
-    void speed(Game& g){
-        auto& c=g.car;
-        float x=1106,y=642;
-        box(x-104,y-36,223,113,ink,.79f,19);
-        box(x-105,y+79,214,31,ink,.9f,5);
-        for(int i=0;i<21;i++){
-            V col=i<16?mint:pink;
-            box(x-75+i*9.85f,y-28,7.6f,13,col,i<c.rpm*21?1:.2f,3.8f);
-        }
-        string velocity=fmt("%03d",int(c.speed()*3.6f+.5f));
-        title(x+40,y-5,velocity,69,white,1);
-        text(x+77,y+48,"KM/H",12,white,0,.5f,.7f);
-        box(x+55,y,40,38,white,1,5);
-        text(x+76,y+7,c.gear<0?"R":fmt("%d",c.gear),24,ink,1,.5f);
-        text(x-92,y+89,"FOCUS",11,mint,0,0,.4f);
-        for(int i=0;i<12;i++)
-            box(x-24+i*10.1f,y+88,8.35f,12,mint,i<g.charge*12?1:.16f,2);
-    }
-    void location(Game& g){
-        box(27,31,274,66,ink,.86f,11);
-        box(28,31,6,66,pink,1,11);
-        logo(51,48,1.25f);
-        text(113,44,"FREE ROAM",10,mint,0,0,1.9f);
-        title(109,62,district(g.car.p),22);
-        box(32,101,183,28,ink,.8f,5);
-        text(47,109,money(g.user.wallet),12,gold,0,0,.7f);
-    }
-    void weather(Game& g){
-        int h=int(g.timeOfDay);
-        box(1028,31,208,43,ink,.84f,8);
-        V p=xy(1056,52);
-        if(g.mist>.43f){
-            for(int j=0;j<3;j++)circle(p+xy(j*6-6,j%2?-4:0),6,white);
-            if(g.rain>.1f)for(int j=-1;j<2;j++)line(p+xy(6*j,7),p+xy(6*j-2,11),1.6f,mint);
-        }else if(h>=18||h<6){circle(p,10,white);circle(p+xy(4,-3),8,ink);}
-        else{
-            circle(p,6,gold);for(int j=0;j<8;j++){V d=xy(cosf(j*tau/8),sinf(j*tau/8));line(p+d*9,p+d*12,2,gold);}
-        }
-        text(1081,45,fmt("%02d:%02d",h,int((g.timeOfDay-h)*60)),14);
-        box(1155,40,1.6f,24,white,.32f);
-        text(1197,46,pad?"MENU":"ESC",12,white,0,.5f,.7f);
-    }
+    #include "hud_drive.hpp"
     void navigation(Game& g,Renderer& renderer){
         bool race=g.activity==RACING;
-        box(30,31,322,95,ink,.9f,14);box(30,31,6,95,race?mint:gold,1,14);
-        if(race){
-            title(58,45,fmt("%d / %d",g.place,g.dueling()?2:6),33,mint);
-            text(172,46,g.race().name,12);
-            text(172,70,difficulties[g.user.difficulty],10,faint,0,0,1);
-            text(54,99,elapsed(g.timer),13);
-            text(188,99,fmt("GATE  %02d / %02d",g.checkpoint+1,int(g.race().gates.size())),12);
-        }else{
-            auto& job=g.job;
-            title(56,44,job.action(),25,gold);
-            text(317,49,fmt("%d / %d",job.index+1,int(job.stops.size())),13,white,0,1);
-            string label=job.kind==BUS?fmt("%d ABOARD    %d DELIVERED",job.load,job.delivered):
-                         job.kind==TAXI?(job.index?"FARE   "+money(job.fare()):"STOP FOR THE PASSENGER"):fmt("%d / 6 BINS LOADED",job.load);
-            text(54,82,label,12);text(52,104,len(g.destination()-g.car.p)<35?"STOP INSIDE THE RING":fmt("ROUTE   %.2f KM",std::max(0.f,g.guidance.total-g.routeProgress)/1000),10,faint,0,0,1.1f);
-            if(job.hold>0)box(31,122,312*job.hold/1.25f,5,mint);
+        eventStatus(g);
+        if(g.countdown>0){
+            sunriseMark(640,241,59);
+            text(640,209,fmt("%d",std::min(3,int(ceilf(g.countdown)))),64,paper,1,.5f);
+            return;
         }
         V dest=g.guide();float distance=len(dest-g.car.p);
         V loc=renderer.vp.project(ground(dest,g.finishGate()?10.7f:6.f));
@@ -166,12 +112,12 @@ struct Hud {
         if(g.finishGate()&&distance<85&&loc.z>0&&fabsf(loc.x)<.72f)return;
         float x=clamp((loc.x+1)*640,392,888),y=clamp((1-loc.y)*400-35,123,338);
         if(loc.z<0)x=bearing>0?888:392;
-        box(x-48,y-14,96,28,ink,.93f,5);
-        text(x+1,y-6,fmt("%d M",int(distance)),12,white,0,.5f);
-        arrow(xy(x,y+30),fabsf(bearing)>1?bearing:pi,1.14f,race?mint:gold);
+        box(x-48,y-14,96,28,navy,.93f);
+        text(x+1,y-6,fmt("%d M",int(distance)),12,paper,0,.5f);
+        arrow(xy(x,y+30),fabsf(bearing)>1?bearing:pi,1.14f,amber);
         if(!race&&g.job.via){
             float turn=g.job.changeHeading;
-            box(x-48,y-43,96,27,gold,1,5);
+            box(x-48,y-43,96,27,amber);
             text(x+2,y-36,turn>0?"RIGHT":"LEFT",12,ink,0,.5f);
         }
         if(race&&g.checkpoint+1<int(g.race().gates.size())){
@@ -179,61 +125,61 @@ struct Hud {
             float d=g.race().gates[g.checkpoint];
             float turn=wrap(yaw(path.dir(d+15))-yaw(path.dir(d-15)));
             if(fabsf(turn)>.45f){
-                box(x-48,y-43,96,27,pink,1,5);text(x+2,y-36,turn>0?"RIGHT":"LEFT",12,white,0,.5f);
+                box(x-48,y-43,96,27,amber);text(x+2,y-36,turn>0?"RIGHT":"LEFT",12,ink,0,.5f);
             }
         }
-        if(g.countdown>0)title(640,265,fmt("%d",std::min(3,int(ceilf(g.countdown)))),103,white,.5f);
+
     }
     void finishBanner(Game& g){
         auto& f=g.finish;
         float age=f.age;
         if(f.duel){
             float x=925+370*(1-smooth(0,.35f,age)+smooth(10.5f,11,age));
-            box(x,112,315,144,ink,.96f,9);
-            title(x+22,130,f.rank==1?"DUEL WON":"DUEL LOST",29,f.rank==1?mint:pink);
+            box(x,112,315,144,navy,.96f);
+            title(x+22,130,f.rank==1?"DUEL WON":"DUEL LOST",29,f.rank==1?amber:sun);
             text(x+21,182,elapsed(f.time),14);
-            text(x+287,180,fmt("+%d YEN",f.payout),16,gold,1,1);
-            text(x+18,222,fmt("WINS   %d",g.user.duelsWon),12,faint);
+            text(x+287,180,fmt("+%d YEN",f.payout),16,amber,1,1);
+            text(x+18,222,fmt("WINS   %d",g.user.duelsWon),12,mist);
             keycap(x+179,215,pad?"B":"ESC","HIDE");
-            box(x,253,315*(1-age/11),3,mint);
+            box(x,253,315*(1-age/11),3,amber);
             return;
         }
         string rank=fmt("%d%s",f.rank,f.rank==1?"ST":f.rank==2?"ND":f.rank==3?"RD":"TH");
         if(age<1.85f){
             float x=640+710*(smooth(1.48f,1.85f,age)-1+smooth(0,.27f,age));
-            box(x-169,112,317,79,ink,.9f,16);
-            box(x-168,190,317,5,f.rank<=3?gold:pink);
-            title(x,128,"FINISH   "+rank,43,f.rank<=3?gold:white,.5f);
+            box(x-169,112,317,79,navy,.94f);
+            box(x-168,190,317,5,f.rank<=3?amber:sun);
+            title(x,128,"FINISH   "+rank,43,f.rank<=3?amber:paper,.5f);
             return;
         }
         float x=926+385*(1-smooth(1.85f,2.24f,age)+smooth(10.5f,11,age));
-        box(x,96,318,397,ink,.94f);
-        box(x,96,318,5,pink);
+        box(x,96,318,397,navy,.94f);
+        box(x,96,318,5,sun);
         title(x+20,118,g.map.races[f.race].name,22);
-        text(x+21,156,f.best?"NEW BEST":"RACE TIME",11,mint,0,0,.37f);
-        text(x+294,153,elapsed(f.time),14,white,0,1);
+        text(x+21,156,f.best?"NEW BEST":"RACE TIME",11,amber,0,0,.37f);
+        text(x+294,153,elapsed(f.time),14,paper,0,1);
         for(int i=0;i<=opponents;i++){
             if(age<2.1f+.092f*i)continue;
             bool player=f.rank==i+1;
             float y=186+32*i;
-            V color=player?ink:white;
-            if(player)box(x+9,y,299,29,mint);
+            V color=player?ink:paper;
+            if(player)box(x+9,y,299,29,amber);
             text(x+18,y+9,fmt("%02d",i+1),11,color);
             if(player){
                 text(x+58,y+9,"YOU",11,ink);
                 text(x+291,y+9,elapsed(f.time),11,ink,0,1);
             }else{
                 int id=f.order[i-(i>=f.rank)];auto& b=g.bots[id];
-                text(x+57,y+8,b.car.model().name,13,white,1);
+                text(x+57,y+8,b.car.model().name,13,paper,1);
                 string delta=f.gap[id]?fmt("-%d M",f.gap[id]):elapsed(b.arrived);
-                text(x+291,y+9,delta,11,faint,0,1);
+                text(x+291,y+9,delta,11,mist,0,1);
             }
         }
-        text(x+18,394,"PAYOUT",12,faint);
-        text(x+293,388,f.payout?"+ "+money(int(f.payout*smooth(2.6f,3.3f,age))):"NO PAYOUT",21,gold,1,1);
-        keycap(x+17,443,pad?"Y":"J","REPLAY",mint);
-        keycap(x+173,443,pad?"B":"ESC","HIDE");
-        box(x,490,318*(1-age/11),3,mint);
+        text(x+18,394,"PAYOUT",12,mist);
+        text(x+293,388,f.payout?"+ "+money(int(f.payout*smooth(2.6f,3.3f,age))):"NO PAYOUT",21,amber,1,1);
+        action({x+13,434,144,42},pad?"Y":"J","REPLAY",true);
+        action({x+163,434,142,42},pad?"B":"ESC","HIDE");
+        box(x,490,318*(1-age/11),3,amber);
     }
     void draw(Game& g,Renderer& renderer,float fps){
         pad=g.gamepad;
@@ -246,73 +192,32 @@ struct Hud {
         else if(g.mode==PAUSE)pause(g);
         else if(g.mode==HELP)controls();
         else if(g.mode==RESULT)result(g);
-        else{
-            if(g.rain>0&&!g.car.covered())for(int j=0;j<117+146*g.user.graphics()[PARTICLES];j++){
-                V a=xy(modulo(499*j+g.worldTime*161,1280),modulo(197*j+g.worldTime*(784+j),800));
-                line(a,a+xy(3,14),1.25f,white,.39f*g.rain);
+        else if(g.dip.active){
+            if(g.dip.age>=0){
+                box(511,700,258,47,navy,.94f);
+                text(640,714,"RETURNING TO SHORE",17,paper,1,.5f,.6f);
+                box(511,744,258*clamp(g.dip.age/1.12f),3,amber);
+                box(-1800,-800,5000,2400,ink,smooth(.87f,1.12f,g.dip.age));
             }
+        }else{
             if(g.focus||g.car.speed()>52){
                 float alpha=g.focus?.59f:smooth(52,85,g.car.speed())*.37f;
                 for(int i=0;i<54;i++){
                     V axis=xy(765*cosf(tau*i/54),522*sinf(tau*i/54));
                     float t=modulo(g.worldTime*1.52f+i*8.373f,1);
                     line(xy(640,348)+axis*(.64f+t*.52f),xy(640,348)+axis*(.69f+t*.81f),
-                         1.6f,g.focus?mint:white,alpha*t);
+                         1.6f,g.focus?amber:paper,alpha*t);
                 }
             }
-            if(g.activity==ROAM){
-                location(g);
-                int near=g.nearbyRace();
-                if(g.tracked>=0){
-                    box(35,151,284,52,ink,.92f,7);
-                    text(53,161,targetName(g.map,g.tracked),15,mint,1);
-                    float left=std::max(0.f,g.guidance.total-g.routeProgress);
-                    text(52,183,fmt("%s   /   %.2f KM",g.tracked==waypointId?"PIN":g.tracked>=raceFirst?"START":g.visiting()?"PLACE":"GARAGE",left/1000),10,white,0,0,.6f);
-                    V p=g.guidance.atDistance(g.routeProgress+32);
-                    arrow(xy(287,177),yaw(p-g.car.p)-g.lookH,1.39f,mint);
-                }else if(auto lot=garageFloor(g.car.p)){
-                    box(35,151,284,44,ink,.88f,7);
-                    text(55,165,lot->name,15,mint,1);
-                    text(292,166,lot->floorName(g.car.deck),13,white,0,1);
-                }else if(near>=0){
-                    box(35,151,276,44,ink,.93f,7);
-                    symbol(xy(58,173),raceFirst+near,11);
-                    text(79,165,g.map.races[near].name,14,white,1);
-                    text(292,166,"START",11,pink,0,1);
-                }
-            }else navigation(g,renderer);
-            weather(g);speed(g);mapDisplay(g,false);
-            bool atStart=g.activity==ROAM&&g.nearbyRace()>=0;
-            if(atStart){
-                box(488,714,308,52,ink,.96f,9);
-                box(491,714,310,4,pink);
-                keycap(538,731,pad?"X":"G","ENTER RACE",pink);
-            }else if(g.activity==ROAM&&g.nearbyShop()>=0&&g.car.speed()>=4){
-                box(520,718,240,46,ink,.91f,8);
-                keycap(561,729,pad?"X":"G","ENTER GARAGE",mint);
-            }
-            if(!atStart&&g.car.speed()<4&&g.activity==ROAM){
-                bool work=g.user.car>=TAXI;
-                float x=work?321:376;
-                box(x-18,726,work?638:528,44,ink,.83f,8);
-                x=keycap(x,736,pad?"X":"G","GARAGE");
-                x=keycap(x,736,pad?"VIEW":"M","MAP");
-                x=keycap(x,736,pad?"RB":"SHIFT","FOCUS",mint);
-                x=keycap(x,736,pad?"R3":"C","CAMERA");
-                if(work)keycap(x,736,pad?"Y":"J","WORK",gold);
-            }
-            if(g.focus||g.driftLife>0){
-                box(502,49,258,55,ink,.9f,11);
-                title(640,60,g.focus?"FOCUS":fmt("DRIFT    %d",int(g.drift)),22,g.focus?mint:gold,.5f);
-                box(502,99,258*(g.focus?g.charge:clamp(g.driftLife/1.35f)),5,g.focus?mint:pink);
-                if(!g.focus)for(float side:{-1.f,1.f})for(int i=0;i<3;i++)
-                    box(634+side*(149+i*13),60+i*3,8,35-i*6,i==0?mint:pink,1,12);
-            }
+            if(g.activity==ROAM)location(g);
+            else navigation(g,renderer);
+            weather(g);speed(g);mapDisplay(g,false);driveActions(g);
+            if(g.dip.fade>0)box(-1800,-800,5000,2400,ink,smooth(0,.31f,g.dip.fade));
         }
         if(g.toastLife>0&&(g.mode==DRIVE||g.mode==GARAGE)){
             float w=textWidth(g.toast,14)+46;
-            box(640-w*.5f,164,w,40,ink,.94f,7);
-            text(640,177,g.toast,14,gold,0,.5f);
+            drivePanel(640-w*.5f,164,w,40);
+            text(640,177,g.toast,14,paper,0,.5f);
         }
         if(g.mode==DRIVE&&g.finish.visible())finishBanner(g);
         if(g.mode==DRIVE&&(g.dueling()||g.encounter.invite>=0)){
@@ -320,24 +225,24 @@ struct Hud {
             auto& other=g.traffic[g.dueling()?e.rival:e.invite].car;
             V a=renderer.vp.project(ground(other.p,other.model().roof+1.23f));
             if(a.z>2&&fabsf(a.x)<.94f&&fabsf(a.y)<.91f)
-                arrow(xy((1+a.x)*640,(1-a.y)*400),pi,1.34f,pink);
+                arrow(xy((1+a.x)*640,(1-a.y)*400),pi,1.34f,sun);
             if(e.invite>=0){
-                box(854,106,389,162,ink,.94f,12);
-                box(865,106,389,5,pink);
-                text(889,128,"STREET DUEL   /   "+string(other.model().name),13,mint,0,0,.7f);
+                box(854,106,389,162,navy,.94f);
+                box(854,106,389,5,sun);
+                text(889,128,"STREET DUEL   /   "+string(other.model().name),13,amber,0,0,.7f);
                 title(884,155,"RACE ME?",33);
-                keycap(880,211,pad?"Y":"J","ACCEPT",mint);
-                keycap(1053,211,pad?"B":"N","DECLINE");
-                box(854,265,388*clamp(e.left/9),4,gold);
+                action({877,207,158,43},pad?"Y":"J","ACCEPT",true);
+                action({1049,207,169,43},pad?"B":"N","DECLINE");
+                box(854,265,388*clamp(e.left/9),4,amber);
             }
         }
         if(g.saveNotice>0){
             box(532,10,212,29,ink,.91f,5);
-            text(640,19,g.saveOK?"GAME SAVED":"SAVE FAILED",11,g.saveOK?mint:pink,0,.5f,1);
+            text(640,19,g.saveOK?"GAME SAVED":"SAVE FAILED",11,g.saveOK?amber:sun,0,.5f,1);
         }
         if(g.user.showFPS){
             box(1158,0,122,24,ink,.87f);
-            text(1218,6,fmt("%.1f FPS",fps),11,mint,0,.5f);
+            text(1218,6,fmt("%.1f FPS",fps),11,amber,0,.5f);
         }
         shapes.upload(m,true);
         glUseProgram(prog);

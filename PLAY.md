@@ -72,13 +72,21 @@ Hold RB or Shift to use Focus. A full meter lasts about 8.7 seconds. The world r
 
 A sideswipe can move you across a lane while preserving much of your forward speed. A hit near a bumper can spin a car. Keep steering through the contact and ease off the throttle if the rear steps out. Buses and refuse trucks are much harder to push than hatchbacks. Parked cars can be nudged out of a bay and their brakes will slow them down again.
 
-Bushes, bamboo and saplings bend as you pass and take a little speed off. A glancing impact can deflect you around a mature tree. Hitting a trunk head-on can still stop the car.
+Bushes, bamboo and small saplings bend and slow you slightly. Cherry trunks stay solid even on small trees. A glancing impact can deflect your car around the trunk, and a head-on hit can stop you.
 
 ## Night driving
 
 The headlights come on automatically. The beams follow your car's nose as you climb or descend. You can turn the wheels at a stop and the light stays put. For a night drive, head up Shiro Pass and switch between the chase and hood cameras with **R3** or **C**.
 
-The **Ultra** and **Extreme** presets enable **Ultra Soft** shadows so objects ahead can block your headlights. The Deck preset keeps the same beam shape and skips the extra shadow pass.
+The **Deck**, **Ultra** and **Extreme** presets use **Ultra Soft** shadows. Vehicles, hill crests and walls can block your headlights.
+
+## Weather and water
+
+In free roam, open **Pause → Weather** and press left or right to choose Clear, Cloudy, Rain, Storm or Fog. The cycle continues from there. Storm brings gusts, heavier rain, lightning and delayed thunder. When the rain clears, the road stays wet for a while. Slow down in fog and use the minimap to anticipate bends.
+
+Head east from Sakura Quay to watch the ferry and sailboats. You can drive into the harbour, river or sea. After the splash, the game returns you to a clear spot about ten metres inland, facing away from the water. A bridge stays drivable all the way across. If you go over the side, you return to the nearest safe bank.
+
+Recovery costs no money. Your current shift or race continues, including the timer. Saving during the fall records a dry position in free roam.
 
 ## Using the island map
 
@@ -151,7 +159,7 @@ The total includes the car if unowned, any finish changes and all new upgrade st
 
 Use **Save Game** in Pause, click the left stick or press F5. The game also saves automatically about every 45 seconds of driving, when you quit, and after purchases, payments, stamps, results and settings changes. **Continue** restores your free-roam position, heading, car, camera, time and weather. It keeps your wallet, builds, job counts, stamps and records. An unfinished race or shift returns you to the last saved free-roam position.
 
-The game reads profiles from versions 1 to 5. Version 6 uses the same save format as version 5, including your current parking floor or ramp. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
+Version 7 reads profiles from versions 1 to 6. The save format matches versions 5 and 6, including your current parking floor or ramp. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
 
 On Windows the save is normally in `%APPDATA%\KazeDrive\KazeDrive\driver.bin`. On Linux the default is `~/.local/share/KazeDrive/KazeDrive/driver.bin`, with SDL following XDG_DATA_HOME if set. To transfer progress manually, close the game on both machines, back up any existing saves and copy driver.bin into the target save folder. Screen settings carry over too. Use Native when changing monitors.
 
@@ -159,12 +167,14 @@ On Windows the save is normally in `%APPDATA%\KazeDrive\KazeDrive\driver.bin`. O
 
 Open **Settings** in the main menu or Pause. In a race or job the timer stops while the menu is open. Use **LB / RB** or **Q / E** to change tabs. Move up and down to select a row. Change it with Left and Right. You can also click a tab, click a value or turn the mouse wheel. **Save & Back** returns to the previous screen. Race difficulty is locked while an event is active.
 
-For a first run on Deck, try **Extreme** at 1280 × 800. Set Weather to Rain in Pause and drive past the lit buildings in Hikari City. If the frame rate dips, change **Wet Reflections** from Live to High or lower Render Scale to 125%. Deck is still the default for new saves.
+**Deck** is the default and now matches **Extreme**. Adaptive Quality starts off. To opt in, go to **Settings → Graphics → Adaptive Quality** and switch it on. This creates a Custom preset. Existing Custom values are preserved when you load a save.
+
+For a performance check, set Weather to Storm in Pause and drive past the lit buildings in Hikari City. To reduce the load manually, change **Wet Reflections** from Live to High or lower Render Scale to 125%.
 
 | Preset | Rendering |
 |---|---|
 | Fast | 80% scale, 630 m view distance, dynamic shadows and light halos off |
-| Deck | 100% scale, 1,120 m range and soft shadows. Adaptive quality reduces detail, shadows and then 3D resolution if performance drops. |
+| Deck | 150% scale, 2,600 m range, 730 m scenery detail, Ultra Soft shadows, live reflections and extra particles |
 | High | 100% scale, 1,510 m range, more detail, stronger light glow, reflections and particles |
 | Ultra | 125% scale, 2,000 m range and a 4,096 × 4,096 shadow map |
 | Extreme | 150% scale, 2,600 m range, 730 m scenery detail, live wet-road reflections and extra particles |

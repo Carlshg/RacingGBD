@@ -11,13 +11,34 @@ void World::parkingBlock(const Parking& lot){
     auto block=[&](float x,float z,float w,float depth,int deck=0){
         map.block(lot.center+flat(x,z),w,depth,deck);
     };
-    auto slab=[&](float x,float y,float z,float w,float depth,V c,int kind=MATTE){
+    auto slab=[&](float x,float y,float z,float w,float depth,V c,int kind=CONCRETE){
         m.box({x,y-.22f,z},{w,.44f,depth},c,kind);
     };
     auto arrow=[&](V p,V dir,V color,float size){
         V side=cross(dir,up);
         for(float s:{-1.f,1.f})
             d.quad(p+dir*size,p+side*(s*size),p+side*(s*size)-dir*(size*.42f),p+dir*(size*.58f),color,LAMP,up);
+    };
+    // Build six closed faces with vertical ends. Horizontal floor rails
+    // are split at the same stations as the ramp, including in basements.
+    auto wall=[&](V a,V b,float w,float y0,float y1,V color,int mat=MATTE){
+        V side=flat(w*.5f,0),u=a+up*y0,v=b+up*y1;
+        m.quad(a-side,b-side,v-side,u-side,color,mat,flat(-1,0));
+        m.quad(a+side,u+side,v+side,b+side,color,mat,flat(1,0));
+        m.quad(u-side,v-side,v+side,u+side,color,mat,up);
+        m.quad(a-side,a+side,b+side,b-side,color,mat,-up);
+        m.quad(a-side,u-side,u+side,a+side,color,mat);
+        m.quad(b-side,b+side,v+side,v-side,color,mat);
+    };
+    auto guard=[&](V a,V b,V color){
+        wall(a-up*.32f,b-up*.32f,.64f,1.72f,1.72f,ink);
+        wall(a+up*.91f,b+up*.91f,.72f,.28f,.28f,color,LAMP);
+        wall(a+up*1.4f,b+up*1.4f,.73f,.12f,.12f,concrete);
+        for(int i=1;i<10;i++){
+            V pt=mix(a,b,i*.1f);
+            m.box(pt+up*.47f,{.69f,.64f,.18f},concrete);
+            m.box(pt+up*.69f,{.71f,.16f,.19f},warm,LAMP);
+        }
     };
     // Two-way access from the south road. Leave a real opening through
     // both the ground slab and the roof of the first basement.
@@ -27,12 +48,13 @@ void World::parkingBlock(const Parking& lot){
     auto ramp=[&](float x,float z,float off=0){
         return V{x,lot.rise(lot.center+flat(x,z))+off,z};
     };
-    m.quad(ramp(-10,86),ramp(10,86),ramp(10,32),ramp(-10,32),rgb(0x45495e),ROAD,norm({0,1,h/54}));
+    m.quad(ramp(-10,86),ramp(10,86),ramp(10,32),ramp(-10,32),rgb(0x45495e),CONCRETE,norm({0,1,h/54}));
     for(float s:{-1.f,1.f}){
-        float x=10*s;
         block(10.3f*s,59,.6f,54);
-        m.quad({x,0,32},{x,0,86},ramp(x,86,1),ramp(x,32,1),concrete);
-        m.beam(ramp(x,32,1.05f),ramp(x,86,1.05f),.21f,trim,LAMP);
+        V a=ramp(10.27f*s,32),b=ramp(10.27f*s,86);
+        if(cellar)wall(a-up*.47f,b-up*.47f,.6f,.68f-h,.68f,concrete);
+        else wall({a.x,-.4f,a.z},{b.x,-.4f,b.z},.6f,h+.4f,.4f,concrete);
+        guard(a,b,trim);
         m.beam(ramp(9*s,32,.065f),ramp(9*s,86,.065f),.11f,paint);
         for(int j=0;j<6;j++){
             float z=37+j*8;
@@ -56,6 +78,8 @@ void World::parkingBlock(const Parking& lot){
             for(float q:{-1.f,1.f})d.rock({s*14,1.43f,z+q*1.6f},{2.7f,1.5f,2.4f},rgb(0x409466),MATTE,6);
         }
     }
+    if(cellar)for(float side:{-1.f,1.f})
+        m.box({10.68f*side,-4,59},{.36f,8,54},concrete);
     m.box({0,7.16f,85},{21.7f,2.34f,.78f},ink);
     m.box({0,8.42f,85},{21.8f,.29f,1},trim,LAMP);
     m.word({0,7.22f,85.45f},{1,0,0},cellar?"P   /   B1 - B3   UNDERGROUND":"P   /   P1 - P3   ROOFTOP",1.f,white);
@@ -106,8 +130,9 @@ void World::parkingBlock(const Parking& lot){
         auto atRamp=[&](float side,float t,float off=0){
             return V{x+side,h*(lane+t)+off,mix(a,b,t)};
         };
-        m.quad(atRamp(-10,0),atRamp(10,0),atRamp(10,1),atRamp(-10,1),rgb(0x434a61),ROAD,norm({0,1,h/(a-b)}));
+        m.quad(atRamp(-10,0),atRamp(10,0),atRamp(10,1),atRamp(-10,1),rgb(0x434a61),CONCRETE,norm({0,1,h/(a-b)}));
         for(float q:{-1.f,1.f}){
+            guard(atRamp(q*9.78f,0),atRamp(q*9.78f,1),lane==1?rgb(0x29eac4):rgb(0xff9834));
             m.beam(atRamp(9*q,0,.1f),atRamp(9*q,1,.1f),.21f,paint,LAMP);
             for(int j=1;j<=7;j++){
                 float t=j/8.f;
@@ -139,12 +164,12 @@ void World::parkingBlock(const Parking& lot){
         V hue=rgb(floor==1?0x29eac4:floor==2?0xff9834:0xf05293);
         V pavement=rgb(roofDeck?0x757b89:0x505973);
         string name=lot.floorName(floor);
-        slab(0,y,-21,108,106,pavement,ROAD);
+        slab(0,y,-21,108,106,pavement,CONCRETE);
         for(int lane=1;lane<=2;lane++){
             float x=Parking::lane(lane);
-            slab(x,y,20,20,24,pavement,ROAD);
-            slab(x,y,-62,20,24,pavement,ROAD);
-            if(floor!=lane+(!cellar))slab(x,y,-21,20,58,pavement,ROAD);
+            slab(x,y,20,20,24,pavement,CONCRETE);
+            slab(x,y,-62,20,24,pavement,CONCRETE);
+            if(floor!=lane+(!cellar))slab(x,y,-21,20,58,pavement,CONCRETE);
         }
         auto rail=[&](V p,float w,float depth){
             float tall=cellar?8:1.55f;
@@ -152,15 +177,22 @@ void World::parkingBlock(const Parking& lot){
             m.box(p+up*1.21f,{w+.1f,.42f,depth+.1f},hue,LAMP);
         };
         rail({0,y,-74},149,1);
-        if(floor>1){rail({0,y,32},20,1);block(0,32,20,1,floor);}
+        if(floor>1){rail({0,y,32},147,1);block(0,32,20,1,floor);}
         for(float s:{-1.f,1.f}){
-            rail({74*s,y,-21},1,106);rail({42*s,y,32},64,1);
+            int lane=s>0?1:2;
+            if(floor==lane+(!cellar)){
+                rail({74*s,y,-62},1,24);
+                rail({74*s,y,20},1,24);
+                if(cellar)m.box({74.3f*s,y+4,-21},{.56f,8,58},rgb(0x596987));
+            }else rail({74*s,y,-21},1,106);
+            if(floor==1)rail({41.75f*s,y,32},63.5f,1);
             if(!roofDeck)m.box({54*s,y+3.83f,-21},{.64f,7.66f,58},ink);
             m.box({54*s,y+1,-21},{.77f,2,58},ink);
             m.box({54*s,y+1.48f,-21},{.87f,.49f,58},hue,LAMP);
             for(float z:{-72.f,-50.f,-22.f,8.f,30.f}){
-                m.box({s*73.18f,y+3.4f,z},{1.09f,7.33f,1.16f},ink);
-                m.box({s*73.18f,y+3.6f,z},{1.18f,2.4f,1.27f},hue,LAMP);
+                float post=roofDeck?1.66f:8.02f;
+                m.box({s*73.18f,y+post*.5f,z},{1.09f,post,1.16f},ink);
+                m.box({s*73.18f,y+(roofDeck?1.5f:3.6f),z},{1.18f,roofDeck?.32f:2.4f,1.27f},hue,LAMP);
                 block(s*73.18f,z,1.09f,1.16f,floor);
             }
         }
@@ -262,7 +294,7 @@ void World::jumpSites(){
         for(int j=0;j<19;j++){
             float z=12+j*4,z1=std::min(83.f,z+4);
             if(z>=83)break;
-            m.quad(pt(-7,z,-.05f),pt(7,z,-.05f),pt(7,z1,-.05f),pt(-7,z1,-.05f),rgb(j%2?0xa48973:0xb09679),MATTE,up);
+            m.quad(pt(-7,z,-.05f),pt(7,z,-.05f),pt(7,z1,-.05f),pt(-7,z1,-.05f),rgb(j%2?0xa48973:0xb09679),GRAVEL,up);
         }
         for(float side:{-1.f,1.f}){
             for(int j=0;j<5;j++){

@@ -33,6 +33,7 @@ void command(Game& g,Command key){
         break;
     case DRIVE:
         g.returnMode=DRIVE;
+        if(g.dip.active&&key!=MENU_KEY&&key!=RESET_KEY)return;
         if(g.encounter.invite>=0){
             if(key==JOB_KEY){g.acceptChallenge();return;}
             if(key==CANCEL){g.encounter.dismiss();g.message("CHALLENGE DECLINED",1.3f);return;}
@@ -158,9 +159,7 @@ void command(Game& g,Command key){
         case Menu::CLOCK:
             g.timeOfDay=modulo(g.timeOfDay+step*3+24,24);g.save();break;
         case Menu::WEATHER:{
-            int cur=g.rain>.2f?2:g.mist>.2f?1:0;
-            int next=cycle(cur+step,3);
-            g.weather=next==0?0:next==1?80:124;g.updateWeather();g.save();break;
+            g.changeWeather(step);g.save();break;
         }
         case Menu::DAWN:if(confirm){g.sunrise(false);g.mode=DRIVE;g.save();}break;
         case Menu::ABANDON:if(confirm)g.finishActivity();break;

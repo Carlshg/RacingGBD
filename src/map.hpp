@@ -120,6 +120,7 @@ struct Obstacle {
     V center;float w,d;int deck=0;
     SurfaceKind kind=STRUCTURE;
     u32 leaves=0;
+    float trunkHeight=2.3f;
 };
 struct Surface {float distance=1e5f,edge=1e5f;V center{},dir{};};
 constexpr int gridSize=40;
@@ -155,12 +156,12 @@ struct Map {
         V pad=flat(w*.5f+4,d*.5f+4);
         cells(p-pad,p+pad,[&](int i){solid[i].push_back({p,w*.5f,d*.5f,deck});});
     }
-    void plant(V p,float radius,bool soft,u32 leaves){
+    void plant(V p,float radius,bool soft,u32 leaves,float trunkHeight=2.3f){
         p.y=0;
         // A continuous capsule includes the ends of the longest bus.
         V pad=flat(radius+8,radius+8);
         cells(p-pad,p+pad,[&](int i){
-            solid[i].push_back({p,radius,radius,0,soft?BRUSH:TRUNK,leaves});
+            solid[i].push_back({p,radius,radius,0,soft?BRUSH:TRUNK,leaves,trunkHeight});
         });
     }
     void road(Line points,float width=15){

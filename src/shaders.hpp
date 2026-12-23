@@ -24,14 +24,15 @@ layout(location=1) in vec4 normalMat;
 layout(location=3) in vec2 st;
 uniform vec3 car,dir,dimensions;
 uniform float time;
+uniform vec3 climate; // fog density, storm strength, lightning
 vec3 wind(){
-    if(normalMat.w<20.5)return p;
+    if(normalMat.w<20.5||normalMat.w>22.5)return p;
     vec3 v=p;
     vec2 delta=p.xz-car.xz;
     float dist=dot(delta,delta);
     if(dist>160000.)return p;
     float sway=sin(p.x*.31+p.z*.17+time*1.63)+.46*sin(time*3.1+p.z*.54);
-    v.xz+=vec2(.024,.012)*sway*min(8.,st.x)*(1.-smoothstep(60000.,160000.,dist));
+    v.xz+=vec2(.024,.012)*(sway+climate.y*(3.3+1.6*sway))*min(8.,st.x)*(1.-smoothstep(60000.,160000.,dist));
     if(normalMat.w>21.5 && dist<80. && abs(p.y-car.y-st.x)<2.){
         vec2 lateral=vec2(-dir.z,dir.x);
         float side=dot(delta,lateral);
@@ -69,6 +70,7 @@ in vec2 uv;
 out vec4 outColor;
 uniform vec3 forward,side,top,lightDir,horizon,zenith;
 uniform float time,night,haze,dusk;
+uniform vec3 climate;
 float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 float noise(vec2 p){
     vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -85,8 +87,8 @@ void main(){
     sky+=vec3(1.,.7,.26)*pow(l,17.)*.35*(1.-haze*.7);
     vec2 st=ray.xz/max(.015,ray.y);
     float stars=step(.995,hash(floor(st*26.)))*max(0.,1.-length(fract(st*26.)-.5)*4.);
-    sky+=stars*night;
-    vec2 p=st*1.72+vec2(time*.013,0);
+    sky+=stars*night*(1.-haze);
+    vec2 p=st*1.72-vec2(time*.017,time*.007);
     float c=noise(p)*.57+noise(p*2.35)*.27+noise(p*5.7)*.12+noise(p*13.)*.04;
     float clouds=smoothstep(.555,.57,c+haze*.24)*smoothstep(.005,.145,ray.y);
     vec3 cloud=mix(vec3(.82,.89,1.),vec3(1.,.994,.966),smoothstep(.618,.646,c));
@@ -97,7 +99,14 @@ void main(){
     finalSky+=vec3(1.,.65,.32)*glow*(1.-haze);
     float disc=smoothstep(.9986-.00045*warm,.9988-.00045*warm,l);
     finalSky=mix(finalSky,vec3(1.,.995,.79),disc*(1.-haze*.9)*(1.-night));
-    outColor=vec4(finalSky,1);
+    if(climate.y>0.){
+        float mass=noise(st*2.7-vec2(.16,.064)*time);
+        vec3 storm=mix(zenith*.72,horizon,.16+.55*smoothstep(.22,.91,.61*c+.39*mass));
+        finalSky=mix(finalSky,storm,climate.y*smoothstep(-.05,.34,ray.y));
+        // A broad glow in one cloud bank, followed by delayed thunder.
+        finalSky+=vec3(.39,.48,.64)*climate.z*pow(max(0.,dot(ray,normalize(vec3(.39,.41,-1.)))),5.);
+    }
+    outColor=vec4(mix(finalSky,horizon,climate.x*.94),1);
 })";
 const string sceneVS=plantMotion+R"(
 layout(location=2) in vec4 rgba;
@@ -108,7 +117,7 @@ out vec4 tint,shadow;
 out vec2 uv;
 uniform mat4 camera,light;
 void main(){
-    kind=int(normalMat.w>20.5?st.y:normalMat.w);
+    kind=int(normalMat.w>20.5&&normalMat.w<22.5?st.y:normalMat.w);
     pos=wind();n=normalMat.xyz/126.;
     uv=st;tint=rgba;
     shadow=light*vec4(pos,1);
@@ -136,6 +145,8 @@ uniform bool lampShadows;
 uniform float lamps,polish;
 uniform vec3 eye,lightDir,horizon,zenith,car,dir,under,dimensions;
 uniform float night,time,haze,rain,dusk,viewRange,shadows,focus;
+uniform float waterFilm;
+uniform vec3 climate;
 float hash(vec2 v){vec3 p=fract(v.xyx*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 // Work in the lamp plane, so a road pitching up by ten degrees
 // receives the same light as a flat road under the same car.
@@ -154,8 +165,13 @@ float lowBeam(vec3 p,vec3 lens,float reach){
     float falloff=smoothstep(.04,2.4,ahead)*(1.-smoothstep(6.,reach,ahead));
     return intensity*cutoff*spill*falloff;
 }
+float patches(vec2 p){
+    vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
 void main(){
-    if(wetSurface.x<0. && (pos.y<wetSurface.z+.12 || kind==1 || kind==9))discard;
+    bool paved=kind==1 || kind==9 || kind==23;
+    if(wetSurface.x<0. && (pos.y<wetSurface.z+.12 || paved || kind==24))discard;
     if(kind==20){
         float r=dot(uv,uv);
         float spread=exp(-r*4.8)*.26+exp(-r*27.)*.52;
@@ -202,52 +218,67 @@ void main(){
     diffuse+=dusk*(1.-night)*vec3(.14,.052,.014)*(1.-abs(n.y))*(1.-interior);
     diffuse+=vec3(.012,.036,.076)*(1.-shade)*(1.-night);
     diffuse*=1.-pool.a*.43;
+    diffuse*=1.-.28*climate.y*(1.-interior);
+    diffuse+=climate.z*vec3(.21,.25,.32)*max(0.,n.y)*(1.-interior);
     diffuse+=pool.rgb*evening*(.34+.87*max(0.,n.y))*(1.-smoothstep(8.,30.,pos.y));
     vec3 color=c*diffuse;
     float distanceFog=d/viewRange;
     float fog=smoothstep(.015,1.08,distanceFog)*.89;
     vec3 body=(player.frame*vec4(pos,1.)).xyz;
     vec2 local=vec2(body.x,-body.z);
-    if(kind==1||kind==9||kind==12){
-        if(kind==1){
-            float rough=hash(floor(pos.xz*26.));
-            color+=vec3((rough-.5)*.032*(1.-smoothstep(5.,40.,d)));
-            vec2 grid=abs(fract(pos.xz*.052)-.5);
-            color-=.023*step(max(grid.x,grid.y),.016);
-            if((rain>0.||evening>0.)&&polish>.5){
-                float wet=rain*(.25+.75*smoothstep(.0,.8,1.-dot(look,n)));
-                color=mix(color,horizon,wet*.28);
+    if(paved||kind==12||kind==24){
+        if(paved&&n.y>.65){
+            bool line=kind==9,slab=kind==23;
+            float grain=(hash(floor(pos.xz*26.))-.5)*(1.-smoothstep(8.,45.,d));
+            float film=waterFilm*(1.-smoothstep(.0,.42,interior));
+            color+=vec3(grain*(line?.009:slab?.018:.034));
+            color*=1.-film*(slab?.12:line?.055:.24);
+            if((film>0.||evening>0.)&&polish>.5){
+                // Small pools fill depressions in rough asphalt. Concrete
+                // stays diffuse, while lane paint carries a narrow highlight.
+                float poolMask=0.;
+                if(!line&&!slab&&film>.04&&d<105.){
+                    float level=patches(pos.xz*vec2(.51,.32))*.74+patches(pos.zx*1.4)*.26;
+                    poolMask=smoothstep(.78-film*.38,.86-film*.28,level)*(1.-smoothstep(66.,105.,d));
+                }
+                float smoothness=slab?.21:line?.69:.37+.61*poolMask;
+                float rough=1.-smoothness;
+                float fresnel=pow(1.-clamp(dot(look,n),0.,1.),2.);
+                float wet=film*(.21+.79*fresnel)*smoothness;
+                color=mix(color,horizon,wet*.27);
                 float reflection=max(dot(reflect(-look,n),lightDir),0.);
-                color+=rain*pow(reflection,14.)*vec3(.4,.36,.33);
-                // Road paint and pools of light stretch into wet specular streaks.
-                vec2 smear=pos.xz+look.xz*(2.+rough*1.6);
-                color+=texture(lightMap,smear/4096.+.5).rgb*evening*(.14+rain*.34)*(.87+.26*rough);
-                color+=vec3(1.,.38,.14)*pow(reflection,26.)*dusk*(.32+.6*rain);
-                if(wetSurface.x>0. && d<92.){
-                    // Bound the mirror to nearly level, wet asphalt. Perturb
-                    // the image vertically to break it into rain streaks.
+                float spec=pow(reflection,12.+47.*smoothness)*shade;
+                color+=film*smoothness*spec*vec3(.58,.54,.51)*(1.-haze*.7);
+                color+=vec3(1.,.38,.14)*spec*dusk*(.13+.61*wet);
+                vec2 smear=pos.xz+look.xz*(1.9+grain*rough*1.9);
+                color+=texture(lightMap,smear/4096.+.5).rgb*evening*(.066+film*.34)*smoothness;
+                if(wetSurface.x>0. && wet>.005 && d<92.){
                     vec2 st=gl_FragCoord.xy*wetSurface.xy;
-                    float nearPlane=1.-smoothstep(.15,.83,abs(pos.y-wetSurface.z));
-                    float stripe=hash(floor(pos.xz*vec2(16.,21.)))-.5;
-                    st+=vec2(stripe*.003,(rough-.5)*.021);
-                    vec2 dy=vec2(0.,.004+abs(stripe)*.018);
+                    float nearPlane=1.-smoothstep(.09,.48,abs(pos.y-wetSurface.z));
+                    nearPlane*=smoothstep(.986,1.,n.y);
+                    float fleck=hash(floor(pos.xz*vec2(16.,21.)))-.5;
+                    float ripple=sin(pos.x*8.+pos.z*6.+time*9.)*.0014*rain*poolMask;
+                    st+=vec2(fleck*.004,grain*.026)*rough+vec2(0.,ripple);
+                    vec2 dy=vec2(0.,.001+rough*(.009+abs(fleck)*.023));
                     vec4 mirror=texture(puddles,st)*.50+
                         (texture(puddles,st-dy)+texture(puddles,st+dy))*.25;
-                    float strength=nearPlane*wet*(.66-.22*rough)*(1.-smoothstep(50.,92.,d));
-                    color=color*(1.-strength*mirror.a)+mirror.rgb*strength*(1.+night*.22);
+                    float strength=nearPlane*wet*.94*(1.-smoothstep(50.,92.,d));
+                    color=color*(1.-strength*mirror.a)+mirror.rgb*strength*(1.+night*.21);
                 }
-                if(d<105.&&rain+interior>0.){
-                    vec2 offset=look.xz*(.6+rough*2.);
+                if(d<105.&&film+interior>0.){
+                    vec2 offset=look.xz*(1.14+grain*1.9*rough);
                     vec3 streak=texture(lightMap,(smear+offset*2.)/4096.+.5).rgb;
                     streak+=texture(lightMap,(smear+offset*4.)/4096.+.5).rgb;
                     if(polish>1.5){
                         streak+=texture(lightMap,(smear+offset*6.)/4096.+.5).rgb*.77;
                         streak+=texture(lightMap,(smear+offset*8.)/4096.+.5).rgb*.5;
                     }
-                    color+=streak*evening*(rain*.26+interior*.064)*(.23+.77*rough);
+                    color+=streak*evening*(film*.23+interior*.07)*smoothness*(.84+grain*.42);
                 }
             }
         }
+        // Unsealed surfaces darken as they absorb rain, without a mirror.
+        if(kind==24||kind==12)color*=1.-waterFilm*(kind==24?.29:.12);
         vec2 box=abs(local)-dimensions.xy;
         float dist=length(max(box,0.));
         float contact=1.-smoothstep(.55,2.4,abs(body.y));
@@ -263,12 +294,26 @@ void main(){
         if(local.y<0.)color+=vec3(1.,.012,.045)*(.17+evening)*exp(-abs(box.y)*(.9-.42*rain)-abs(abs(local.x)-.68)*2.7)*(.48+1.32*lamps);
     }
     if(kind==2){
-        float wave=sin(pos.z*.62+time*1.4+sin(pos.x*1.33))+sin(pos.z*2.3+time*.87+sin(pos.x*.3));
-        color=mix(c*diffuse,horizon,.27+.25*pow(1.-abs(look.y),4.));
-        color+=vec3(.39,.46,.39)*step(1.73,wave)*(1.-night);
-        float trail=pow(max(0.,dot(normalize(-look.xz),normalize(lightDir.xz))),90.);
+        float t=time*1.15;
+        vec2 st=pos.xz;
+        float swell=sin(dot(st,vec2(.46,.22))-1.8*t)+.64*sin(dot(st,vec2(-.2,.83))-.91*t);
+        float ripples=sin(st.x*1.72-st.y*2.15+t*3.2+swell)+.67*sin(st.y*2.83+t+st.x*.72);
+        float wave=swell+.7*ripples;
+        float fresnel=pow(1.-abs(look.y),3.);
+        vec3 water=mix(vec3(.026,.42,.55),vec3(.06,.68,.73),.52+.22*swell);
+        water*=1.-.49*climate.y;
+        color=mix(water*diffuse,horizon,.12+.48*fresnel+.057*wave);
+        float crest=smoothstep(1.73-.45*climate.y,2.38-.36*climate.y,wave);
+        color+=vec3(.47,.59,.63)*crest*(1.-night*.81)*(1.-smoothstep(38.,210.,d));
+        float bank=1980.-max(abs(st.x),abs(st.y));
+        if(st.y>290.&&st.y<490.)bank=min(st.y-290.,490.-st.y);
+        else if(st.x>21.&&st.x<815.&&st.y>=490.&&st.y<1230.)
+            bank=min(min(st.x-21.,815.-st.x),1230.-st.y);
+        if(st.x>21.&&st.x<815.&&st.y<490.&&st.y>390.)bank=100.;
+        color+=vec3(.35,.52,.57)*(1.-smoothstep(.2,2.4,abs(bank)+.61*wave))*(1.-.75*night);
+        float trail=pow(max(0.,dot(normalize(-look.xz),normalize(lightDir.xz))),68.);
         color+=vec3(1.,.59,.25)*trail*(.37+max(0.,wave)*.58)*dusk*(1.-haze);
-        fog=smoothstep(120.,2100.,d);
+        fog=smoothstep(120.,min(2100.,viewRange),d);
     }
     if(kind==5||kind==6){
         vec3 refl=reflect(-look,n);
@@ -328,7 +373,7 @@ void main(){
         }
         color+=cone*(evening+haze*.19)*vec3(.69,.65,.55)*(.43+c*.55);
         color+=vec3(.072,.079,.065)*evening*cone*cone*(1.-smoothstep(7.,23.,-body.z));
-        if(kind==1||kind==9)for(int j=0;j<4;j++){
+        if(paved)for(int j=0;j<4;j++){
             if(traffic[j].lens.x<=0.)continue;
             vec3 diff=(traffic[j].frame*vec4(pos,1.)).xyz;
             color+=vec3(.43,.39,.29)*evening*lowBeam(diff,traffic[j].lens,26.);
@@ -337,6 +382,9 @@ void main(){
                 color+=vec3(.55,.015,.045)*evening*(1.-smoothstep(.2,2.,abs(diff.x)))*(1.-smoothstep(0.,7.,behind));
         }
     }
+    // Extinction is in metres, independent of the selected draw distance.
+    float density=climate.x*(.017-.007*smoothstep(12.,165.,pos.y))+.0021*climate.y;
+    fog=1.-(1.-clamp(fog,0.,1.))*exp(-density*max(0.,d-7.)*(1.-interior));
     color=mix(color,horizon,fog);
     color=mix(color,vec3(.4*color.r,.66*color.g+.25,.82*color.b+.24),.32*focus);
     outColor=vec4(color,tint.a);

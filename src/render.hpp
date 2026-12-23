@@ -2,9 +2,12 @@
 #include "world.hpp"
 #include "vehicles.hpp"
 #include "shaders.hpp"
+#include "rain.hpp"
+#include "marine.hpp"
 
 struct Renderer {
     World world;
+    RainField drops;
     u32 stage,sky,shadow,depths,framebuffer,empty;
     Mat vp;
     V eye,dir;
@@ -143,6 +146,13 @@ struct Renderer {
             float a=car.h+g.showroom;
             eye=center-fwd(a)*(dist*2.99f+1.29f)+up*(1.23f+.31f*tall);
             dir=norm(center-eye-right(a)*(dist*.67f));fov=.774f;
+        }else if(car.overWater){
+            V across=cross(g.dip.out,up);
+            V q=car.p+g.dip.out*(5.2f+dist)+across*(6.1f+dist);
+            if(!openWater(g.map,q))q=car.p+g.dip.out*(6.1f+dist)-across*(5.2f+dist);
+            if(!openWater(g.map,q))q=car.p+g.dip.out*(7+dist);
+            eye=q+up*(std::max(seaLevel,car.base().y)+3.36f+dist*.45f);
+            dir=norm(car.base(tall*.31f)-eye);
         }else if(g.cam==2){
             Basis body=suspension(car);
             eye=body({0,tall+.11f,-dist*.47f});
@@ -432,6 +442,60 @@ struct Renderer {
         }
         effects.alpha=1;
     }
+    void shoreDetails(const Game& g,const Car& car,bool opening){
+        for(auto& rail:world.shoreRails){
+            V p=(rail.a+rail.b)*.5f;
+            if(len2(eye-p)>sq(400))continue;
+            V a=rail.a,b=rail.b,d=b-a;
+            float age=g.worldTime-rail.broken;
+            V q=car.base();
+            V gap=a+d*clamp(dot(q-a,d)/len2(d))-q;
+            if(!opening&&age>12&&fabsf(gap.y)<2&&
+                fabsf(dot(gap,fwd(car.h)))<car.model().length*.51f&&
+                fabsf(dot(gap,right(car.h)))<car.model().width*.52f){
+                rail.broken=g.worldTime;age=0;
+            }
+            if(age<12){
+                if(age>.63f)continue;
+                V tip=up*(age*3-13*age*age);
+                a+=tip+flat(age*2,0);b+=tip+up*(age*2)-flat(age*2,0);
+            }
+            if(rail.quay){
+                for(float dy:{.44f,1.f})moving.beam(a+up*dy,b+up*dy,.081f,rgb(0xb72d2a));
+                moving.box(a+up*.46f,{.24f,1.23f,.23f},rgb(0xfc4a2d));
+            }else{
+                moving.beam(a+up*.7f,b+up*.7f,.17f,rgb(0xf4eeeb));
+                moving.beam(a,a+up*.85f,.14f,rgb(0x404566));
+            }
+        }
+        if(!car.overWater||g.dip.age<0)return;
+        float age=g.dip.age;
+        RNG r{71891};
+        V p=g.dip.splash;
+        // An expanding foam ring, a displaced bow wave and ballistic droplets.
+        for(int i=0;i<42;i++){
+            V axis=fwd(tau*i/42),next=fwd(tau*(i+1)/42);
+            float radius=1.3f+age*6;
+            effects.alpha=.67f*smooth(1.09f,.1f,age);
+            effects.quad(p+axis*radius+up*.07f,p+next*radius+up*.07f,
+                p+next*(radius+.57f)+up*.07f,p+axis*(radius+.57f)+up*.07f,rgb(0xb8efff),SHADE,up);
+            float height=age*(r.range(4.5f,11.4f)-age*13);
+            V a=p+axis*(1+age*r.range(2,7));
+            if(height>0){
+                V tangent=cross(axis,up);
+                float scale=r.range(.05f,.17f);
+                V tip=a+up*height;
+                effects.rock(tip,V{1,1.13f,1}*scale,white,SHADE,5);
+                effects.rock(tip+axis*.31f+up*.25f,V{.052f,.076f,.052f},white,SHADE,4);
+                effects.rock(a+up*.17f,V{.49f,.29f,.42f},rgb(0xd6f6ff),SHADE,5);
+                effects.alpha*=.75f;
+                V base=a-axis*.86f;
+                effects.quad(base,base+tangent*.54f,tip+tangent*.12f,tip,rgb(0xa6eaff),SHADE);
+                effects.tri(a-axis*.84f,a+tangent*.6f,tip-up*.14f,rgb(0xebffff),SHADE);
+            }
+        }
+        effects.alpha=1;
+    }
     void render(Game& g){
         auto& user=g.user;
         bool garage=g.mode==GARAGE,opening=g.mode==TITLE;
@@ -465,6 +529,11 @@ struct Renderer {
         V zenith=mix(mix(rgb(0x117eed),rgb(0x9752ba),dusk),rgb(0x080c28),night);
         horizon=mix(horizon,mix(rgb(0xabbccc),rgb(0x282b48),night),haze);
         zenith=mix(zenith,mix(rgb(0x5c6783),rgb(0x0d152d),night),haze);
+        V climate=opening||garage?V{}:V{g.fog,g.storm,g.lightning};
+        float waterFilm=opening?.24f:garage?0:g.wetness();
+        horizon=mix(horizon,mix(rgb(0x68748a),rgb(0x151c35),night),climate.y);
+        horizon+=rgb(0x9facdf)*(.28f*climate.z);
+        zenith*=1-.37f*climate.y;
         Graphics options=user.graphics();
         int reduced=options[ADAPTIVE]?reduction:0;
         int shadowQuality=reduced>=2?0:options[SHADOWS];
@@ -478,8 +547,9 @@ struct Renderer {
             range=std::min(range,reduced>=2?630.f:815.f);
             detailRange=std::min(detailRange,reduced>=2?167.f:203.f);
         }
-        float viewRange=range*(1-haze*.54f);
-        if(garage||opening||g.cam!=2)vehicle(moving,car);
+        float viewRange=mix(range*(1-haze*.54f),std::min(range,460.f),climate.x);
+        if(garage||opening||g.cam!=2||car.overWater)vehicle(moving,car);
+        if(!garage)shoreDetails(g,car,opening);
         const Car* nearby[4]{};
         float nearest[4]={6400,6400,6400,6400};
         float intensity=clamp(night+.5f*dusk+.36f*haze+(car.covered()?.8f:0));
@@ -491,6 +561,7 @@ struct Renderer {
             float dist=len(b.car.p-eye);
             if(dist>285||dot(b.car.p-eye,dir)<-7)return;
             vehicle(moving,b.car,dist<43);
+            if(!opening&&dist<38)RainField::spray(effects,g,b.car,0);
             if(glowGain>0)vehicleLights(b.car,intensity);
             int i=int(std::max_element(nearest,nearest+4)-nearest);
             if(dist*dist<nearest[i]){
@@ -524,7 +595,7 @@ struct Renderer {
             }
             solidVehicles=int(moving.v.size());
             signalHeads(g,detailRange<200);
-            if(!opening)marker(g);
+            if(!opening&&!car.overWater)marker(g);
             world.movingLandmarks(moving,eye,opening?g.titleTime:g.worldTime,viewRange);
             for(auto& skid:g.streaks)if(skid.age>0){
                 V off=norm(cross(skid.b-skid.a,up))*.124f;
@@ -563,6 +634,12 @@ struct Renderer {
                 moving.tri(v-dx,v+dx,v+V{.021f,.1f,.062f},rgb(i%2?0xff84bb:0xffc7e4),BLOSSOM,up);
             }
         }
+        Marine::draw(moving,effects,eye,opening?g.titleTime:g.worldTime,viewRange,climate.y,garage);
+        drops.visible=0;
+        if(!opening&&!garage){
+            RainField::spray(effects,g,car,particles);
+            drops.render(effects,g,eye,dir,particles);
+        }
         actors.upload(moving,true);overlay.upload(effects,true);glowBuffer.upload(glows,true);
         glEnable(GL_DEPTH_TEST);glDepthMask(1);glDisable(GL_BLEND);
         float span=garage?16:65;
@@ -581,7 +658,7 @@ struct Renderer {
             glBindFramebuffer(GL_FRAMEBUFFER,framebuffer);glViewport(0,0,size,size);
             glClear(GL_DEPTH_BUFFER_BIT);
             glUseProgram(shadow);uniform(shadow,"light",light);
-            uniform(shadow,"lampPass",0);
+            uniform(shadow,"lampPass",0);uniform(shadow,"climate",climate);
             uniform(shadow,"time",opening?g.titleTime:g.worldTime);
             uniform(shadow,"car",car.base());uniform(shadow,"dir",fwd(car.h));
             uniform(shadow,"dimensions",V{car.model().width*.53f,car.model().length*.49f,0});
@@ -606,6 +683,7 @@ struct Renderer {
         }
         for(u32 prog:{stage,sky}){
             glUseProgram(prog);
+            uniform(prog,"climate",climate);
             uniform(prog,"lightDir",lightDir);uniform(prog,"night",night);
             uniform(prog,"horizon",horizon);uniform(prog,"zenith",zenith);
             uniform(prog,"time",opening?g.titleTime:g.worldTime);uniform(prog,"haze",haze);uniform(prog,"dusk",dusk);
@@ -613,7 +691,8 @@ struct Renderer {
         glUseProgram(stage);
         uniform(stage,"camera",vp);uniform(stage,"light",light);uniform(stage,"eye",eye);
         uniform(stage,"depths",1);uniform(stage,"shadows",float(shadowQuality));
-        uniform(stage,"rain",opening?.24f:garage||car.covered()?0:g.rain);
+        uniform(stage,"rain",opening?.24f:garage?0:g.rain);
+        uniform(stage,"waterFilm",waterFilm);
         uniform(stage,"polish",reduced>=2?0.f:float(options[REFLECTIONS]));
         uniform(stage,"lightMap",2);uniform(stage,"lamps",car.brakingNow?1.f:0.f);
         uniform(stage,"lampDepth",4);uniform(stage,"lampShadows",int(lampShadows));
@@ -635,7 +714,7 @@ struct Renderer {
         uniform(stage,"puddles",3);
         float plane=height(car.p)+car.lift;
         liveReflections=options[REFLECTIONS]==3&&!reduced&&!garage&&!car.covered()&&!car.flight
-            &&car.ramp<0&&(opening||g.rain>.06f)&&wetRoad(plane);
+            &&!car.overWater&&car.ramp<0&&waterFilm>.06f&&wetRoad(plane);
         beginScene(resolution);
         glClear(GL_DEPTH_BUFFER_BIT);
         bool scaledScene=resolution!=1&&surfaceReady;

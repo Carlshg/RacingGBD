@@ -164,6 +164,7 @@ void revisedChecks(){
     original=fopen(g.savePath.c_str(),"wb");assert(original);
     fwrite("KZ03",1,4,original);fwrite(&legacy,816,1,original);fclose(original);
     Profile v3;assert(v3.load(g.savePath)&&v3.posters==0x9a&&v3.displayWidth==1920&&v3.savedDeck==1);
+    legacy.quality=HIGH; // Start on Soft, as in the old Deck preset.
     legacy.adjustGraphics(1+SHADOWS,1);legacy.savedDeck=3;
     assert(legacy.save(g.savePath));
     Profile current;assert(current.load(g.savePath)&&current.posters==0x9a&&current.duelsWon==2);

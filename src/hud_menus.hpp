@@ -157,7 +157,7 @@ void pause(Game& g){
         if(item==Menu::OPTIONS)value=pad?"Y":"F2";
         if(item==Menu::SAVE)value=pad?"L3":"F5";
         if(item==Menu::CLOCK)value=fmt("%02d:%02d",int(g.timeOfDay),int(modulo(g.timeOfDay,1)*60));
-        if(item==Menu::WEATHER)value=g.rain>.2f?"RAIN":g.mist>.2f?"CLOUDY":"CLEAR";
+        if(item==Menu::WEATHER)value=g.weatherName();
         nav(Menu::pause(i),g.menu==i,icon[item],labels[item],value,item==Menu::CLOCK||item==Menu::WEATHER);
     }
     box(851,51,376,160,ink,.93f);box(851,51,6,160,sun);

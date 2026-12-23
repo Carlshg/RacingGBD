@@ -4,12 +4,12 @@
 struct Audio {
     u32 device=0;
     std::atomic<float> pitch{0},power{0},slide{0},crash{0},wind{0},volume{0};
-    std::atomic<float> leaves{0},metal{0};
+    std::atomic<float> leaves{0},metal{0},rumble{0},spray{0};
     std::atomic<int> station{0};
     float tone=0,phase=0,beat=0,noise=0,level=0,bass=0,lead=0;
     unsigned bar=0;
     int playing=0;
-    float mixLevel=0,pad=0;
+    float mixLevel=0,pad=0,deep=0,lowWind=0;
     RNG rng;
     void start(){
         if(SDL_InitSubSystem(0x10))return;
@@ -26,7 +26,17 @@ struct Audio {
         crash=drive?g.car.impact*.32f:0;
         leaves=drive?g.car.rustle*.074f:0;
         metal=drive?g.car.scrape*.059f:0;
-        wind=drive?g.rain*.043f+g.car.speed()*.00054f:0;
+        float open=g.car.covered()?.17f:1;
+        wind=drive?(g.rain*.029f+g.storm*.022f)*open+g.car.speed()*.00054f:0;
+        rumble=drive?(g.thunder*.55f+g.storm*.075f)*open:0;
+        spray=drive?g.rain*open*(.018f+smooth(0,39,g.car.speed())*.11f):0;
+        if(drive&&g.dip.active){
+            power=0;
+            if(g.dip.age>=0){
+                spray=.88f*expf(-g.dip.age*3.1f);
+                rumble=.49f*expf(-g.dip.age*4);
+            }
+        }
         station=g.user.music;
         volume=g.user.volume*.094f;
     }
@@ -36,6 +46,7 @@ struct Audio {
     void fill(float* stream,int n){
         float hz=pitch.load(),amount=power.load(),skid=slide.load(),hit=crash.load();
         float gain=volume.load(),hiss=wind.load(),rustle=leaves.load(),scrape=metal.load();
+        float thunder=rumble.load(),wet=spray.load();
         int tune=station.load();
         // Fade through silence before changing the sequencer. Three original
         // eight-bar patterns, with their own tempo, voicing and drum grooves.
@@ -57,8 +68,11 @@ struct Audio {
             if(phase>tau*2)phase-=tau*2;
             float whiteNoise=rng.range(-1,1);
             noise+=.122f*(whiteNoise-noise);
+            lowWind+=.016f*(whiteNoise-lowWind);
+            deep+=.012f*(lowWind-deep);
             float motor=sinf(phase)+.48f*sinf(2*phase)+.27f*sinf(3.5f*phase)+noise*.59f;
             float sample=motor*level+noise*hit+whiteNoise*hiss+skid*(.45f*sinf(phase*8+noise)+noise);
+            sample+=thunder*deep*(3.3f+noise)+wet*(noise-lowWind);
             sample+=rustle*(whiteNoise-noise)*(.62f+.37f*sinf(phase*.5f))
                     +scrape*(whiteNoise+.58f*sinf(phase*12+noise*4));
             if(tune!=playing&&mixLevel<=0){
