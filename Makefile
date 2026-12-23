@@ -2,7 +2,7 @@ CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O3 -Wall -Wextra -Wpedantic
 LDLIBS = -l:libSDL2-2.0.so.0 -l:libGL.so.1 -l:libz.so.1
 GAME = kaze-drive
-$(GAME): src/main.cpp src/*.hpp tests/*.hpp
+$(GAME): src/main.cpp src/*.hpp tests/*.hpp vendor/minimp3.h
 	$(CXX) $(CXXFLAGS) $< -o $@ $(LDLIBS)
 
 test: $(GAME)

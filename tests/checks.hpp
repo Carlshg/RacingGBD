@@ -92,6 +92,14 @@ void exploreChecks(){
     assert(!g.finish.visible()&&g.mode==DRIVE&&g.user.wallet==after);
 
     Audio music;float samples[4096];
+    assert(music.loadMusic());
+    for(int i=1;i<=3;i++){
+        auto& track=music.tracks[i];
+        assert(track.pcm.size()>=89*96000&&track.pcm.size()<91*96000);
+        for(int j=1;j<i;j++)assert(track.pcm!=music.tracks[j].pcm);
+        track.cursor=track.pcm.size()-2;
+        float l=0,r=0;track.mixFrame(l,r,1);assert(!track.cursor);
+    }
     for(int i=1;i<=4;i++){
         command(g,RADIO_KEY);
         music.station=g.user.music;music.volume=1;
@@ -108,18 +116,18 @@ void revisedChecks(){
     // A very short A press enters once and cannot pull the handbrake.
     Controls controls{};
     g.mode=TITLE;
-    controls.button(g,0,true);assert(g.mode==DRIVE&&controls.blockBoost&&!controls.boostDown()&&!controls.tapHand);
-    controls.button(g,0,false);assert(!controls.blockBoost);
+    controls.button(g,0,true);assert(g.mode==DRIVE&&(controls.blocked&1)&&!controls.tapBoost&&!controls.tapHand);
+    controls.button(g,0,false);assert(!(controls.blocked&1));
     controls.button(g,6,true);controls.button(g,6,false);assert(g.mode==PAUSE);
     controls.stick(g,0,1,.016f);assert(g.menu==1);
     controls.stick(g,0,1,.016f);assert(g.menu==1);
     controls.button(g,1,true);controls.button(g,1,false);assert(g.mode==DRIVE);
     controls.button(g,4,true);controls.button(g,4,false);assert(g.mode==MAP);
     controls.button(g,4,true);controls.button(g,4,false);assert(g.mode==DRIVE);
-    controls.button(g,0,true);assert(controls.boostDown()&&!controls.handDown());
+    g.car.build[NITRO]=1;controls.button(g,0,true);assert(controls.tapBoost&&!controls.tapHand);
     controls.button(g,0,false);controls.tapBoost=false;
     controls.button(g,2,true);controls.button(g,2,false);
-    assert(g.mode==DRIVE&&controls.handDown()&&!controls.boostDown());
+    assert(g.mode==DRIVE&&controls.tapHand&&!controls.tapBoost);
     g.car.v=flat(0,-24);
     for(int i=0;i<40;i++)g.car.drive(g.map,{.7f,0,.8f},1.f/120,1.f/120,0,false);
     assert(g.car.slip<1&&g.car.h>.25f&&!g.car.drifting());
@@ -130,12 +138,27 @@ void revisedChecks(){
     Car a=g.car,b=g.car;
     a.place(flat(0,0),0);b.place(flat(.6f,-4),0);a.v=flat(0,-32);
     assert(bump(a,b)>30&&b.speed()>10&&a.speed()<25&&fabsf(b.spinKick)>.1f);
-    for(int id:{COUPE,JEEP}){
-        a.build=stock(id);a.place(flat(760,-70),pi/2);
-        for(int i=0;i<1320;i++)a.drive(g.map,{1},1.f/120,1.f/120,0,false);
-        float speed=a.speed()*3.6f;
-        printf("Off-road %s: %.1f km/h\n",a.model().name,speed);
-        assert(id==COUPE?(speed>96&&speed<104):speed>112);
+    for(auto& city:cities)assert(g.map.footing(flat(city.x0+90,city.z0+90)).loose==0);
+    for(auto& workshop:workshops)assert(!g.map.footing(workshop.apron()).loose);
+    assert(!g.map.footing(flat(854,702)).loose);
+    for(int id:{COUPE,JEEP,RALLY,HYPER,BUS}){
+        auto cruise=[&](V at){
+            a.build=stock(id);a.place(at,0);
+            for(int i=0;i<60*60;i++){
+                a.p=at; // Compare steady speed on the same flat patch.
+                a.drive(g.map,{1},1.f/60,1.f/60,0,false);
+            }
+            return a.speed()*3.6f;
+        };
+        float road=cruise(flat(0,0)),grass=cruise(flat(760,-70)),trail=cruise(flat(897,-56));
+        printf("%s asphalt / grass / gravel: %.1f / %.1f / %.1f km/h\n",a.model().name,road,grass,trail);
+        assert(grass>road*.74f&&grass<road*.97f&&trail>grass&&trail>road*.88f&&trail<road);
+        assert(fabsf(road-cruise(flat(-500,100)))<.05f);
+        if(id==COUPE){
+            a.p=flat(760,-70);float v=a.speed();
+            a.drive(g.map,{1},1.f/60,1.f/60,0,false);
+            assert(a.speed()>v-.1f);
+        }
     }
     assert(g.traffic.size()>350);
     g.startRace();g.countdown=0;
@@ -160,8 +183,11 @@ void revisedChecks(){
     auto writeOld=[&](const char* id,const Profile& profile,size_t size){
         FILE* file=fopen(g.savePath.c_str(),"wb");assert(file);
         fwrite(id,1,4,file);fwrite(&profile,88,1,file);
-        for(auto& build:profile.builds)fwrite(build.part,40,1,file);
-        fwrite(reinterpret_cast<const unsigned char*>(&profile)+offsetof(Profile,records),size-688,1,file);fclose(file);
+        bool nitro=!strcmp(id,"KZ06");
+        for(auto& build:profile.builds)fwrite(build.part,nitro?44:40,1,file);
+        fwrite(profile.records,32,1,file);fwrite(profile.won,32,1,file);
+        fwrite(reinterpret_cast<const unsigned char*>(&profile)+offsetof(Profile,jobs),size-(nitro?812:752),1,file);
+        fclose(file);
     };
     writeOld("KZ01",g.user,764);
     Profile legacy;assert(legacy.load(g.savePath)&&legacy.wallet==paid&&legacy.resume.stamps==0);
@@ -187,7 +213,14 @@ void revisedChecks(){
     assert(legacy.load(g.savePath)&&legacy.quality==EXTREME&&legacy.records[7]==85);
     assert(legacy.builds[HYPER][ENGINE]==3&&legacy.builds[TRUCK][BRAKES]==2);
     for(auto& build:legacy.builds)assert(!build[NITRO]);
+    current.builds[COUPE][NITRO]=2;current.tireVolume=3;current.won[7]=3;
+    writeOld("KZ06",current,932);
+    assert(legacy.load(g.savePath)&&legacy.builds[COUPE][NITRO]==2&&legacy.tireVolume==3);
+    assert(legacy.won[7]==3&&!legacy.won[8]&&legacy.records[7]==85&&!legacy.records[8]);
+    assert(legacy.controls.valid()&&!legacy.controls.toggleFocus&&!legacy.builds[COUPE][ART]);
+    current.builds[COUPE][ART]=2;current.records[8]=389;current.won[8]=2;
     assert(current.save(g.savePath)&&legacy.load(g.savePath)&&legacy.quality==EXTREME);
+    assert(legacy.builds[COUPE][ART]==2&&legacy.records[8]==389&&legacy.won[8]==2);
     remove(g.savePath.c_str());remove((g.savePath+".bak").c_str());
 }
 
@@ -415,7 +448,7 @@ void mapChecks(){
     g.finishActivity();g.car.build=stock(BUS);g.user.car=BUS;
     g.startJob();V stop=g.destination();command(g,MAP_KEY);assert(g.mode==MAP);
     command(g,ACCEPT);assert(g.mode==DRIVE&&g.activity==WORKING&&len2(stop-g.destination())==0);
-    puts("PASS: cursor, 39 pins, zoom, road waypoint, all drive-up race starts, cancel and finish visibility.");
+    puts("PASS: cursor, 40 pins, zoom, road waypoint, all drive-up race starts, cancel and finish visibility.");
 }
 
 void contactChecks(){
@@ -647,5 +680,5 @@ void checks(){
     Profile loaded;
     assert(loaded.load(save)&&loaded.wallet==4350&&loaded.owned[JEEP]&&loaded.builds[0][ENGINE]);
     remove(save);
-    puts("PASS: 8 full drives and 3 job routes, 7 garages and 49 road routes, world cycles, course continuity, 15 vehicles, focus, 5 bots x 8 races x 3 levels, all 18 payouts, jobs, purchases, save round trip.");
+    puts("PASS: 9 full drives and 3 job routes, 7 garages and 49 road routes, world cycles, course continuity, 15 vehicles, focus, 5 bots x 9 races x 3 levels, all 18 payouts, jobs, purchases, save round trip.");
 }

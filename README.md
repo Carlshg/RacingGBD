@@ -27,11 +27,35 @@ In Desktop Mode, extract the archive and run `KazeDrive/kaze-drive`. Keep the as
 - **Menu** opens Pause. Press **Y** there to open Settings during free roam, a race or a job. Use **Save Game**, click the left stick or press **F5** for a manual save. Autosave runs roughly every 45 seconds and on purchases, rewards and exit.
 - **D-pad Left** or **T** cycles the three original radio stations and Off.
 
-Version 8 imports profiles from all seven earlier builds and preserves saved Custom graphics. Back up your profile before switching versions, as earlier games cannot read the new save format. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+Version 9 imports profiles from versions 1 through 8 and preserves saved Custom graphics. Back up your profile before switching versions, as earlier games cannot read the new save format. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
 
-## Street update
+## Island Loop update
 
-**Nitrous** is the last row in every tuning garage. Stage 1 costs ¥1,800 and lasts 2.5 seconds. Higher stages deliver more power and longer bursts. Hold **A** or **Left Ctrl** and watch the blue N2O gauge. Release to recharge while driving. Drifting refills the tank faster.
+**Island Loop** starts on the east road north of Aobane. Race five rivals through 206 gates on one 15.36 km lap around the island. Select a race on the map to see its course in pink and the route to the start in mint.
+
+| Island Loop | Aobane Docks |
+|---|---|
+| ![Perimeter circuit selected on the map](docs/islandloop.jpg) | ![Kaze Maru moored under the loading cranes](docs/freighter.jpg) |
+
+**Settings → Controls** lets you remap driving actions for keyboard and controller. Select a cell, then press a key or button, pull a trigger or move a stick. Pick Hold or Toggle separately for Focus and Nitrous. Menu and map navigation stay fixed.
+
+| Bindings and modes | Drift Art preview |
+|---|---|
+| ![Controls tab with both devices](docs/controls.jpg) | ![Sakura effect in a tuning garage](docs/art.jpg) |
+
+You can start or hold a drift in Focus. Choose Neon Ink, Sakura, Lightning, Embers or Clean in the garage. Each change costs ¥350. The blue Nitrous gauge matches Focus, and the jets and drift graphics now cast light and reflect on wet pavement.
+
+| Sakura in the rain | Lightning after dark |
+|---|---|
+| ![Blossoms and exhaust jets in Focus](docs/sakura.jpg) | ![Blue lightning over reflective tarmac](docs/lightning.jpg) |
+
+Traffic brakes earlier for corners, checks for space beyond the intersection and gives drivers already turning room to finish. A bus can use more steering lock at low speed. Cars that get wedged can back out or rejoin in a clear gap.
+
+**Pass FM** plays Eurobeat, **Coast FM** plays city pop and **Night FM** plays drift phonk. Each station has a separate 90-second instrumental. **Settings → Driving & Audio → Open Spotify** opens the web player in your browser and mutes the in-game radio on launch. Sign-in and playback stay in Spotify. See [the radio guide](PLAY.md#radio-and-spotify) for the track list and Steam Deck instructions.
+
+## Tuning and street duels
+
+Find **Nitrous** below Brakes in every tuning garage. Stage 1 costs ¥1,800 and lasts 2.5 seconds. Higher stages deliver more power and longer bursts. Hold **A** or **Left Ctrl** and watch the blue Nitrous gauge. Release to recharge while driving. Drifting refills the tank faster.
 
 | Fitting a nitrous kit | Boosting along the quay |
 |---|---|
@@ -67,7 +91,7 @@ In free roam, choose **Pause → Weather** to try Clear, Cloudy, Rain, Storm or 
 |---|---|
 | ![Wind-driven rain from the chase camera](docs/storm.jpg) | ![Hikari City in fog after rain](docs/fog.jpg) |
 
-Ferries, launches, sailboats and cargo ships follow 18 routes around the island. You can go over the side of a bridge or drive off a bank. After the splash you return to a clear spot about 10 metres inland, facing away from the water. Races and jobs continue during recovery.
+Ferries, launches, sailboats and cargo ships follow 18 routes around the island. You can go over the side of a bridge or drive off a bank. Falling from a bridge returns you to a safe lane on the same span. A fall from shore returns you about 10 metres inland, facing away from the water. Races and jobs continue during recovery.
 
 | Asahi River | Going over the quay |
 |---|---|
@@ -95,13 +119,13 @@ Headlights follow the body as it turns, pitches and banks. Turn the wheels while
 
 ![Pause with a dedicated Settings button](docs/pause.jpg)
 
-Select **Settings** in Pause or the main menu, press **Y** while paused, or use **F2** on the road. Switch between Graphics, Display and Driving & Audio with **LB / RB** or **Q / E**. Choose Fast, Deck, High, Ultra or Extreme. You can click the tabs and arrows with a mouse. Changing an individual graphics option creates a Custom preset. You can switch presets and return to Custom without losing those changes.
+Select **Settings** in Pause or the main menu, press **Y** while paused, or use **F2** on the road. Switch between Graphics, Display, Driving & Audio and Controls with **LB / RB** or **Q / E**. Choose Fast, Deck, High, Ultra or Extreme. You can click the tabs and arrows with a mouse. Changing an individual graphics option creates a Custom preset. You can switch presets and return to Custom without losing those changes.
 
 | Default graphics on Deck | Extreme in Hikari |
 |---|---|
 | ![Settings on Deck](docs/settings.jpg) | ![Settings in a paused game](docs/setup.jpg) |
 
-**Deck matches Extreme** at 150% render scale with 4K shadows, a 2.6 km view distance, 730 m of nearby detail, extra particles and live reflections. **Adaptive Quality is off by default.** Enable it under **Settings → Graphics** to reduce detail, shadows and then resolution during sustained slowdowns. High uses 100% scale and Ultra uses 125%. Check **Settings → Display → FPS Counter** on your hardware. Version 8 has yet to be benchmarked on a physical Steam Deck.
+**Deck matches Extreme** at 150% render scale with 4K shadows, a 2.6 km view distance, 730 m of nearby detail, extra particles and live reflections. **Adaptive Quality is off by default.** Enable it under **Settings → Graphics** to reduce detail, shadows and then resolution during sustained slowdowns. High uses 100% scale and Ultra uses 125%. Check **Settings → Display → FPS Counter** on your hardware. Version 9 has yet to be benchmarked on a physical Steam Deck.
 
 | Ultra | Extreme |
 |---|---|
@@ -111,7 +135,7 @@ Select **Settings** in Pause or the main menu, press **Y** while paused, or use 
 
 ## One island map
 
-Press **M** or **View** to open all 39 destinations. Move the cursor with the mouse, WASD or left stick. Arrow keys and the D-pad snap to nearby pins. Use the scroll wheel, Q / E or LB / RB to zoom. Left click, Enter or A sets a route. Pick an empty spot for a custom road waypoint. During a race or shift the same map displays your active route.
+Press **M** or **View** to open all 40 destinations. Move the cursor with the mouse, WASD or left stick. Arrow keys and the D-pad snap to nearby pins. Use the scroll wheel, Q / E or LB / RB to zoom. Left click, Enter or A sets a route. Pick an empty spot for a custom road waypoint. During a race or shift the same map displays your active route.
 
 ![Island map with every type of destination and a road route to Hikari Sky Park](docs/map.jpg)
 
@@ -181,7 +205,7 @@ Route to a pink double chevron. When you reach the start, press **D-pad Up** on 
 
 ![Six-car starting grid on the waterfront](docs/race.jpg)
 
-There are eight checkpoint events including two city circuits. Five computer-controlled drivers steer, brake for bends and change pace with difficulty. You can ram rivals and nearby traffic. Mass, contact angle and the point of impact determine which car spins. Side contact scrubs off less speed than a direct hit. Sparks and suspension movement show the impact. The island map tracks personal bests and wins. Only the top three earn money.
+There are nine checkpoint events including two city circuits and Island Loop. Five computer-controlled drivers steer, brake for bends and change pace with difficulty. You can ram rivals and nearby traffic. Mass, contact angle and the point of impact determine which car spins. Side contact scrubs off less speed than a direct hit. Sparks and suspension movement show the impact. The island map tracks personal bests and wins. Only the top three earn money.
 
 | Difficulty | First | Second | Third | Fourth to sixth |
 |---|---:|---:|---:|---:|
@@ -219,7 +243,7 @@ Each garage shares your cars and wallet. Drive to a mint G sign or select a dest
 
 ![A controlled power slide at the quay](docs/drift.jpg)
 
-Turn at over 31 km/h and tap **X** or **Space**. Use throttle and steering to sustain the slide. Countersteer or lift to regain grip. Tire marks, smoke and colored streaks follow the wheels. Pause shows your best drift score. On level grass the starter coupe reaches about 100 km/h.
+Turn at over 31 km/h and tap **X** or **Space**. Use throttle and steering to sustain the slide. Countersteer or lift to regain grip. Tire marks, smoke and colored streaks follow the wheels. Pause shows your best drift score. On flat ground the starter coupe reaches about 199 km/h on grass, 228 km/h on gravel and 242 km/h on asphalt. Paved city blocks and the new cargo terminal have full grip.
 
 Focus lasts about 8.7 seconds on a full charge and slows time to 23.5%. It tightens steering and helps you catch a slide. Drifting speeds up the recharge.
 
@@ -231,7 +255,7 @@ Time and weather change continuously. Street lamps, shopfronts and tree cover fe
 
 ## Build from source
 
-Use a C++17 compiler and GNU Make on x86-64 Linux. The build links against the SDL2, desktop OpenGL and zlib runtime libraries. It needs an OpenGL 3.3 core context. All geometry, sound and music are generated in the game. The packed font atlas is included. See [font credits](assets/Fonts.txt).
+Use a C++17 compiler and GNU Make on x86-64 Linux. The build links against SDL2 2.0.14 or newer, desktop OpenGL and zlib. It needs an OpenGL 3.3 core context. The game generates its geometry and vehicle sounds. Three original AI-generated instrumental tracks are packaged in assets/radio. The bundled [minimp3 decoder](vendor/minimp3.h) uses [CC0](vendor/LICENSE). The packed font atlas is included. See [font credits](assets/Fonts.txt).
 
 ```sh
 make
@@ -240,8 +264,8 @@ make
 
 | Command | What it checks or produces |
 |---|---|
-| `make test` | Nitrous, traffic passes, blocked lanes, drift volume, bus doors, wheel wells, boat routes, shore recovery, street joins, weather, rain direction, all 15 vehicle meshes, collision response, menu inputs, all 39 map pins, eight drive-up race starts, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
-| `make smoke` | Offscreen OpenGL checks for 104 scenes and menus, wet slopes, hill lighting, beam stability at full steering lock, 1,728 parking views, all cherry trunks, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
+| `make test` | Nitrous, traffic passes, blocked lanes, drift volume, bus doors, wheel wells, boat routes, shore recovery, street joins, weather, rain direction, all 15 vehicle meshes, collision response, menu inputs, all 40 map pins, nine drive-up race starts, wet bus turns, radio decoding, custom bindings and toggles, jobs, duels, queues, parking routes, rewards, settings, resolution rollback and previous profiles |
+| `make smoke` | Offscreen OpenGL checks for 113 scenes and menus, wet slopes, hill lighting, beam stability at full steering lock, 1,728 parking views, all cherry trunks, all presets, race gate visibility and continuous drives through every parking level with scenery collisions. Requires SDL's offscreen driver and a working GL implementation. |
 | `./kaze-drive --benchmark --windowed` | Three 1280 × 800 scripted rendering runs with fixed scenery settings, average fps and frame times. Add `--fast` or `--extreme` to compare presets. |
 | `./kaze-drive --screenshots` | Writes the visual test scenes to PPM files in the current directory |
 | `make package` | Builds the Linux archive in the build directory |
@@ -249,7 +273,7 @@ make
 
 ### Build Windows x64 from Linux
 
-Use Python 3 and the pinned Zig and SDL2 packages. The packaging script verifies the SDL2 wheel, links the executable and includes the runtime, notice, guide and font files.
+Use Python 3 and the pinned Zig and SDL2 packages. The packaging script verifies the SDL2 wheel, links the executable and includes the runtime, notice, guide, music and font files.
 
 ```sh
 python3 -m pip install --target build/zig ziglang==0.14.1
@@ -262,6 +286,6 @@ For handheld verification, check the waterfront grid, Hikari in rain and Shiro P
 ### SHA-256 checksums
 
 ```text
-5c07a2301edf90987d709ddcd5ab10b35a9bd762d6277ad6d36d79bfbbfcaf78  KazeDrive-Windows-x64.zip
-d1e8026baac82fcb7c8207fdaf05c787d5f8cb5c30e21c4e02870b82bd23834b  KazeDrive-linux-x86_64.tar.gz
+7ffee658bb08d7648c02882d6e0a1d087eb81323a7b5b19858999b6f4db8e38c  KazeDrive-Windows-x64.zip
+36ad818e04fd16c6b8bc95b2079384ea6b19e91493cad29ba4f0dc430127bc06  KazeDrive-linux-x86_64.tar.gz
 ```

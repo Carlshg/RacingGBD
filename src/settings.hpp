@@ -1,5 +1,5 @@
 #pragma once
-#include "core.hpp"
+#include "bindings.hpp"
 
 // Presets pick a complete set. Custom stores the current values separately
 // so trying a preset never destroys the driver's previous adjustments.
@@ -45,7 +45,15 @@ constexpr Graphics presets[]={
 };
 static_assert(sizeof(presets)/sizeof(Graphics)==CUSTOM);
 struct Options {
-    int page=0,row=0;
-    int rows()const{return page==0?GRAPHIC_COUNT+1:page==1?4:6;}
-    void tab(int step){page=cycle(page+step,3);row=0;}
+    static constexpr int firstBind=2,lastBind=firstBind+Bind::Count-1,visible=9;
+    int page=0,row=0,device=0,top=0;
+    bool capture=false;
+    int swapped=-1,spotify=0;
+    int rows()const{return page==0?GRAPHIC_COUNT+1:page==1?4:page==2?7:lastBind+2;}
+    bool binding()const{return page==3&&row>=firstBind&&row<=lastBind;}
+    void select(int next){
+        row=cycle(next,rows());swapped=-1;
+        top=std::max(0,std::max(row-visible+1,std::min(top,row)));
+    }
+    void tab(int step){page=cycle(page+step,4);row=top=0;capture=false;swapped=-1;}
 };

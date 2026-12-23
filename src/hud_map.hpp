@@ -98,6 +98,9 @@ void mapDisplay(Game& g,bool big){
         }
         fill(-1980,290,1980,490,sea);
         fill(21,490,815,1230,sea);
+        fill(815,600,991,800,rgb(0x465b76));
+        fill(772,634,806,779,rgb(0x9cb6c5));
+        for(int i=0;i<6;i++)fill(776,644+17*i,802,658+17*i,i%2?amber:sun);
         auto shore=[&](float x,float z,float x1,float z1){
             segment(proj(flat(x,z)),proj(flat(x1,z1)),1.6f,coast,.68f);
         };
@@ -138,6 +141,7 @@ void mapDisplay(Game& g,bool big){
         for(auto& bank:banks)segment(proj(bank.a),proj(bank.b),1.6f,rgb(0x7dbccd));
         arc(center,r+1,1.6f,0,tau,paper,.51f);
     }
+    if(!big)segment(proj(flat(789,624)),proj(flat(789,775)),6.2f,rgb(0xd7b084));
     for(auto& line:g.map.trails)for(size_t i=1;i<line.size();i++)
         segment(proj(line[i-1]),proj(line[i]),big?1.95f+view.zoom:3.76f,rgb(0xe4b382),big?.76f:.82f);
     for(auto& s:g.map.segments)
@@ -157,6 +161,11 @@ void mapDisplay(Game& g,bool big){
         region(flat(1308,467),"AOBANE");
         region(flat(416,788),"BAY");
         region(flat(397,1820),"NAGISA");
+    }
+    if(big&&g.activity==ROAM&&view.selected>=raceFirst&&view.selected<pinCount){
+        auto& course=g.map.races[view.selected-raceFirst].path;
+        for(size_t i=1;i<course.points.size();i++)
+            segment(proj(course.points[i-1]),proj(course.points[i]),4.5f,pink,.97f);
     }
     if(g.activity==RACING){
         auto& route=g.race().path;

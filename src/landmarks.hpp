@@ -5,6 +5,7 @@ static const V wheelHub={77,55,428},beacon=flat(140,1908),inn=flat(-1747,552);
 static const V ridgeTurbines[]={flat(1250,-1254),flat(1198,-1208),flat(1155,-1164),
                                flat(1370,-1220),flat(1411,-1291),flat(1464,-1371)};
 bool World::reserved(V p)const{
+    if(portApron(p,18))return true;
     for(auto q:{beacon,inn,flat(-880,-1851),flat(66,-927),flat(-547,624)})
         if(len2(p-q)<sq(69))return true;
     for(V q:ridgeTurbines)if(len2(p-q)<sq(21))return true;
@@ -107,38 +108,122 @@ void World::landmarks(){
         rotors.push_back(ground(p,62)+flat(0,3.91f));
     }
 
-    // Working port at the eastern edge of the bay.
+// Aobane's quay joins the former inland storage yard to the eastern
+    // bank. The central truck lane stays clear all the way to the cranes.
+    const u32 cargo[]={0xf24f35,0x3461a4,0xf9ad22,0x0fa699,0x727692,0xa1314c,0x5dcad9};
+    {
+        Mesh& m=chunk(flat(884,700)).base;
+        m.box({903.5f,-1.69f,700},{177,3.3f,200},rgb(0x7d8593),CONCRETE);
+        for(float x:{835.f,917.f}){
+            m.box({x,-.018f,700},{.42f,.06f,199},slate);
+            for(float offset:{-2.f,2.f})m.box({x+offset,-.019f,700},{.26f,.05f,199},gold);
+        }
+        for(int i=0;i<20;i++){
+            float z=605+i*10;
+            m.box({815.3f,-1.1f,z},{1.4f,2.4f,9.95f},i%2?gold:slate);
+            m.box({814.51f,-1.1f,z},{.89f,2.2f,1.9f},rgb(0x263344));
+            m.tube({816,0,z},{816,.84f,z},.28f,.42f,slate,8);
+            for(float sign:{-1.f,1.f})
+                m.box({824+8.35f*i,.007f,695+sign*7},{7.4f,.03f,.25f},cream,STRIPE);
+        }
+        for(int i=0;i<10;i++)m.box({825+17.f*i,.024f,695},{6,.03f,.24f},gold,STRIPE);
+        for(float z:{615.f,780.f})for(float x:{846.f,949.f})lamp(flat(x,z),0);
+    }
+    // A moored 160 m freighter. Hull bands follow the flared bow, with
+    // the bridge aft, navigation lights, lashing rails and two mooring lines.
+    {
+        V berth=flat(789,700);Mesh& m=chunk(berth).base;
+        m.m=at(berth);
+        float z[]={-81,-71,-53,-31,47,69,79};
+        float w[]={.65f,10,16,17,17,16,12};
+        for(int j=0;j<6;j++){
+            auto point=[&](int i,float sign,float y){return V{sign*w[i]*(.94f+.006f*y),y,z[i]};};
+            for(float s:{-1.f,1.f}){
+                auto band=[&](float lo,float hi,V color){
+                    V a=point(j,s,lo),b=point(j+1,s,lo);
+                    m.quad(a,b,point(j+1,s,hi),point(j,s,hi),color,MATTE,norm(cross(up,b-a))*s);
+                };
+                band(-5,-.35f,red);band(-.35f,7.8f,slate);band(7.8f,8.52f,teal);band(8.52f,9,cream);
+                m.beam(point(j,s,10),point(j+1,s,10),.12f,cream);
+                for(int i=0;i<=6;i++){
+                    V t=mix(point(j,s,9),point(j+1,s,9),i/6.f);
+                    m.beam(t,t+up,.086f,cream);
+                }
+            }
+            m.quad(point(j,-1,9),point(j+1,-1,9),point(j+1,1,9),point(j,1,9),rgb(0x607382),MATTE,up);
+        }
+        for(int j:{0,6})m.quad({-w[j],-4,z[j]},{w[j],-4,z[j]},{w[j],9,z[j]},{-w[j],9,z[j]},slate);
+        m.word({17.08f,4.7f,9},{0,0,-1},"KAZE  MARU",3.78f,cream);
+        m.word({0,4.2f,79.05f},{1,0,0},"AOBANE",2.4f,cream);
+        for(float s:{-1.f,1.f}){
+            m.beam({13,9,63*s},{27,.65f,s>0?75.f:-75.f},.21f,rgb(0xb18863));
+            m.box({s*12,22,55},{3,6,6},red);
+            m.box({s*12,25,55},{3.2f,1.75f,6.2f},slate);
+        }
+        for(int j=0;j<7;j++)for(int x=0;x<6;x++){
+            int levels=2+(j*3+x/2)%3;
+            for(int y=0;y<levels;y++){
+                V a={4.85f*x-12.125f,10.97f+y*4.f,-44.f+13.15f*j};
+                m.box(a,{4.74f,3.89f,12.97f},rgb(cargo[(j*4+x*3+y*5)%7]));
+                if(x==5||x==0){
+                    float s=x==5?1.f:-1.f;
+                    if((j+y)%3==0)m.word(a+flat(2.42f*s,0),flat(0,-s),"AOI",1.56f,cream);
+                    else for(int i=-5;i<=5;i++)
+                        m.box(a+flat(2.386f*s,1.06f*i),{.06f,3.47f,.15f},rgb(cargo[(j*4+x*3+y*5)%7])*.72f);
+                }
+            }
+        }
+        for(int i=0;i<5;i++){
+            float y=11.2f+4.2f*i;
+            m.box({0,y,56},{21,4.4f,18},cream);
+            m.box({0,y+1.94f,56},{22,.37f,19},rgb(0xb9c2c2));
+            for(float s:{-1.f,1.f})for(int j=-2;j<=2;j++)
+                m.box({10.56f*s,y+.26f,56+j*3.f},{.15f,1.41f,1.88f},slate,GLASS);
+        }
+        m.box({0,31.9f,53},{35,5,14},cream);
+        m.box({0,32.2f,53},{35.5f,2.47f,14.4f},slate,GLASS);
+        for(int i=-8;i<=8;i++)m.box({i*2.f,32,45.68f},{.17f,3.4f,.28f},cream);
+        m.box({0,34.4f,53},{36,.8f,15},teal);
+        m.beam({0,34,53},{0,44,53},.47f,cream);
+        m.box({0,40,53},{9,.49f,1},cream);
+        m.box({0,44,53},{.72f,.62f,.72f},red,NEON);
+        m.beam({0,9,-70},{0,23,-70},.43f,cream);
+        m.box({0,20,-70},{8,.36f,.42f},cream);
+        for(float s:{-1.f,1.f})m.box({s*4,20.36f,-70},{.58f,.57f,.6f},s<0?red:teal,NEON);
+        m.m={};
+    }
     for(int k=0;k<2;k++){
-        V p=flat(1090,656+k*87);
+        V p=flat(876,657+k*70);
         Mesh& m=chunk(p).base;m.m=at(p);
         for(float s:{-1.f,1.f}){
             float z=s*13;
             for(float t:{-1.f,1.f}){
-                m.beam({42*t,0,z},{28*t,39,z},2.1f,red);
-                m.box({42*t,2,z},{14,4,5},slate);
-                map.block(p+flat(42*t,z),14,5);
+                m.beam({41*t,0,z},{28*t,39,z},2.1f,red);
+                m.box({41*t,2,z},{14,4,5},slate);
+                map.block(p+flat(41*t,z),14,5);
             }
-            m.box({0,39,z},{153,4,3.8f},red);
-            m.box({0,41,z},{152,.41f,4},cream,LAMP);
+            m.box({-17,39,z},{191,4,3.8f},red);
+            m.box({-17,41,z},{190,.41f,4},cream,LAMP);
             m.beam({-21,39,z},{-21,68,z},1.4f,red);
-            m.beam({-21,68,z},{-77,39,z},.38f,slate);
+            m.beam({-21,68,z},{-112,39,z},.41f,slate);
+            m.beam({-21,68,z},{-60,39,z},.32f,slate);
             m.beam({-21,68,z},{72,39,z},.38f,slate);
             m.box({-21,68,z},{1.6f,1,1.6f},gold,NEON);
         }
-        m.box({11,34,0},{9,7,25},gold);
-        for(float z:{-5.f,5.f})m.beam({11,34,z},{11,17,z},.22f,slate);
-        m.box({11,16,0},{6,5,14},teal);
-        static const u32 paints[]={0xe85537,0x405bc1,0xe5a92a,0x108591,0x6a6774};
+        float x=k?-51.f:-82.f,h=k?19.f:29.f;
+        m.box({x,36,0},{9,4,25},gold);
+        for(float z:{-5.f,5.f})m.beam({x,36,z},{x,h,z},.22f,slate);
+        m.box({x,h,0},{4.8f,4,13},teal);
         for(int row=0;row<3;row++)for(int col=0;col<6;col++){
-            V a=flat(col*24-54,row*7-35);
+            V a=flat(col*24+160,row*7-34);
             map.block(p+a,22,6);
             for(int level=0;level<1+(col*2+row+k)%3;level++){
                 V b=a+up*(level*5.2f+2.55f);
-                m.box(b,{22,5.1f,6},rgb(paints[(col+2*row+level+k)%5]));
+                m.box(b,{22,5.1f,6},rgb(cargo[(col+2*row+level+k)%7]));
                 if(row==2)m.word(b+flat(0,3.08f),{1,0,0},"AOBANE",1.33f,cream);
             }
         }
-        m.m={};pool(p+flat(44,0),35,gold);
+        m.m={};pool(p+flat(-31,0),35,gold);
     }
 
     // Nagisa lighthouse and round keeper's gallery.

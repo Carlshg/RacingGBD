@@ -2,6 +2,7 @@
 // Minimal 64-bit ABI for SDL2 and desktop OpenGL 3.3. Windows loads GL functions
 // from the active graphics driver via SDL2.
 #include <cstdint>
+#include <cstddef>
 using u8 = uint8_t;
 using u16 = uint16_t;
 using u32 = uint32_t;
@@ -31,6 +32,13 @@ union SDL_Event {
 struct SDL_DisplayMode {u32 format;int w,h,refresh;void* data;};
 extern "C" {
 void SDL_SetMainReady();
+struct SDL_RWops;
+SDL_RWops* SDL_RWFromFile(const char*,const char*);
+int64_t SDL_RWsize(SDL_RWops*);
+size_t SDL_RWread(SDL_RWops*,void*,size_t,size_t);
+int SDL_RWclose(SDL_RWops*);
+int SDL_OpenURL(const char*);
+const char* SDL_GetScancodeName(int);
 void* SDL_GL_GetProcAddress(const char*);
 int SDL_ShowSimpleMessageBox(u32,const char*,const char*,SDL_Window*);
 int SDL_GetWindowDisplayIndex(SDL_Window*);

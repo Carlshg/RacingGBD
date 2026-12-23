@@ -33,7 +33,17 @@ struct City {
     }
 };
 constexpr City cities[]={{"HIKARI CITY",-600,-600,6,4},{"KASUMI",-1600,800,3,3},{"AOBANE",1000,600,3,4}};
+// Concrete apron west of Aobane's industrial block, up to the waterline.
+bool portApron(V p,float pad=0){
+    return p.x>=815-pad&&p.x<=992+pad&&p.z>=600-pad&&p.z<=800+pad;
+}
+bool pavedArea(V p){
+    for(auto& c:cities)if(c.contains(p,14))return true;
+    if(portApron(p)||garageFloor(p)||stuntLane(p))return true;
+    return p.x>=-15&&p.x<=21&&p.z>=550&&p.z<=1223;
+}
 const char* district(V p){
+    if(portApron(p))return "AOBANE PORT";
     for(auto& c:cities) if(c.contains(p,58)) return c.name;
     if(p.z<-680) return "SHIRO PASS";
     if(p.z<290&&p.x<-650) return "MOMIJI HILLS";
@@ -207,6 +217,17 @@ struct Map {
         }
         return out;
     }
+    struct Ground {float loose=0,gravel=0;};
+    Ground footing(V p)const{
+        float loose=smooth(.6f,4.6f,surface(p).edge);
+        if(loose==0||pavedArea(p))return {};
+        for(auto& shop:workshops){
+            V d=p-shop.apron();
+            if(fabsf(dot(d,right(shop.face)))<13&&fabsf(dot(d,shop.outward()))<11)return {};
+        }
+        // Blend through the shoulders to avoid abrupt grip changes.
+        return {loose,1-smooth(3.9f,6.f,trailGap(p))};
+    }
     // Split roads at actual intersections so navigation follows the street
     // network. The route is computed only on selection or a missed turn.
     Path directions(V from,int destination)const{
@@ -309,7 +330,11 @@ struct Map {
         traffic({P(1200,1400),P(1200,200),P(0,200),P(0,1400),P(1200,1400)});
         traffic(pass); // completed as a return loop over the city grid
         loops.back().append({P(600,-400),P(600,-600),P(-1400,-600)});
-        traffic(coast);loops.back().add(coast.front());
+        // Use the city block for the return leg. A direct turn onto the
+        // coast road here would require buses to make an acute U-turn.
+        traffic(coast);
+        loops.back().append({P(1600,1200),P(1400,1200),P(1400,1400),P(-1400,1400),
+                             P(-1400,1200),P(-1600,1200),coast.front()});
         // Interior streets, valley and mountain routes, with oncoming lanes.
         for(auto& c:cities){
             float x=c.x0,z=c.z0,w=c.x1(),h=c.z1();
@@ -339,5 +364,16 @@ struct Map {
         races.emplace_back("MOMIJI SLIDE",SPRINT,hill);
         races.emplace_back("DOCKSIDE",SPRINT,Line{P(1600,1320),P(1600,800),P(1000,800),P(1000,1200),P(1400,1200),P(1400,600),P(1600,600),P(1600,-350)});
         races.emplace_back("CROSS COUNTRY",SPRINT,Line{P(-1000,1400),P(0,1400),P(0,800),P(-600,800),P(-600,-600),P(0,-600),P(0,-1090)});
+        // A continuous lap on the outermost through roads. Join Shiro
+        // Pass to the western lane at their actual shared bend.
+        Line outer={P(1600,-120)};
+        for(auto it=pass.rbegin();it!=pass.rend();++it){
+            outer.push_back(*it);
+            if(len2(*it-western.back())<.01f)break;
+        }
+        outer.insert(outer.end(),western.rbegin()+1,western.rend());
+        outer.insert(outer.end(),coast.begin(),coast.end());
+        outer.push_back(outer.front());
+        races.emplace_back("ISLAND LOOP",CIRCUIT,outer);
     }
 };

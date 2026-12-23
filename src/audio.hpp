@@ -1,6 +1,7 @@
 #pragma once
 #include "simulation.hpp"
-// All synthesis runs on SDL's audio callback. Only atomic targets cross threads.
+#include "radio.hpp"
+// The SDL callback owns the running mixer. Only atomic targets cross threads.
 struct Audio {
     u32 device=0;
     std::atomic<float> pitch{0},power{0},slide{0},crash{0},wind{0},volume{0};
@@ -8,16 +9,30 @@ struct Audio {
     std::atomic<float> rubber{0},texture{0};
     float scrub=0,center=.11f,low=0,band=0,grit=0,flutter=0;
     std::atomic<int> station{0};
-    float tone=0,phase=0,beat=0,noise=0,level=0,bass=0,lead=0;
-    unsigned bar=0;
+    float tone=0,phase=0,noise=0,level=0;
+    RadioTrack tracks[4];
     int playing=0;
-    float mixLevel=0,pad=0,deep=0,lowWind=0;
+    float mixLevel=0,deep=0,lowWind=0;
     RNG rng;
+    bool loadMusic(){
+        char* base=SDL_GetBasePath();
+        string dir=base?base:"";SDL_free(base);
+        bool loaded=true;
+        const char* names[]={"","pass","coast","night"};
+        for(int i=1;i<=3;i++){
+            string file=string("assets/radio/")+names[i]+".mp3";
+            if(!tracks[i].load(dir+file)&&!tracks[i].load(file))loaded=false;
+        }
+        return loaded;
+    }
     void start(){
         if(SDL_InitSubSystem(0x10))return;
         SDL_AudioSpec desired={48000,0x8120,2,0,512,0,0,generate,this};
         device=SDL_OpenAudioDevice(nullptr,0,&desired,nullptr,0);
-        if(device)SDL_PauseAudioDevice(device,0);
+        if(device){
+            if(!loadMusic())fprintf(stderr,"Missing or invalid radio tracks. Check assets/radio.\n");
+            SDL_PauseAudioDevice(device,0);
+        }
     }
     ~Audio(){if(device)SDL_CloseAudioDevice(device);}
     void update(const Game& g,Input input){
@@ -28,7 +43,7 @@ struct Audio {
         // Slip moves a damped band of friction noise independently of
         // engine RPM. Wet asphalt hisses and loose surfaces sound coarser.
         float slip=smooth(2.4f,15.f,g.car.slip);
-        float loose=garageFloor(g.car.p)?0:smooth(.35f,3.8f,g.map.surface(g.car.p).edge);
+        float loose=g.map.footing(g.car.p).loose;
         float wet=g.car.covered()?0:g.wetness();
         float speed=smooth(4.f,48.f,g.car.speed());
         texture=clamp(loose+.58f*wet);
@@ -60,19 +75,6 @@ struct Audio {
         float thunder=rumble.load(),wet=spray.load(),boost=jet.load();
         float roughness=texture.load(),frequency=rubber.load();
         int tune=station.load();
-        // Fade through silence before changing the sequencer. Three original
-        // eight-bar patterns, with their own tempo, voicing and drum grooves.
-        static constexpr float bpm[]={0,119,86,151};
-        static constexpr float roots[][8]={
-            {},{55,43.654f,65.406f,49,55,43.654f,73.416f,49},
-            {65.406f,82.407f,55,43.654f,65.406f,49,55,43.654f},
-            {73.416f,55,58.27f,65.406f,73.416f,65.406f,58.27f,49}
-        };
-        static constexpr float melody[][16]={
-            {},{4,6,8,9,6,4,8,6,4,6,8,12,10,9,6,8},
-            {6,0,9,0,0,8,0,4,6,0,0,8,9,0,8,0},
-            {4,4,8,6,4,6,8,4,3,6,9,6,8,4,6,8}
-        };
         for(int i=0;i<n;i++){
             tone+=.0023f*(hz-tone);
             level+=.003f*(amount-level);
@@ -96,31 +98,14 @@ struct Audio {
             sample+=thunder*deep*(3.3f+noise)+wet*(noise-lowWind);
             sample+=rustle*(whiteNoise-noise)*(.62f+.37f*sinf(phase*.5f))
                     +scrape*(whiteNoise+.58f*sinf(phase*12+noise*4));
-            if(tune!=playing&&mixLevel<=0){
-                playing=tune;bar=0;beat=bass=lead=pad=0;
-            }
+            float left=sample,right=sample;
+            if(tune!=playing&&mixLevel<=0)playing=tune;
             if(playing){
-                mixLevel=clamp(mixLevel+(tune==playing?.00056f:-.00056f));
-                beat+=bpm[playing]/(15*48000);
-                if(beat>=1){beat-=1;bar++;}
-                float root=roots[playing][(bar/16)%8];
-                float ratio=melody[playing][(bar/2+bar/64*4)%16];
-                unsigned step=bar%16;
-                bass=modulo(bass+tau*root/48000,tau);
-                lead=modulo(lead+tau*root*ratio/48000,tau);
-                pad=modulo(pad+tau*root*3.012f/48000,tau);
-                float t=beat+bar%2;
-                float pluck=smooth(0,.044f,t)*expf(-t*1.76f)*(1-smooth(1.8f,2,t));
-                float line=ratio?pluck*(sinf(lead)+.23f*sinf(lead*2)):0;
-                bool down=playing==2?(step==0||step==7||step==10):step%4==0;
-                float kick=down?1.35f*sinf(beat*35+4*(1-expf(-beat*20)))*expf(-beat*5):0;
-                float drum=whiteNoise*(step%8==4?1.2f*expf(-beat*6):.4f*expf(-t*16));
-                float low=.77f*sinf(bass)+.2f*sinf(2*bass);
-                if(playing==2){low*=.7f;line+=.41f*sinf(pad)+.28f*sinf(bass*2);}
-                if(playing==3){low+=.23f*sinf(3*bass);line+=.42f*pluck*sinf(lead*1.5f);}
-                sample+=(kick+drum+low+.8f*line)*.077f*mixLevel;
+                mixLevel=clamp(mixLevel+(tune==playing?.00032f:-.00032f));
+                tracks[playing].mixFrame(left,right,mixLevel*(.84f/32768.f));
             }
-            stream[i*2]=stream[i*2+1]=clamp(sample*gain,-1,1);
+            stream[i*2]=clamp(left*gain,-1,1);
+            stream[i*2+1]=clamp(right*gain,-1,1);
         }
     }
 };

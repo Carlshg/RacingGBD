@@ -69,7 +69,8 @@ Rescue shoreExit(const Map& map,V entry,float length,float width,Available avail
     return result;
 }
 struct WaterEntry {
-    bool active=false;
+    bool active=false,bridge=false;
+    V span{},travel{};
     V entry{},out{},splash{};
     float airTime=0,age=-1,fade=0;
     Rescue safe{};

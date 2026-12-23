@@ -12,7 +12,7 @@ void command(Game& g,Command key){
     }
     if(key==SAVE_KEY&&(g.mode==DRIVE||g.mode==PAUSE)){g.save();return;}
     if(key==RADIO_KEY&&g.mode==DRIVE){
-        user.music=cycle(user.music+1,4);g.message(string("RADIO   /   ")+stations[user.music]);
+        user.music=cycle(user.music+1,4);g.message(user.music?string(stations[user.music])+"   /   "+styles[user.music]:"RADIO OFF");
         g.save();return;
     }
     switch(g.mode){
@@ -71,7 +71,7 @@ void command(Game& g,Command key){
         if(x){
             g.toastLife=0;
             if(i==MODEL)b=user.builds[cycle(b[MODEL]+x,carCount)];
-            else if(i>=ENGINE){
+            else if(i>=ENGINE&&i<=NITRO){
                 int first=user.builds[b[MODEL]][i];
                 b[i]=first+cycle(b[i]-first+x,4-first);
             }else b[i]=cycle(b[i]+x,counts[i]);
@@ -83,7 +83,7 @@ void command(Game& g,Command key){
             if(g.previewOnly)g.parkAtShop(g.bay);
             else g.teleport(g.car.p,g.car.h);
             g.mode=DRIVE;g.save();
-            g.message(user.car>=TAXI?(g.gamepad?"PRESS Y TO START WORK":"PRESS J TO START WORK"):g.car.model().name);
+            g.message(user.car>=TAXI?"PRESS "+g.hint(Bind::Work)+" TO START WORK":g.car.model().name);
         }
         break;
     }
@@ -120,9 +120,10 @@ void command(Game& g,Command key){
         break;
     case SETTINGS:{
         auto& page=g.options;
+        if(page.capture){if(back)page.capture=false;break;}
         if(back){g.mode=g.optionsBack;g.save();break;}
         if(key==PREVIOUS_TAB||key==NEXT_TAB){page.tab(key==NEXT_TAB?1:-1);break;}
-        page.row=cycle(page.row+y,page.rows());
+        if(y)page.select(page.row+y);
         if(!x&&!confirm)break;
         int step=x?x:1;
         if(!page.page)user.adjustGraphics(page.row,step);
@@ -133,15 +134,27 @@ void command(Game& g,Command key){
                 case 2:user.shake=!user.shake;break;
                 case 3:user.showFPS=!user.showFPS;break;
             }
-        }else{
+        }else if(page.page==2){
             switch(page.row){
                 case 0:user.volume=cycle(user.volume+step,11);break;
                 case 1:user.music=cycle(user.music+step,4);break;
                 case 2:if(g.activity==ROAM)user.difficulty=cycle(user.difficulty+step,3);break;
                 case 3:user.sensitivity=cycle(user.sensitivity+step,5);break;
                 case 4:user.tireVolume=cycle(user.tireVolume+step,11);break;
-                case 5:if(confirm){g.back=SETTINGS;g.mode=HELP;}break;
+                case 5:if(confirm){
+                    page.spotify=SDL_OpenURL("https://open.spotify.com/")==0?1:-1;
+                    if(page.spotify>0)user.music=0;
+                }break;
+                case 6:if(confirm){g.back=SETTINGS;g.mode=HELP;}break;
             }
+        }else{
+            auto& layout=user.controls;
+            if(page.row==0)layout.toggleFocus=!layout.toggleFocus;
+            else if(page.row==1)layout.toggleNitro=!layout.toggleNitro;
+            else if(page.binding()){
+                if(x)page.device=1-page.device;
+                if(confirm){page.capture=true;page.swapped=-1;}
+            }else if(confirm)layout={};
         }
         break;
     }
@@ -191,47 +204,89 @@ void command(Game& g,Command key){
         break;
     }
 }
-enum Scan {A=4,C=6,D=7,E=8,G=10,I=12,J=13,K=14,M=16,N=17,Q=20,R=21,S=22,W=26,ENTER=40,ESC=41,
-           SPACE=44,F1=58,F2=59,F5=62,F11=68,T=23,AR=79,AL=80,AD=81,AU=82,LCTRL=224,LSHIFT=225,RSHIFT=229};
 struct Controls {
     SDL_GameController* pad=nullptr;
     SDL_Window* window=nullptr;
-    u32 held=0;
+    u32 held=0,blocked=0;
+    bool blockedKeys[512]{},waitStick=false;
     int padID=-1,stickDir=0;
-    bool blockHand=false,blockBoost=false,tapHand=false,tapBoost=false,usingMouse=false,showMouse=false;
+    bool tapHand=false,tapBoost=false,usingMouse=false,showMouse=false;
     float repeat=0;
 
     float look=0,pitch=0;
     ~Controls(){if(pad)SDL_GameControllerClose(pad);}
     void connect(){
         if(pad&&!SDL_GameControllerGetAttached(pad)){
-            SDL_GameControllerClose(pad);pad=nullptr;held=0;padID=-1;stickDir=0;tapHand=tapBoost=blockHand=blockBoost=false;
+            SDL_GameControllerClose(pad);pad=nullptr;held=0;padID=-1;stickDir=0;tapHand=tapBoost=false;blocked=0;
         }
         for(int i=0;!pad&&i<SDL_NumJoysticks();i++)
             if(SDL_IsGameController(i))pad=SDL_GameControllerOpen(i);
         if(pad)padID=SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad));
     }
-    bool handDown()const{return tapHand||((held&4)&&!blockHand);}
-    bool boostDown()const{return tapBoost||((held&1)&&!blockBoost);}
-    void boostPress(Game& g){
-        tapBoost=true;
-        if(!g.car.build[NITRO]&&!g.dip.active&&g.toastLife<=0)
-            g.message("FIT NITROUS AT A TUNING GARAGE",1.6f);
+bool capturing(const Game& g)const{return g.mode==SETTINGS&&g.options.capture;}
+    void capture(Game& g,int dev,int code){
+        auto& tab=g.options;
+        if((!dev&&code==ESC)||(dev&&code==6)){tab.capture=false;return;}
+        if(dev!=tab.device||!Bind::allowed(dev,code))return;
+        int action=tab.row-Options::firstBind;
+        int old=g.user.controls.bind(action,dev,code);
+        tab.swapped=old==action?-1:old;
+        tab.capture=false;
+        waitStick=true;
+    }
+    void drivePress(Game& g,int action){
+        using namespace Bind;
+        switch(action){
+        case Hand:tapHand=true;return;
+        case Focus:
+            if(!g.dip.active&&g.countdown<=0&&g.charge>0&&!g.locked)
+                g.focusLatch=!g.focusLatch&&g.user.controls.toggleFocus;
+            return;
+        case Boost:
+            if(!g.car.build[NITRO]){
+                if(!g.dip.active&&g.toastLife<=0)g.message("FIT NITROUS AT A TUNING GARAGE",1.6f);
+            }else if(!g.dip.active&&g.countdown<=0&&g.car.tank>0){
+                if(g.user.controls.toggleNitro)g.boostLatch=!g.boostLatch;
+                else tapBoost=true;
+            }
+            return;
+        case Reset:command(g,RESET_KEY);return;
+        case Camera:command(g,CAMERA_KEY);return;
+        case Interact:command(g,GARAGE_KEY);return;
+        case Bind::Map:command(g,MAP_KEY);return;
+        case Bind::Work:command(g,JOB_KEY);return;
+        case Decline:command(g,CANCEL);return;
+        case Save:command(g,SAVE_KEY);return;
+        case Radio:command(g,RADIO_KEY);return;
+        case Guide:command(g,GUIDE_KEY);return;
+        case Settings:command(g,SETTINGS_KEY);return;
+        }
     }
     void keyboard(Game& g,int code){
-        static const std::pair<int,Command> keys[]={
-            {ESC,MENU_KEY},{N,CANCEL},{ENTER,ACCEPT},{AU,UP},{AD,DOWN},{AR,RIGHT},{AL,LEFT},
-            {F2,SETTINGS_KEY},{F5,SAVE_KEY},{T,RADIO_KEY},{G,GARAGE_KEY},{M,MAP_KEY},{J,JOB_KEY},{C,CAMERA_KEY},{R,RESET_KEY},{F1,GUIDE_KEY}};
-        if(g.mode==MAP||g.mode==SETTINGS){
-            if(code==Q||code==45){command(g,PREVIOUS_TAB);return;}
-            if(code==E||code==46){command(g,NEXT_TAB);return;}
-        }
-        if(code==SPACE&&g.mode==DRIVE)tapHand=true;
-        if(code==LCTRL&&g.mode==DRIVE)boostPress(g);
+        if(code<=0||code>=512)return;
+        if(g.mode!=DRIVE)blockedKeys[code]=true;
+        if(capturing(g)){capture(g,0,code);return;}
         if(code==F11&&g.mode!=DISPLAY){
             auto& d=g.display;d.begin();d.change(1);
             if(d.apply(d.edit))d.current=d.edit;
             else d.restore();
+            return;
+        }
+        if(g.mode==DRIVE){
+            if(code==ESC){command(g,MENU_KEY);return;}
+            auto& b=g.user.controls;
+            int action=b.find(0,code);
+            if(action<0&&code==b.alias(Bind::Focus))action=Bind::Focus;
+            if(action<0&&code==ENTER)command(g,ACCEPT);
+            else drivePress(g,action);
+            return;
+        }
+        static const std::pair<int,Command> keys[]={
+            {ESC,MENU_KEY},{N,CANCEL},{ENTER,ACCEPT},{AU,UP},{AD,DOWN},{AR,RIGHT},{AL,LEFT},
+            {F2,SETTINGS_KEY},{F5,SAVE_KEY},{G,GARAGE_KEY},{M,MAP_KEY},{J,JOB_KEY},{R,RESET_KEY},{F1,GUIDE_KEY}};
+        if(g.mode==MAP||g.mode==SETTINGS){
+            if(code==Q||code==45){command(g,PREVIOUS_TAB);return;}
+            if(code==E||code==46){command(g,NEXT_TAB);return;}
         }
         for(auto pair:keys)if(pair.first==code)command(g,pair.second);
     }
@@ -241,43 +296,58 @@ struct Controls {
         float dead=i>=4?.05f:.15f;
         return copysignf(clamp((fabsf(raw)-dead)/(1-dead)),raw);
     }
-    // Dispatch every edge in queue order. Two events in a single frame are
-    // still a press and a release. Polling only fills in missed transitions.
+    float strength(int code)const{
+        if(code<Bind::LT)return (held>>code)&1;
+        if(code<=Bind::RT)return std::max(0.f,axis(code-Bind::LT+4));
+        int i=code-Bind::LeftX;
+        return std::max(0.f,axis(i/2)*(i%2?1:-1));
+    }
+    // Treat triggers and stick directions as edges for actions and rebinding.
+    // Continuous controls read their full range, including small corrections.
     void button(Game& g,int code,bool pressed){
-        if(code<0||code>14)return;
+        if(code<0||code>=Bind::PadCount)return;
         u32 bit=1u<<code;
-        if(!pressed){
-            held&=~bit;
-            if(code==0)blockBoost=false;
-            if(code==2)blockHand=false;
-            return;
-        }
+        if(!pressed){held&=~bit;blocked&=~bit;return;}
         if(held&bit)return;
         held|=bit;g.gamepad=true;
-        static constexpr Command bindings[]={ACCEPT,CANCEL,GARAGE_KEY,JOB_KEY,MAP_KEY,
-            CANCEL,MENU_KEY,SAVE_KEY,CAMERA_KEY,RESET_KEY,CANCEL,UP,DOWN,LEFT,RIGHT};
-        // Confirming a menu or using X on the map must not consume
-        // nitrous or start a drift when the same button is still held.
-        if(code==0){
-            if(g.mode==DRIVE){boostPress(g);return;}
-            blockBoost=true;
+        if(g.mode!=DRIVE)blocked|=bit;
+        if(capturing(g)){capture(g,1,code);return;}
+        if(g.mode==DRIVE){
+            if(code==6)command(g,MENU_KEY);
+            else drivePress(g,g.user.controls.find(1,code));
+            return;
         }
-        if(code==2){
-            if(g.mode==DRIVE){tapHand=true;return;}
-            blockHand=true;
-        }
-        if(code==11&&g.mode==DRIVE){command(g,GARAGE_KEY);return;}
+        if(code>=Bind::LT||code==5)return;
         if((code==9||code==10)&&(g.mode==MAP||g.mode==SETTINGS)){
             command(g,code==9?PREVIOUS_TAB:NEXT_TAB);return;
         }
-        if(code==5||code==10)return;
-        if(code==13&&g.mode==DRIVE){command(g,RADIO_KEY);return;}
-        command(g,bindings[code]);
+        if(code==10)return;
+        static constexpr Command menuKeys[]={ACCEPT,CANCEL,GARAGE_KEY,JOB_KEY,MAP_KEY,
+            CANCEL,MENU_KEY,SAVE_KEY,CAMERA_KEY,RESET_KEY,CANCEL,UP,DOWN,LEFT,RIGHT};
+        command(g,menuKeys[code]);
+    }
+    Input driving(Game& g,const u8* keys){
+        const auto& b=g.user.controls;
+        auto down=[&](int code){return code&&keys[code]&&!blockedKeys[code];};
+        auto value=[&](int a){
+            if(down(b.code[0][a])||down(b.alias(a))){g.gamepad=false;return 1.f;}
+            int code=b.code[1][a];
+            return blocked&(1u<<code)?0.f:strength(code);
+        };
+        look=clamp(value(Bind::LookRight)-value(Bind::LookLeft),-1,1);
+        pitch=clamp(value(Bind::LookUp)-value(Bind::LookDown),-1,1);
+        float steering=value(Bind::Right)-value(Bind::Left);
+        float curve=.72f+.12f*(g.user.sensitivity-2);
+        steering*=curve+(1-curve)*fabsf(steering);
+        return {value(Bind::Gas),value(Bind::Brake),steering,tapHand||value(Bind::Hand)>.42f,
+            b.toggleFocus?g.focusLatch:value(Bind::Focus)>.42f,
+            b.toggleNitro?g.boostLatch:tapBoost||value(Bind::Boost)>.42f};
     }
     void stick(Game& g,float x,float y,float dt){
         if(g.mode==DRIVE||g.mode==MAP){stickDir=0;return;}
         float extent=std::max(fabsf(x),fabsf(y));
-        if(extent<.29f){stickDir=0;return;}
+        if(extent<.29f){stickDir=0;waitStick=false;return;}
+        if(waitStick||capturing(g))return;
         if(extent<.61f)return;
         int direction=fabsf(y)>fabsf(x)?(y<0?UP:DOWN):(x<0?LEFT:RIGHT);
         repeat-=dt;
@@ -294,9 +364,16 @@ struct Controls {
         int w=1280,h=800;
         if(window)SDL_GetWindowSize(window,&w,&h);
         auto& map=g.atlas;
+        if(capturing(g)){
+            if(evt.type==0x401)g.options.capture=false;
+            return;
+        }
         if(evt.type==0x403){
             if(g.mode!=MAP){
                 int y=evt.wheel.y*(evt.wheel.direction==1?-1:1);
+                if(y&&g.mode==SETTINGS&&g.options.page==3){
+                    command(g,y>0?UP:DOWN);return;
+                }
                 if(y&&(g.mode==GARAGE||g.mode==SETTINGS||g.mode==DISPLAY||g.mode==EVENT))command(g,y>0?LEFT:RIGHT);
                 return;
             }
@@ -316,7 +393,7 @@ struct Controls {
                 selected=i;
                 if(motion)return;
                 bool edit=g.mode==GARAGE||(g.mode==DISPLAY&&i<2)||
-                    (g.mode==SETTINGS&&!(g.options.page==1&&!i)&&!(g.options.page==2&&i==5));
+                    (g.mode==SETTINGS&&!(g.options.page==1&&!i)&&!(g.options.page==2&&i>=5));
                 if(g.mode==PAUSE){
                     auto item=Menu::item(g,i);
                     edit=item==Menu::CLOCK||item==Menu::WEATHER;
@@ -337,9 +414,17 @@ struct Controls {
             else rows(Menu::rows(g),g.menu,Menu::pause);
             return;
         case SETTINGS:
-            for(int i=0;i<3;i++)if(click(Menu::tab(i))){g.options={i,0};return;}
+            for(int i=0;i<4;i++)if(click(Menu::tab(i))){g.options={i,0};return;}
             if(click(Menu::accept))command(g,ACCEPT);
-            else rows(g.options.rows(),g.options.row,Menu::setting);
+            else if(g.options.page==3){
+                auto& page=g.options;
+                for(int i=0;i<Options::visible;i++)if(Menu::setting(i).has(p)){
+                    page.select(i+page.top);
+                    if(page.binding())page.device=p.x>=591;
+                    if(!motion)command(g,ACCEPT);
+                    return;
+                }
+            }else rows(g.options.rows(),g.options.row,Menu::setting);
             return;
         case GARAGE:
             if(click(Menu::accept))command(g,ACCEPT);
@@ -393,11 +478,14 @@ struct Controls {
             }
             if((evt.type==0x651||evt.type==0x652)&&evt.button.which==padID)
                 button(g,evt.button.button,evt.type==0x651);
+            if(evt.type==0x301&&unsigned(evt.key.scancode)<512)blockedKeys[evt.key.scancode]=false;
             if(evt.type==0x300&&!evt.key.repeat){
                 g.gamepad=false;usingMouse=false;keyboard(g,evt.key.scancode);
             }
         }
         for(int i=0;pad&&i<15;i++)button(g,i,SDL_GameControllerGetButton(pad,i)!=0);
+        for(int i=Bind::LT;pad&&i<Bind::PadCount;i++)
+            button(g,i,strength(i)>((held&(1u<<i))?.26f:.55f));
         auto k=SDL_GetKeyboardState(nullptr);
         float steering=axis(0);
         if(held||axis(5)>0||axis(4)>0||fabsf(steering)>.12f||fabsf(axis(1))>.12f)g.gamepad=true;
@@ -411,18 +499,15 @@ struct Controls {
         }
         look=clamp(axis(2)+k[E]-k[Q],-1,1);
         pitch=clamp(k[I]-k[K]-axis(3),-1,1);
+        Input in{};
+        if(g.mode==DRIVE)in=driving(g,k);
+        else{
+            blocked|=held;tapHand=tapBoost=g.boostLatch=g.focusLatch=false;
+            for(int code:g.user.controls.code[0])if(k[code])blockedKeys[code]=true;
+        }
         if(g.gamepad)usingMouse=false;
         bool wantMouse=g.mode!=DRIVE&&usingMouse;
         if(wantMouse!=showMouse){SDL_ShowCursor(wantMouse);showMouse=wantMouse;}
-        if(g.mode!=DRIVE){
-            blockHand=held&4;blockBoost=held&1;tapBoost=tapHand=false;
-        }
-        bool hand=k[SPACE]||handDown();
-        // A gentle center gives precise corrections without sacrificing full lock.
-        float curve=.72f+.12f*(g.user.sensitivity-2);
-        steering*=curve+(1-curve)*fabsf(steering);
-        return {std::max(axis(5),float(k[W]||k[AU])),std::max(axis(4),float(k[S]||k[AD])),
-               clamp(steering+(k[D]||k[AR])-(k[A]||k[AL]),-1,1),hand,
-               bool(k[LSHIFT]||k[RSHIFT]||(held&(1<<10))),bool(k[LCTRL]||boostDown())};
+        return in;
     }
 };

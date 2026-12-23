@@ -195,15 +195,23 @@ void garage(Game& g){
     text(525,50,cars[id].name,33,paper,1);
     text(526,96,cars[id].kind,11,mist,0,0,1.2f);
     text(1204,57,user.owned[id]?"OWNED":money(cars[id].price),17,amber,1,1,.35f);
-    if(id>=TAXI)text(1204,96,string(jobNames[id-TAXI])+(pad?"   /   Y TO WORK":"   /   J TO WORK"),11,mist,0,1);
+    if(id>=TAXI)text(1204,96,string(jobNames[id-TAXI])+"   /   "+g.hint(Bind::Work)+" TO WORK",11,mist,0,1);
+    if(g.row==ART){
+        const char* description[]={"Twin ribbons of jade and red ink","Petals on a pink wake","Blue and white electric arcs",
+            "Orange sparks and fire trails","Tire marks only"};
+        const u32 swatch[]={0x25ffcf,0xff85bf,0x41ecff,0xffac20,0xaabbd0};
+        V tint=rgb(swatch[b[ART]]);
+        box(496,549,731,50,ink,.95f);box(496,549,6,50,tint);
+        text(520,566,driftNames[b[ART]],16,tint,1);
+        text(1203,567,description[b[ART]],14,paper,0,1);
+    }
     if(g.row==NITRO){
         box(496,549,731,50,ink,.95f);
         V cyan=rgb(0x54ecff);
         box(496,549,6,50,cyan);
         int stage=b[NITRO];
         text(520,566,stage?fmt("NITROUS   /   %.1f SEC",boostSeconds(stage)):"NITROUS   /   SELECT A STAGE",16,cyan,1,0,.6f);
-        text(1203,567,pad?"HOLD A TO BOOST    /    DRIFT TO REFILL FASTER":
-            "HOLD LEFT CTRL TO BOOST    /    DRIFT TO REFILL FASTER",12,paper,0,1);
+        text(1203,567,(user.controls.toggleNitro?"TOGGLE  ":"HOLD  ")+g.hint(Bind::Boost)+"   /   DRIFT TO REFILL FASTER",12,paper,0,1);
     }
     box(496,604,731,93,ink,.95f);
     const char* names[]={"TOP SPEED","ACCEL","HANDLING","BRAKES"};

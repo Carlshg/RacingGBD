@@ -13,6 +13,7 @@ struct Renderer {
     V eye,dir;
     Buffer actors,overlay,glowBuffer;
     Mesh moving,effects,glows;
+    int mirroredStart=0,mirroredCount=0;
     int width=1280,heightPx=800;
     float night=0,glowGain=1;
     int shadowPixels=2048;
@@ -69,6 +70,13 @@ struct Renderer {
         actors.draw();
         for(auto& c:world.chunks)if(c.distance2(eye)<sq(166)&&c.visible(reflection)){
             c.distant.draw();if(c.distance2(eye)<sq(85))c.local.draw();
+        }
+        // Replay only the player's jets, drift ink and sparks, after the
+        // opaque reflection. Do not duplicate rain, spray or roadside HUD.
+        if(mirroredCount){
+            glDepthMask(0);glEnable(GL_BLEND);glBlendFunc(0x0302,0x0303);
+            glBindVertexArray(overlay.vao);glDrawArrays(4,mirroredStart,mirroredCount);
+            glDisable(GL_BLEND);glDepthMask(1);
         }
         glBindFramebuffer(GL_FRAMEBUFFER,0);
         glBindTexture(GL_TEXTURE_2D,puddleColor);glActiveTexture(0x84c0);
@@ -404,6 +412,21 @@ struct Renderer {
             moving.m={};
         }
     }
+    // A soft patch of light follows the surface even on dry pavement
+    // and at quality levels without a mirrored scene.
+    void spill(const Car& car,V p,V axis,V color,float width,float length,float strength){
+        if(car.flight||car.overWater||glowGain<=0)return;
+        axis=norm(flat(axis.x,axis.z));
+        V lateral=cross(axis,up);
+        glows.alpha=clamp(strength*glowGain);
+        auto vert=[&](float x,float z){
+            V q=p+lateral*(width*x)+axis*(length*z);
+            V pos=ground(q,car.floorHeight(q)+.085f);
+            if(car.ramp>=0)pos.y=car.base().y+.085f+dot(q-car.p,fwd(car.h))*car.grade;
+            glows.put(pos,up,color,HALO,x,z);
+        };
+        vert(-1,-1);vert(1,-1);vert(1,1);vert(-1,-1);vert(1,1);vert(-1,1);
+    }
     void exhaustJets(const Car& car,float time){
         if(car.jet<.025f||car.overWater)return;
         VehicleLayout body(car);
@@ -426,26 +449,37 @@ struct Renderer {
                 effects.tri(a,a+axis*(.14f+length*.22f),a+frame.y*.036f,i%2?ice:white,NEON);
             }
             glow(mid,ice,.87f,.82f*car.jet);
+            spill(car,mid+axis*(length*.24f),axis,blue,1.52f,1.12f+length,.98f*car.jet);
+            spill(car,mid+axis*.19f,axis,ice,.58f,length,.84f*car.jet);
         }
         effects.alpha=1;
     }
     void driftArt(const Car& car,float time,bool fast){
         // Ink-like strips grow from the rear wheels, with smoke and angular
         // sparks in world space. Keep the strips in the Fast preset too.
-        if(!car.drifting()||car.flight)return;
+        int style=car.build[ART];
+        if(!car.drifting()||car.flight||style==4)return;
         V travel=norm(car.v),side=cross(travel,up);
         float strength=clamp(car.slip/15.f,.38f,1);
         for(float s:{-1.f,1.f}){
-            V color=rgb(s<0?0xff2856:0x25ffcf);
+            const u32 colors[][2]={{0xff2856,0x25ffcf},{0xff338c,0xff85bf},{0x347cff,0x41ecff},{0xff4816,0xffac20}};
+            V color=rgb(colors[style][s>0]);
             V start=car.p-fwd(car.h)*(car.model().length*.31f)+right(car.h)*(car.model().width*.48f*s);
+            V tail=travel*-4.77f+side*(s*1.9f);
+            spill(car,start+tail*.18f,tail,color,1.76f,2.95f,strength);
+            spill(car,start+tail*.56f,tail,color,1.05f,2.78f,.66f*strength);
             auto ink=[&](float t,int layer){
                 V p=start-travel*(t*4.77f)+side*(s*(1.9f*t+.095f*layer));
                 float curl=.24f*sinf(9*t-14*time+layer*.8f);
+                if(style==1)curl+=.45f*sinf(t*6+time*5);
+                if(style==2)curl+=int(t*12+.5f)%2?.49f:-.39f;
+                if(style==3)curl+=.89f*fabsf(sinf(15*t+layer+time*8));
                 return ground(p,car.lift+.25f+t*(.68f+layer*.24f+curl));
             };
             for(int k=0;k<3;k++)for(int j=0;j<12;j++){
                 float t=j/12.f;
-                V a=ink(t,k),b=ink(t+.083f,k);
+                if(style==1&&k!=1)continue;
+                V a=ink(t,k),b=ink((j+1)/12.f,k);
                 effects.alpha=clamp((1-t)*strength*1.65f);
                 V w=up*((k==1?.17f:.073f)*(1-t));
                 effects.quad(a,b,b+w,a+w,k==1?color:white,SHADE);
@@ -460,7 +494,19 @@ struct Renderer {
                 V spark=ground(p,car.lift+.33f+t*(1.5f+sinf(i*7)));
                 V tip=spark+side*(s*.63f)-travel*.62f+up*(.11f+.26f*cosf(i*19));
                 effects.alpha=1-t;
-                effects.tri(spark,tip,spark+up*.083f,i%3?color:white,NEON);
+                if(style==1){
+                    // Five floating petals around each lit centre.
+                    V along=norm(side+travel*(.46f*s));
+                    for(int petal=0;petal<5;petal++){
+                        float a=time*2+i+tau*petal/5;
+                        V u=along*cosf(a)+up*sinf(a),v=along*sinf(a)-up*cosf(a);
+                        effects.quad(spark,spark+u*.14f-v*.095f,spark+u*.26f,spark+u*.14f+v*.095f,
+                                     petal%2?color:rgb(0xffdaee),NEON);
+                    }
+                }else if(style==3){
+                    V flame=up*(.52f+fabsf(sinf(time*9+i))*.83f);
+                    effects.tri(spark-side*.16f,spark+side*.16f,spark+flame-travel*.37f,color,NEON);
+                }else effects.tri(spark,tip,spark+up*(style==2?.155f:.083f),i%3?color:white,NEON);
             }
             // Segmented wheel halo, offset outside the tire with the same axle.
             Basis m=suspension(car);
@@ -530,6 +576,7 @@ struct Renderer {
     void render(Game& g){
         auto& user=g.user;
         bool garage=g.mode==GARAGE,opening=g.mode==TITLE;
+        mirroredCount=0;
         Car car=g.car;
         if(opening){car.build=user.builds[user.car];car.place(flat(-3,1048),-.57f);}
         if(garage){
@@ -580,6 +627,12 @@ struct Renderer {
         }
         float viewRange=mix(range*(1-haze*.54f),std::min(range,460.f),climate.x);
         if(garage||opening||g.cam!=2||car.overWater)vehicle(moving,car);
+        if(garage&&g.row==ART){
+            // Preview the selected effect on the turntable without changing
+            // the actual vehicle, its drift score or its fuel.
+            Car preview=car;preview.v=fwd(car.h)*18;preview.slip=11;preview.rearAngle=.42f;
+            driftArt(preview,g.showroom*4,particles==0);
+        }
         if(!garage)shoreDetails(g,car,opening);
         const Car* nearby[4]{};
         float nearest[4]={6400,6400,6400,6400};
@@ -638,9 +691,12 @@ struct Renderer {
             effects.alpha=1;
             if(!opening){
                 roadside(g);posters(g);
+                mirroredStart=int(effects.v.size());
                 exhaustJets(car,g.worldTime);
                 driftArt(car,g.worldTime,particles==0);
-                if(!car.lift&&car.speed()>8&&g.map.surface(car.p).edge>1.8f&&g.map.trailGap(car.p)<4.8f){
+                mirroredCount=int(effects.v.size())-mirroredStart;
+                auto surface=g.map.footing(car.p);
+                if(!car.lift&&car.speed()>8&&surface.loose*surface.gravel>.35f){
                     for(int i=0;i<(10+14*particles);i++){
                         float t=modulo(i*.383f+g.worldTime*1.91f,1);
                         V p=car.p-fwd(car.h)*(car.model().length*.3f)-car.v*(t*.45f);

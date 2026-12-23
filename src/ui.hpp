@@ -140,7 +140,7 @@ struct Hud {
             text(x+21,182,elapsed(f.time),14);
             text(x+287,180,fmt("+%d YEN",f.payout),16,amber,1,1);
             text(x+18,222,fmt("WINS   %d",g.user.duelsWon),12,mist);
-            keycap(x+179,215,pad?"B":"ESC","HIDE");
+            keycap(x+179,215,g.hint(Bind::Decline),"HIDE");
             box(x,253,315*(1-age/11),3,amber);
             return;
         }
@@ -177,8 +177,8 @@ struct Hud {
         }
         text(x+18,394,"PAYOUT",12,mist);
         text(x+293,388,f.payout?"+ "+money(int(f.payout*smooth(2.6f,3.3f,age))):"NO PAYOUT",21,amber,1,1);
-        action({x+13,434,144,42},pad?"Y":"J","REPLAY",true);
-        action({x+163,434,142,42},pad?"B":"ESC","HIDE");
+        action({x+13,434,144,42},g.hint(Bind::Work),"REPLAY",true);
+        action({x+163,434,142,42},g.hint(Bind::Decline),"HIDE");
         box(x,490,318*(1-age/11),3,amber);
     }
     void draw(Game& g,Renderer& renderer,float fps){
@@ -190,7 +190,7 @@ struct Hud {
         else if(g.mode==EVENT)eventEntry(g);
         else if(g.mode==SETTINGS)settings(g);
         else if(g.mode==PAUSE)pause(g);
-        else if(g.mode==HELP)controls();
+        else if(g.mode==HELP)controls(g);
         else if(g.mode==RESULT)result(g);
         else if(g.dip.active){
             if(g.dip.age>=0){
@@ -231,8 +231,8 @@ struct Hud {
                 box(854,106,389,5,sun);
                 text(889,128,"STREET DUEL   /   "+string(other.model().name),13,amber,0,0,.7f);
                 title(884,155,"RACE ME?",33);
-                action({877,207,158,43},pad?"Y":"J","ACCEPT",true);
-                action({1049,207,169,43},pad?"B":"N","DECLINE");
+                action({877,207,158,43},g.hint(Bind::Work),"ACCEPT",true);
+                action({1049,207,169,43},g.hint(Bind::Decline),"DECLINE");
                 box(854,265,388*clamp(e.left/9),4,amber);
             }
         }

@@ -34,9 +34,14 @@ raw = zlib.decompress(packed[offset:])
 assert len(raw) == 1536**2
 (assets / "type.bin").write_bytes(packed[:offset] + raw)
 shutil.copyfile("assets/Fonts.txt", assets / "Fonts.txt")
+radio = sorted(Path("assets/radio").glob("*.mp3"))
+assert len(radio) == 3
+(assets / "radio").mkdir(exist_ok=True)
+for path in radio:
+    shutil.copyfile(path, out / path)
 shutil.copyfile("PLAY.md", out / "PLAY.md")
 archive = root / "build/KazeDrive-Windows-x64.zip"
 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as package:
-    for name in ("KazeDrive.exe","assets/type.bin","assets/Fonts.txt","SDL2.dll","README-SDL.txt","PLAY.md"):
+    for name in ("KazeDrive.exe","assets/type.bin","assets/Fonts.txt","SDL2.dll","README-SDL.txt","PLAY.md",*(p.as_posix() for p in radio)):
         package.write(out / name, "KazeDrive/" + name)
 print(archive)

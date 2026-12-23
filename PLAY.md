@@ -25,6 +25,12 @@ F11 switches modes for this session. To recover from a display problem, start wi
 
 ## Controls
 
+These are the defaults. In **Settings → Controls**, choose a driving action, move left or right to the keyboard or controller column and press Enter or A. Then press the new key or button, pull a trigger or move a stick in one direction. Assigning an occupied control swaps the two actions. Press Esc or Menu to cancel a binding. You can also click a cell and use the mouse wheel to scroll.
+
+**Focus Mode** and **Nitrous Mode** each have Hold and Toggle. With Toggle, press once to start and again to stop. An empty meter, pausing, a reset or falling into the water clears the toggle. **Restore All Controls** returns both input devices and both modes to their defaults. Use Save & Back to keep your changes.
+
+Menu and map navigation, pause and fullscreen shortcuts stay fixed. The driver guide and driving prompts show the new bindings. The arrow-key and right Shift shortcuts are available while their matching actions retain the default bindings and the shortcut keys are free.
+
 | Action | Steam Deck or gamepad | Keyboard |
 |---|---|---|
 | Accelerate | RT | W or Up |
@@ -54,7 +60,8 @@ F11 switches modes for this session. To recover from a display problem, start wi
 | Change radio station | D-pad Left | T |
 | Start work | Y | J |
 | Pause | Menu | Esc |
-| Open Settings while playing | Menu, then Y | F2 or Esc, then Settings |
+| Open Settings while playing | D-pad Right or Menu, then Y | F2 or Esc, then Settings |
+| Driver guide on the road | D-pad Down | F1 |
 | Select row or event | D-pad or left stick Up and Down | Up and Down |
 | Change item or difficulty | D-pad Left and Right | Left and Right |
 | Accept | A | Enter |
@@ -63,7 +70,7 @@ F11 switches modes for this session. To recover from a display problem, start wi
 
 ## Nitrous
 
-At any mint G tuning garage, highlight **Nitrous** below Brakes, choose a stage and confirm **Buy & Drive**. Each kit belongs to one vehicle, including work vehicles. The blue N2O meter below Focus appears once the kit is installed.
+At any mint G tuning garage, highlight **Nitrous** below Brakes, choose a stage and confirm **Buy & Drive**. Each kit belongs to one vehicle, including work vehicles. The blue Nitrous meter below Focus appears once the kit is installed.
 
 | Stage | Price to add this stage | Total from stock | Full tank |
 |---|---|---|---|
@@ -71,15 +78,17 @@ At any mint G tuning garage, highlight **Nitrous** below Brakes, choose a stage 
 | 2 | ¥3,600 | ¥5,400 | 3.5 seconds |
 | 3 | ¥5,400 | ¥10,800 | 4.5 seconds |
 
-Hold **A or Left Ctrl** on a clear straight for extra acceleration and a higher speed limit. Release the button to save the rest of the tank. The tank refills while moving forward after a short delay. Drift to refill faster. The foot brake, handbrake, reverse and jumps interrupt the boost. Starting a grid race gives you a full tank. Road resets keep your current fuel.
+By default, hold **A or Left Ctrl** on a clear straight for extra acceleration and a higher speed limit. Release the button to save the rest of the tank. The tank refills while moving forward after a short delay. Drift to refill faster. The foot brake, handbrake, reverse and jumps interrupt the boost. Starting a grid race gives you a full tank. Road resets keep your current fuel.
 
 ## Grip, drift and Focus
 
-For a clean corner, brake before the turn and ease onto the throttle as you straighten the wheel. Steering gets less sensitive at high speed. Rain reduces grip. Expect around 100 km/h on level grass in the starter coupe. The 4×4 can carry more speed across rough ground.
+For a clean corner, brake before the turn and ease onto the throttle as you straighten the wheel. Steering gets less sensitive at high speed. Rain reduces grip. The starter coupe reaches about 199 km/h on flat grass and 228 km/h on gravel, compared with 242 km/h on asphalt. Rough ground adds rolling resistance as speed rises. The 4×4 and rally car retain more of their road speed. City blocks, garage aprons and the container terminal count as paved.
 
 To drift, enter a bend above 31 km/h, steer and **tap X or Space**. Leave the throttle on and keep some steering input to hold the slide. You can also tap the brake while accelerating into a bend. Countersteer, straighten the wheel or lift to recover grip. The brush strokes and tire marks follow the rear wheels. Chain slides less than 1.35 seconds apart to build a score. Pause shows your best. Tire noise changes with speed, slip, rain and road surface. Set **Settings → Driving & Audio → Drift Sound** to zero to mute the slide without muting the engine or radio.
 
-Hold RB or Shift to use Focus. A full meter lasts about 8.7 seconds. The world runs at 23.5% speed, the tires grip and the car turns more sharply. Release the button to recharge. Drifting helps recharge it faster.
+By default, hold RB or Shift to use Focus. A full meter lasts about 8.7 seconds. The world runs at 23.5% speed and you get extra steering control. You can enter a drift with Focus active or activate Focus mid-slide. Release the button to recharge. Drifting helps recharge it faster.
+
+At a garage, select **Drift Art** to preview Neon Ink, Sakura petals, Lightning, Embers or Clean. A change costs ¥350 per car. Clean keeps tire marks. Light Glow adds colored light under drift effects and nitrous jets. Live wet reflections show them on rain-soaked roads.
 
 ## Contact on the road and off it
 
@@ -97,13 +106,13 @@ The **Deck**, **Ultra** and **Extreme** presets use **Ultra Soft** shadows. Vehi
 
 In free roam, open **Pause → Weather** and press left or right to choose Clear, Cloudy, Rain, Storm or Fog. The cycle continues from there. Storm brings gusts, heavier rain, lightning and delayed thunder. When the rain clears, the road stays wet for a while. Slow down in fog and use the minimap to anticipate bends.
 
-Head east from Sakura Quay to watch the ferry and sailboats. You can drive into the harbour, river or sea. After the splash, the game returns you to a clear spot about ten metres inland, facing away from the water. A bridge stays drivable all the way across. If you go over the side, you return to the nearest safe bank.
+Head east from Sakura Quay to watch the ferry and sailboats. You can drive into the harbour, river or sea. After the splash, the game returns you to a clear spot about ten metres inland, facing away from the water. A bridge stays drivable all the way across. If you go over the side, you return to the same bridge facing along the road. Traffic is checked again after the splash. On the eastern shore, follow the Aobane Docks marker west across the cargo yard to the Kaze Maru container ship under the cranes.
 
 Recovery costs no money. Your current shift or race continues, including the timer. Saving during the fall records a dry position in free roam.
 
 ## Using the island map
 
-Press **View** on a controller or **M** on the keyboard. All 39 locations share one map. Pink chevrons mark the eight race starts, mint G symbols mark the seven tuning garages, blue and violet P symbols mark four public car parks, gold flowers mark the twelve landmarks, and orange ramps mark eight stunts. A small tick marks a win, collected stamp or broken poster.
+Press **View** on a controller or **M** on the keyboard. All 40 locations share one map. Pink chevrons mark the nine race starts, mint G symbols mark the seven tuning garages, blue and violet P symbols mark four public car parks, gold flowers mark the twelve landmarks, and orange ramps mark eight stunts. A small tick marks a win, collected stamp or broken poster.
 
 Move the cursor over a symbol to preview the road route and distance. Select it with A, Enter or a left click. Pick the same symbol again to clear the route. Selecting empty space creates a waypoint on the nearest road. Use the right stick to look around once you resume driving. During a race or job you can open the same map to inspect the route. Your objective stays active and A or Enter resumes the drive.
 
@@ -123,13 +132,15 @@ The thin tan lines on the map are six gravel trails. Follow the green TRAIL sign
 
 ## Traffic and street duels
 
-City lights cycle through green, amber and red. Both directions stop briefly before the cross street opens. Nearby traffic slows for queues and for a stopped car ahead. Race opponents compete through the junctions.
+City lights cycle through green, amber and red. Both directions stop briefly before the cross street opens. Nearby traffic slows for queues and for a stopped car ahead. Buses slow earlier for turns. Drivers check the outgoing lane before entering a junction and take turns at conflicting crossings. If two cars get stuck against one another, they try to back clear. After a prolonged deadlock the blocked driver can rejoin in a gap further back on the same road. Race opponents compete through the junctions.
 
 Drive a non-work car in free roam without a GPS route. When you're moving with traffic, a nearby driver may flash a **Race Me?** invitation. Press **Y or J** to race, **B or N** to decline, or let the invitation expire. Accepting starts a rolling one-on-one race with that same driver. You keep your speed and position. Follow the gates to a randomly chosen finish along the road. Traffic stays on the course. Your rival checks for gaps, attempts passes, brakes behind a queue and can back out of a jam. On Normal and Hard, look for blue exhaust flames when the rival uses nitrous.
 
 The winner earns ¥2,000 on Easy, ¥3,000 on Normal or ¥4,500 on Hard. Second place earns nothing in a duel. Change difficulty in Settings → Driving & Audio or on a race entry screen. Pause and choose Abandon Event to leave early.
 
 ## Racing
+
+For the longest race, choose **Island Loop** on the east road north of Aobane. Its single 15.36 km lap covers the northern pass, the outer western road, Kasumi, the southern coast and Aobane. The map highlights the selected course in pink and the drive to its start in mint.
 
 Drive to a pink double-chevron start. Press **D-pad Up** on the controller or **G or Enter** on the keyboard when the Enter Race prompt appears. Choose a difficulty with Left or Right and confirm with A or Enter. Back cancels without starting. For a shortcut, select a race on the island map and press Y or J to open the same entry screen.
 
@@ -172,7 +183,7 @@ The total includes the car if unowned, any finish changes and all new upgrade st
 
 Use **Save Game** in Pause, click the left stick or press F5. The game also saves automatically about every 45 seconds of driving, when you quit, and after purchases, payments, stamps, results and settings changes. **Continue** restores your free-roam position, heading, car, camera, time and weather. It keeps your wallet, builds, job counts, stamps and records. An unfinished race or shift returns you to the last saved free-roam position.
 
-Version 8 imports saves from versions 1 through 7. It writes the new KZ06 format for nitrous upgrades and drift volume. Older builds cannot read the new format. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
+Version 9 imports saves from versions 1 through 8. The new KZ07 profile keeps input preferences, per-car drift graphics and the ninth race record. Older builds cannot read the new format. A .bak file retains the previous readable save. Keep a separate copy of the original if you plan to switch between versions.
 
 On Windows the save is normally in `%APPDATA%\KazeDrive\KazeDrive\driver.bin`. On Linux the default is `~/.local/share/KazeDrive/KazeDrive/driver.bin`, with SDL following XDG_DATA_HOME if set. To transfer progress manually, close the game on both machines, back up any existing saves and copy driver.bin into the target save folder. Screen settings carry over too. Use Native when changing monitors.
 
@@ -193,8 +204,22 @@ For a performance check, set Weather to Storm in Pause and drive past the lit bu
 | Extreme | 150% scale, 2,600 m range, 730 m scenery detail, live wet-road reflections and extra particles |
 | Custom | Adjust any graphics row to copy the active preset into Custom. Switching to a preset and back preserves your custom values. |
 
-Render scale changes the 3D scene from 70% to 175%. The HUD stays at display resolution. Higher scales need more GPU time. Use Display for resolution, field of view, impact shake and the FPS counter. Driving & Audio includes stick response, volume, radio, race difficulty and the control guide.
+Render scale changes the 3D scene from 70% to 175%. The HUD stays at display resolution. Higher scales need more GPU time. Use Display for resolution, field of view, impact shake and the FPS counter. Driving & Audio includes stick response, volume, radio, race difficulty, drift audio, the Spotify browser shortcut and the control guide.
 
-Use `--fast` for a lower-load launch. Add `--extreme` to the benchmark command to measure the highest preset. Pause lets you change time and weather in free roam. D-pad Left or T cycles through Neon FM, Coast FM, Summit FM and Off. The three stations use original synthesized music. To listen to your own music, turn the radio off and play audio in a separate app. The music switch leaves engine and tire volume unchanged.
+Use `--fast` for a lower-load launch. Add `--extreme` to the benchmark command to measure the highest preset. Pause lets you change time and weather in free roam.
 
 Run `./kaze-drive --benchmark --windowed` in a terminal to measure three 1280 × 800 rendering runs. It prints average fps, 99th-percentile frame time and worst frame time. At 60 fps each frame has about 16.67 ms. The benchmark uses scripted camera positions without adaptive reductions and does not change saves. Check sustained gameplay on the actual device as well.
+
+## Radio and Spotify
+
+Press **D-pad Left or T** to change stations. Each station has one 90-second stereo instrumental that loops and resumes where you left off during the session. Select Off to hear just the driving sounds.
+
+| Station | Track | Style |
+|---|---|---|
+| Pass FM | Redline Ascent | Eurobeat |
+| Coast FM | Bayside Drive | City pop |
+| Night FM | After Midnight | Drift phonk |
+
+The three tracks were generated for Kaze Drive with OpenAI Sound, then normalized, faded at the ends and encoded for the game. The MP3 decoder is [minimp3](https://github.com/lieff/minimp3), distributed under CC0.
+
+**Settings → Driving & Audio → Open Spotify** asks your system browser to open the Spotify web player and switches the game radio off when the request succeeds. Sign in, start a playlist and return to the game. Spotify handles your account and playback externally. Kaze Drive never sees your credentials. If Gaming Mode cannot launch the browser, open Spotify separately in Desktop Mode and set Radio to Off. Engine, tire and weather sounds still play.

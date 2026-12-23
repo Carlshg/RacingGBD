@@ -39,11 +39,12 @@ constexpr const char* patterns[]={"SOLID","TWIN STRIPE","SPORT BAND","TWO TONE"}
 constexpr u32 trims[]={0x353c53,0xe7eeff,0xd3984b,0x111222};
 constexpr const char* difficulties[]={"EASY","NORMAL","HARD"};
 constexpr const char* jobNames[]={"TAXI FARE","BUS ROUTE","WASTE COLLECTION"};
-constexpr int raceCount=8;
-enum Part {MODEL,PRIMARY,SECONDARY,LIVERY,WING,TRIM,GLOW,ENGINE,TIRES,BRAKES,NITRO,PARTS};
-constexpr const char* labels[]={"VEHICLE","PRIMARY","SECONDARY","LIVERY","SPOILER","TRIM","UNDERGLOW","ENGINE","TIRES","BRAKES","NITROUS"};
-constexpr int counts[]={carCount,12,12,4,4,4,13,4,4,4,4};
-constexpr int prices[]={0,450,350,600,950,550,850,2200,1650,1450,1800};
+constexpr int raceCount=9;
+constexpr const char* driftNames[]={"NEON INK","SAKURA","LIGHTNING","EMBERS","CLEAN"};
+enum Part {MODEL,PRIMARY,SECONDARY,LIVERY,WING,TRIM,GLOW,ENGINE,TIRES,BRAKES,NITRO,ART,PARTS};
+constexpr const char* labels[]={"VEHICLE","PRIMARY","SECONDARY","LIVERY","SPOILER","TRIM","UNDERGLOW","ENGINE","TIRES","BRAKES","NITROUS","DRIFT ART"};
+constexpr int counts[]={carCount,12,12,4,4,4,13,4,4,4,4,5};
+constexpr int prices[]={0,450,350,600,950,550,850,2200,1650,1450,1800,350};
 struct Build {
     int part[PARTS]{};
     int& operator[](int n){return part[n];}
@@ -69,12 +70,15 @@ string partName(Build b,int i){
     case WING:return wings[v];
     case TRIM:return trimNames[v];
     case LIVERY:return patterns[v];
+    case ART:return driftNames[v];
     case NITRO:return v?fmt("STAGE %d",v):"NONE";
     case GLOW:return v?paintNames[v-1]:"OFF";
     default:return v?fmt("STAGE %d",v):"STOCK";
     }
 }
-constexpr const char* stations[]={"OFF","NEON FM","COAST FM","SUMMIT FM"};
+constexpr const char* stations[]={"OFF","PASS FM","COAST FM","NIGHT FM"};
+constexpr const char* styles[]={"OFF","EUROBEAT","CITY POP","DRIFT PHONK"};
+constexpr const char* tracks[]={"","Redline Ascent","Bayside Drive","After Midnight"};
 struct Resume {
     float x=-3,z=1048,h=0,hour=6.58f,weather=0;
     int camera=0,stamps=0,driftBest=0;
@@ -91,6 +95,7 @@ struct Profile {
     Graphics custom=presets[DECK];
     int savedDeck=1,savedLink=0,fov=2,shake=1,sensitivity=2;
     int tireVolume=6;
+    Bind::Layout controls;
     Graphics graphics()const{return quality==CUSTOM?custom:presets[quality];}
     void adjustGraphics(int row,int step){
         if(!row){quality=cycle(quality+step,CUSTOM+1);return;}
@@ -104,7 +109,7 @@ struct Profile {
         for(int p=1;p<PARTS;p++){
             int old=builds[i][p];
             if(b[p]==old)continue;
-            if(p>=ENGINE){
+            if(p>=ENGINE&&p<=NITRO){
                 for(int n=old+1;n<=b[p];n++)total+=n*prices[p];
             }else total+=prices[p];
         }
@@ -114,12 +119,12 @@ struct Profile {
         int cost=quote(b);
         if(cost>wallet)return false;
         int i=b[MODEL];
-        for(int p=ENGINE;p<PARTS;p++)if(b[p]<builds[i][p])return false;
+        for(int p=ENGINE;p<=NITRO;p++)if(b[p]<builds[i][p])return false;
         wallet-=cost;car=i;owned[i]=1;builds[i]=b;return true;
     }
     void earn(int amount){wallet=std::min(99999999,wallet+amount);}
     bool valid()const{
-        if(tireVolume<0||tireVolume>10||!custom.valid()||savedDeck<1||savedDeck>3||savedLink<0||savedLink>2||
+        if(!controls.valid()||tireVolume<0||tireVolume>10||!custom.valid()||savedDeck<1||savedDeck>3||savedLink<0||savedLink>2||
            fov<0||fov>4||shake<0||shake>1||sensitivity<0||sensitivity>4)return false;
         if(displayWidth<0||displayWidth>32768||displayHeight<0||displayHeight>32768||windowed<0||windowed>1||duelsWon<0)return false;
         if(wallet<0||wallet>99999999||car<0||car>=carCount||!owned[car]||difficulty<0||difficulty>2||
@@ -138,7 +143,7 @@ struct Profile {
         string tmp=path+".tmp",bak=path+".bak";
         auto f=openGameFile(tmp,true);
         if(!f)return false;
-        bool written=fwrite("KZ06",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
+        bool written=fwrite("KZ07",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
         if(fclose(f)!=0||!written){removeGameFile(tmp);return false;}
         // Preserve the last readable profile before replacing the main file.
         Profile old;
@@ -149,18 +154,21 @@ struct Profile {
         if(auto f=openGameFile(path)){
             Profile next;char id[4]{};
             bool ok=fread(id,4,1,f);
-            if(ok&&!memcmp(id,"KZ06",4))ok=fread(&next,sizeof(next),1,f);
+            if(ok&&!memcmp(id,"KZ07",4))ok=fread(&next,sizeof(next),1,f);
             else{
-                // Read the old 10-part builds separately. Every vehicle gains
-                // an empty nitrous slot without shifting times or settings.
+                // Pre-09 profiles have eight race slots and no drift art.
+                // KZ06 added nitrous and the tire slider after the old fields.
+                bool nitro=!memcmp(id,"KZ06",4);
                 size_t end=!memcmp(id,"KZ01",4)?offsetof(Profile,resume):
                            !memcmp(id,"KZ02",4)?offsetof(Profile,posters):
                            !memcmp(id,"KZ03",4)?offsetof(Profile,custom):
-                           (!memcmp(id,"KZ04",4)||!memcmp(id,"KZ05",4))?offsetof(Profile,tireVolume):0;
+                           (!memcmp(id,"KZ04",4)||!memcmp(id,"KZ05",4))?offsetof(Profile,tireVolume):
+                           nitro?offsetof(Profile,controls):0;
                 ok=ok&&end&&fread(&next,offsetof(Profile,builds),1,f);
-                for(auto& build:next.builds)ok=ok&&fread(build.part,10*sizeof(int),1,f);
-                ok=ok&&fread(reinterpret_cast<unsigned char*>(&next)+offsetof(Profile,records),
-                             end- offsetof(Profile,records),1,f);
+                for(auto& build:next.builds)ok=ok&&fread(build.part,(nitro?11:10)*sizeof(int),1,f);
+                ok=ok&&fread(next.records,sizeof(float),8,f)==8&&fread(next.won,sizeof(int),8,f)==8;
+                ok=ok&&fread(reinterpret_cast<unsigned char*>(&next)+offsetof(Profile,jobs),
+                             end- offsetof(Profile,jobs),1,f);
             }
             // Version 4 used the slot now occupied by Extreme for Custom.
             if(!memcmp(id,"KZ04",4)&&next.quality==4)next.quality=CUSTOM;
@@ -171,6 +179,7 @@ struct Profile {
         return false;
     }
 };
-static_assert(offsetof(Profile,builds)==88&&sizeof(Build)==44,"KZ06 vehicle layout");
-static_assert(offsetof(Profile,resume)==824&&offsetof(Profile,posters)==856&&
-              offsetof(Profile,custom)==876&&offsetof(Profile,tireVolume)==928&&sizeof(Profile)==932,"KZ06 profile layout");
+static_assert(offsetof(Profile,builds)==88&&sizeof(Build)==48,"KZ07 vehicle layout");
+static_assert(offsetof(Profile,resume)==892&&offsetof(Profile,posters)==924&&
+              offsetof(Profile,custom)==944&&offsetof(Profile,tireVolume)==996&&
+              offsetof(Profile,controls)==1000&&sizeof(Profile)==1176,"KZ07 profile layout");

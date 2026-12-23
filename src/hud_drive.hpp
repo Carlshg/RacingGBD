@@ -20,20 +20,14 @@ void speed(Game& g){
     text(x+204,y+44,car.gear<0?"R":fmt("%d",car.gear),25,ink,1,.5f);
     text(x+205,y+87,"KM/H",12,mist,0,.5f,1);
     box(x+14,y+113,218,1,paper,.24f);
-    text(x+15,y+131,"FOCUS",12,g.focus?amber:paper,0,0,.7f);
-    box(x+85,y+133,145,9,mist,.23f);
-    box(x+85,y+133,145*g.charge,9,g.locked?sun:amber);
-    for(int i=1;i<5;i++)box(x+85+29*i,y+133,2,9,navy);
-    if(kit){
-        V cyan=car.boosting?paper:rgb(0x54ecff);
-        box(x+15,y+157,35,20,cyan);
-        text(x+32,y+162,pad?"A":"CTRL",10,ink,0,.5f);
-        text(x+57,y+161,"N2O",11,cyan);
-        box(x+85,y+162,145,10,mist,.23f);
-        box(x+85,y+162,145*car.tank,10,cyan);
-        for(int i=1;i<=car.build[NITRO];i++)
-            box(x+85+145.f*i/(car.build[NITRO]+1),y+162,2,10,navy);
-    }
+    auto gauge=[&](float offset,const char* label,float level,V color,bool active){
+        text(x+15,y+offset,label,12,active?color:paper,0,0,.7f);
+        box(x+101,y+offset+2,130,9,mist,.23f);
+        box(x+101,y+offset+2,130*level,9,color);
+        for(int i=1;i<5;i++)box(x+101+26*i,y+offset+2,2,9,navy);
+    };
+    gauge(131,"FOCUS",g.charge,g.locked?sun:amber,g.focus);
+    if(kit)gauge(161,"NITROUS",car.tank,rgb(0x439dff),car.boosting);
 }
 void location(Game& g){
     drivePanel(32,32,279,94);
@@ -113,15 +107,15 @@ void eventStatus(Game& g){
 }
 void driveActions(Game& g){
     if(g.activity==ROAM){
-        if(g.nearbyRace()>=0)action({523,719,234,49},pad?"D-UP":"G","ENTER RACE",true);
-        else if(g.nearbyShop()>=0&&g.car.speed()>=4)action({523,719,234,49},pad?"D-UP":"G","ENTER GARAGE",true);
+        if(g.nearbyRace()>=0)action({523,719,234,49},g.hint(Bind::Interact),"ENTER RACE",true);
+        else if(g.nearbyShop()>=0&&g.car.speed()>=4)action({523,719,234,49},g.hint(Bind::Interact),"ENTER GARAGE",true);
         else if(g.car.speed()<4){
             bool work=g.user.car>=TAXI;
-            float x=work?310:376;
+            float x=work?230:312;
             for(int i=0;i<(work?5:4);i++){
-                const char* keys[]={pad?"D-UP":"G",pad?"VIEW":"M",pad?"RB":"SHIFT",pad?"R3":"C",pad?"Y":"J"};
+                const int keys[]={Bind::Interact,Bind::Map,Bind::Focus,Bind::Camera,Bind::Work};
                 const char* names[]={"GARAGE","MAP","FOCUS","CAMERA","WORK"};
-                action({x+133*i,725,131,43},keys[i],names[i],i==0);
+                action({x+164*i,725,161,43},g.hint(keys[i]),names[i],i==0);
             }
         }
     }

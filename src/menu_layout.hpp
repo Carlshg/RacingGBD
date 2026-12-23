@@ -20,9 +20,9 @@ inline Item item(const Game& g,int row){
 }
 inline Rect title(int row){return {52,266.f+61*row,372,56};}
 inline Rect pause(int row){return {52,155.f+59*row,399,54};}
-inline Rect tab(int i){return {53+245.f*i,114,239,53};}
+inline Rect tab(int i){return {53+184.f*i,114,178,53};}
 inline Rect setting(int row){return {53,190.f+53*row,729,50};}
-inline Rect part(int row){return {38,131.f+43*row,393,40};}
+inline Rect part(int row){return {38,130.f+40*row,393,37};}
 inline Rect display(int row){return {325,291.f+65*row,630,56};}
 inline Rect difficulty(int i){return {244+266.f*i,325,258,54};}
 constexpr Rect accept{45,738,230,48},back{1020,738,215,48};

@@ -210,11 +210,9 @@ struct Car {
             return;
         }
         float speedF=dot(v,fwd(h-rearAngle)),absF=fabsf(speedF);
-        float off=smooth(.2f,3.8f,map.surface(p).edge);
-        if(driver&&off>0&&(garageFloor(p)||stuntLane(p)))off=0;
-        bool gravel=driver&&off>.1f&&map.trailGap(p)<4.7f;
-        if(gravel)off*=.72f;
-        float traction=mix(1.f,spec.offroad,off)*(1-.13f*rain);
+        auto ground=map.footing(p);
+        float terrain=ground.loose*mix(1.f,.49f,ground.gravel);
+        float traction=mix(1.f,.38f+.62f*spec.offroad,terrain)*(1-.13f*rain);
         float grip=traction*handling(build);
         float input=clamp(in.steer,-1,1);
         float response=(input*steer<=0||fabsf(input)<fabsf(steer))?30:17;
@@ -225,14 +223,14 @@ struct Car {
             breakaway=.29f;
         brakeHeld=in.brake>.52f;lastHand=in.hand;
         breakaway-=dt;
-        if(driver&&speedF>8.5f&&fabsf(input)>.21f&&(breakaway>0||in.hand)&&!focus){
+        if(driver&&speedF>8.5f&&fabsf(input)>.21f&&(breakaway>0||in.hand)){
             if(!driftSide||input*driftSide<-.48f){
                 driftSide=copysignf(1,input);driftTime=0;
             }
             breakaway=0;
         }
         driftTime+=dt;
-        if(speedF<6||focus||impact>.68f||
+        if(speedF<6||impact>.68f||
             (driftTime>.32f&&!in.hand&&(in.throttle<.13f||steer*driftSide<.06f)))
             driftSide=0;
         float oldAngle=rearAngle;
@@ -241,8 +239,11 @@ struct Car {
         if(fabsf(rearAngle)<.001f)rearAngle=0;
         float drift=clamp(fabsf(rearAngle)*1.8f);
         float wheelbase=spec.length*(build[MODEL]==BUS?.57f:.62f);
-        float turn=std::min(absF*tanf(.585f)/wheelbase,2.50f/(1+.022f*absF));
-        float boost=focus?2.66f:1;
+        // Long-wheelbase traffic needs full low-speed steering lock to
+        // follow an urban turn without swinging into the opposing lane.
+        float lock=!driver&&wheelbase>4.5f?mix(.84f,.585f,smooth(7,14,absF)):.585f;
+        float turn=std::min(absF*tanf(lock)/wheelbase,2.50f/(1+.022f*absF));
+        float boost=focus?mix(2.66f,1.52f,drift):1;
         float target=steer*copysignf(turn,speedF)*grip*boost*(1+.31f*drift);
         yawRate=damp(yawRate,target,focus?40:19,focus?realDt:dt);
         float turnStep=yawRate*dt;
@@ -270,11 +271,10 @@ struct Car {
         if(absF>1||drive!=0)accel-=slope*8.5f;
         speedF+=accel*dt;
         float drag=.28f+.14f*power*sq(absF/top);
-        // Rolling resistance builds progressively on grass, without an
-        // instantaneous speed clamp when two wheels cross the verge.
-        float dirtLimit=((gravel?113:100)+65*(spec.offroad-.62f))/3.6f;
-        float resistance=std::max(.1f,power*(1-.94f*sq(dirtLimit/top))-.28f);
-        drag+=off*std::min(resistance*sq(absF/dirtLimit),power+12.f);
+        // Soft ground adds load relative to the vehicle's gearing. Loose
+        // tracks roll easier, and all-terrain vehicles lose less momentum.
+        float rolling=.13f+.93f*(1.f-spec.offroad);
+        drag+=ground.loose*mix(1.f,.31f,ground.gravel)*rolling*power*sq(absF/top);
         if(!drive)drag+=1.35f;
         drag+=sq(steer)*smooth(8,45,absF)*(6+drift*4)+drift*2.7f;
         if(in.hand)drag+=driftSide?5.4f:14.f;
@@ -397,12 +397,14 @@ struct Bot {
     float arrived=1e8f;
     float stun=0,stuck=0,reverse=0,coast=0,avoid=0,cap=100;
     bool retired=false;
+    float waiting=0,blockedTime=0,jam=0;
+    bool reverseClear=true,conflict=false;
     void grid(const Path& path,float d,float speed){
         along=d;
         V f=path.dir(d,5);
         car.place(path.atDistance(d)+cross(f,up)*lane,yaw(f));
         car.v=f*speed;
-        stuck=reverse=stun=avoid=0;
+        stuck=reverse=stun=avoid=waiting=blockedTime=jam=0;cap=100;
     }
     void struck(float strength){
         if(strength>1)stun=std::max(stun,clamp(strength*.025f,.08f,.81f));
@@ -421,7 +423,67 @@ struct Bot {
             }
         }
         along=distance;
-        if(loop&&along>=path.total-5&&len2(car.p-path.points.back())<sq(10))along=0;
+        if(loop&&along>=path.total-20){
+            V first=path.points[1]-path.points.front();
+            float t=clamp(dot(car.p-path.points.front(),first)/len2(first));
+            if(len2(car.p-path.points.front()-first*t)<best||along==path.total)along=t*len(first);
+        }
+    }
+// Decide who can enter before anyone moves. Drivers occupying the
+    // junction clear it first. Compatible straight-through cars can share it.
+    struct Approach {
+        V node{},front{},exit{};
+        float distance=0,room=0;
+        bool inside=false,eligible=false,turn=false;
+    };
+    Approach crossing;
+    void approach(const Path& path,float time){
+        crossing={};reverseClear=true;conflict=false;auto& c=crossing;
+        V p=car.p;
+        c.node=flat(roundf(p.x/200)*200,roundf(p.z/200)*200);
+        V gap=c.node-p;
+        if(len2(gap)>sq(68))return;
+        c.front=fwd(car.h);c.distance=dot(gap,c.front);
+        c.room=c.distance-16-car.model().length*.5f;
+        c.inside=fabsf(gap.x)<15.f&&fabsf(gap.z)<15.f;
+        if(c.distance<0||fabsf(dot(gap,right(car.h)))>9.6f)return;
+        c.exit=path.dir(modulo(along+c.distance+24,path.total),3);
+        c.turn=dot(c.exit,c.front)<.88f;
+        if(c.room<-.65f){c.inside=true;return;}
+        if(intersection(c.node)){
+            Light state=signal(c.node,fabsf(c.front.z)>.7f,time);
+            if(state==STOP||(state==AMBER&&c.room>=sq(car.speed())/17))return;
+        }
+        c.eligible=true;
+    }
+    void yieldTo(const Bot& other,bool losesTie){
+        const auto& a=crossing;
+        if(!a.eligible)return;
+        const auto& b=other.crossing;
+        bool wait=false;
+        if(len2(a.node-b.node)<1){
+            float alignment=dot(a.front,b.front);
+            bool conflict=alignment<.9f&&(alignment>-.9f||a.turn||b.turn);
+            if(conflict){
+                // Waiting at the line beats a fresh arrival, regardless
+                // of a few centimetres of difference between bumpers.
+                float ours=a.room-std::min(waiting,20.f)*2;
+                float theirs=b.room-std::min(other.waiting,20.f)*2;
+                bool first=theirs<ours||(theirs==ours&&losesTie);
+                wait=b.inside||(b.eligible&&first);
+            }
+        }
+        // Keep the crossing open when the outgoing lane has no room.
+        V gap=other.car.p-a.node;
+        float exitDistance=dot(gap,a.exit);
+        if(exitDistance>8&&exitDistance<21+car.model().length+other.car.model().length*.5f&&
+           fabsf(dot(gap,cross(a.exit,up))-lane)<2.6f&&other.car.speed()<2.5f&&
+           dot(fwd(other.car.h),a.exit)>.7f)wait=true;
+        if(wait)stopAt(a.room);
+    }
+    void stopAt(float room){
+        float free=std::max(0.f,room-.9f);
+        cap=std::min(cap,std::min(free*1.6f,sqrtf(free*11)));
     }
     void obeyLights(float time){
         V p=flat(roundf(car.p.x/200)*200,roundf(car.p.z/200)*200);
@@ -433,11 +495,9 @@ struct Bot {
         if(room<-.65f)return; // already inside the crossing
         Light state=signal(p,fabsf(f.z)>.7f,time);
         if(state==GO||(state==AMBER&&room<sq(car.speed())/17))return;
-        // Approach at a comfortable deceleration and stop behind the stripe.
-        float free=std::max(0.f,room-.9f);
-        cap=std::min(cap,std::min(free*1.6f,sqrtf(free*11)));
+        stopAt(room);
     }
-    void watch(const Car& other,bool racing){
+    void watch(const Car& other,bool racing,const Path* route=nullptr){
         V gap=other.p-car.p;
         if(len2(gap)>sq(racing?41:64))return;
         V front=fwd(car.h);
@@ -445,7 +505,25 @@ struct Bot {
         float alignment=fabsf(dot(front,fwd(other.h)));
         float sideways=fabsf(dot(front,right(other.h)));
         float breadth=other.model().width*alignment+other.model().length*sideways;
+        if(!racing&&car.speed()<1.25f&&other.speed()<1.25f){
+            // Distinguish a mutual blockage from an ordinary line of cars.
+            float heading=dot(front,fwd(other.h));
+            bool opposite=heading<-.38f&&ahead>0&&ahead<(car.model().length+other.model().length)*.5f+4.4f;
+            bool abreast=heading>.8f&&fabsf(ahead)<2.1f;
+            if((opposite||abreast)&&fabsf(lateral)<(breadth+car.model().width)*.5f+.53f)conflict=true;
+        }
+        if(!racing&&ahead<0&&ahead>-6-(car.model().length+other.model().length)*.5f&&
+           fabsf(lateral)<(breadth+car.model().width)*.5f+.58f)reverseClear=false;
         if(ahead<=0||fabsf(lateral)>(racing?2.35f:(breadth+car.model().width)*.5f+.36f))return;
+        // The nose still points across the opposite lane as a turn
+        // unwinds. Test that car against the path out of the junction.
+        if(route&&ahead>4&&dot(front,fwd(other.h))<-.42f){
+            float d=modulo(along+ahead,route->total);
+            V side=cross(route->dir(d,3),up);
+            float offset=dot(other.p-route->atDistance(d),side)-lane;
+            float swept=.5f*(car.model().width+other.model().width)+.56f;
+            if(fabsf(offset)>swept&&fabsf(lateral)>.65f)return;
+        }
         float space=ahead-(other.model().length*alignment+other.model().width*sideways+car.model().length)*.5f;
         float lead=std::max(0.f,dot(other.v,front));
         if(racing){
@@ -466,6 +544,8 @@ struct Bot {
         if(race&&along>=path.total)return;
         locate(path,!race);
         float speed=car.speed(),look=5.1f+speed*.31f;
+        float longBody=smooth(5.5f,10.f,car.model().length);
+        if(!race)look=7.6f+speed*.19f+longBody*5.4f;
         if(race&&along>path.total-14&&len2(car.p-path.points.back())<=sq(13.5f)){
             along=path.total;return;
         }
@@ -484,8 +564,10 @@ struct Bot {
             float angle=1-dot(norm(a),norm(b));
             if(angle<.012f)continue;
             float limit=angle>.44f?corner:angle>.1f?corner+9:corner+23;
-            float decel=duel?braking(car.build)*1.57f:21;
-            goal=std::min(goal,sqrtf(sq(limit)+decel*std::max(0.f,distance-5)));
+            float decel=duel?braking(car.build)*1.57f:race?21:10;
+            if(!race&&angle>.44f)limit-=longBody*1.7f;
+            float approach=race?5:look+3;
+            goal=std::min(goal,sqrtf(sq(limit)+decel*std::max(0.f,distance-approach)));
         }
         float laneTarget=duel?duel->lane:clamp(lane+avoid,-4.75f,4.75f);
         avoid*=expf(-dt*2);
@@ -505,6 +587,16 @@ struct Bot {
         Input input{std::max(0.f,pedal),std::max(0.f,-pedal),clamp(angle*2.35f,-1,1)};
         if(duel)input.nitro=duel->push&&goal>speed+3&&fabsf(angle)<.14f;
         if(goal<.25f&&speed<.6f)input={0,0,0,true};
+        if(!race){
+            // A legal queue is never a reason to reverse. A vehicle
+            // wedged mid-turn can make a short three-point correction.
+            waiting=crossing.room<5&&crossing.room>=-.65f&&speed<2?waiting+dt:0;
+            bool wedged=(crossing.inside&&fabsf(angle)>.49f)||conflict;
+            blockedTime=wedged&&speed<.85f?blockedTime+dt:0;
+            jam=conflict?jam+dt:std::max(0.f,jam-2*dt);
+            if(blockedTime>1.8f&&reverseClear){reverse=.77f;blockedTime=0;}
+            if(!reverseClear)reverse=0;
+        }
         if(stun>0){
             stun-=dt;input={};
         }else if(reverse>0&&(!duel||duel->rearClear)){
@@ -517,7 +609,7 @@ struct Bot {
             bool blocked=duel&&speed<1.2f&&duel->limit<2.f;
             bool pinned=duel&&speed<3&&fabsf(angle)>.94f;
             stuck=(blocked||pinned||(speed<(duel?2.8f:1.5f)&&goal>2))?stuck+dt:0;
-            if(stuck>(blocked?1.18f:duel?.64f:1.3f)&&(!duel||duel->rearClear)){
+            if(stuck>(blocked?1.18f:duel?.64f:1.3f)&&(race||reverseClear)&&(!duel||duel->rearClear)){
                 reverse=duel?.85f:1.05f;stuck=0;
             }
         }
@@ -597,7 +689,7 @@ inline const Stamp stamps[]={
     {"TORII TRAIL",flat(-3,-948),"Red gates on the shrine approach"},
     {"MOMIJI DOME",flat(-880,-1790),"A summit observatory above the pass"},
     {"EAST WIND",flat(1310,-1220),"The turbine ridge above Aoi Fields"},
-    {"AOBANE DOCKS",flat(1204,720),"Gantry cranes and stacked containers"},
+    {"AOBANE DOCKS",flat(997,699),"Container ship and twin harbour cranes"},
     {"SOUTH LIGHT",flat(140,1840),"A lighthouse on the southern headland"},
     {"KASUMI MARKET",flat(-1200,1100),"Food stalls below the castle keep"},
     {"OLD FERRY",flat(-1400,415),"The old car ferry on the Asahi River"},
@@ -723,6 +815,8 @@ struct Game {
         weather=phase[cycle(weatherType()+step,5)];updateWeather();
     }
     float charge=1,used=0,drift=0,driftLife=0,toastLife=0,lookH=0,orbit=0,lookUp=0;
+    bool focusLatch=false,boostLatch=false;
+    string hint(int action)const{return user.controls.name(action,gamepad);}
     bool focus=false,locked=false,quit=false,gamepad=false;
     string toast;
     Build preview;
@@ -754,7 +848,7 @@ struct Game {
         finish.age=-1;back=mode;event=id;mode=EVENT;
     }
     void settings(){
-        optionsBack=mode;options={};mode=SETTINGS;
+        optionsBack=mode;options={};options.device=gamepad;mode=SETTINGS;
     }
     bool visiting()const{return tracked>=workshopCount;}
     bool visited(int id)const{
@@ -869,7 +963,7 @@ struct Game {
     void message(string s,float duration=2.3f){toast=s;toastLife=duration;}
     void teleport(V pos,float h,int floor=1,int connector=0){
         if(encounter.invite>=0)encounter.dismiss();
-        dip={};
+        dip={};focusLatch=boostLatch=false;
         float fuel=car.tank,delay=car.refillDelay;
         finish.age=-1;runout=0;car.place(pos,h,floor,connector);
         car.tank=fuel;car.refillDelay=delay;lookH=h;orbit=lookUp=0;trafficClock=0;
@@ -877,23 +971,49 @@ struct Game {
         for(auto& trail:streaks)trail.age=0;
     }
     Rescue recoveryPoint()const{
-        return shoreExit(map,dip.entry,car.model().length,car.model().width,[&](V p){
+        auto clear=[&](V p){
             if(activity!=RACING)return true;
             if(dueling())return len2(p-traffic[encounter.rival].car.p)>sq(14);
             for(auto& bot:bots)if(!bot.retired&&len2(bot.car.p-p)<sq(12))return false;
             return true;
-        });
+        };
+        if(dip.bridge){
+            // Search along this span, using the left lane in the direction
+            // of travel. Check both lanes again just before the car respawns.
+            V dir=dip.travel,side=cross(dir,up);
+            Rescue fallback{dip.span-side*3.3f,dir};
+            for(float shift=0;shift<=180;shift+=4){
+                for(float sign:{-1.f,1.f})for(float lane:{-3.3f,3.3f}){
+                    V p=dip.span+dir*(shift*sign)+side*lane;
+                    if(!water(p)||map.surface(p).edge>-2.f||!clear(p))continue;
+                    bool busy=false;
+                    if(activity!=RACING||dueling())for(auto& b:traffic)
+                        if(len2(p-b.car.p)<sq(13)){busy=true;break;}
+                    if(!busy)return {p,dir};
+                }
+            }
+            return fallback;
+        }
+        return shoreExit(map,dip.entry,car.model().length,car.model().width,clear);
     }
-    void enterWater(){
-        dip={};dip.active=true;dip.entry=car.p;dip.safe=recoveryPoint();
-        auto road=map.surface(car.p);
-        dip.out=water(road.center)&&road.edge<3?norm(car.p-road.center):-dip.safe.dir;
+    void enterWater(V previous){
+        dip={};dip.active=true;dip.entry=car.p;
+        auto road=map.surface(previous);
+        // Remember the departure point before momentum carries us away.
+        // A riverbank beside a bridge is still a normal shoreline exit.
+        dip.bridge=water(previous)&&water(road.center)&&road.edge<=1;
+        dip.span=road.center;
+        float heading=dot(car.v,road.dir);
+        if(fabsf(heading)<.5f)heading=dot(fwd(car.h),road.dir);
+        dip.travel=heading<-.001f?-road.dir:road.dir;
+        dip.safe=recoveryPoint();
+        dip.out=dip.bridge?norm(car.p-map.surface(car.p).center):-dip.safe.dir;
         car.overWater=true;car.jet=0;car.boosting=false;car.ramp=-1;car.flight=car.grade=0;
         // A slow roll off a lip must still clear the wall as the nose drops.
         float outward=dot(car.v,dip.out);
         car.v+=dip.out*std::max(0.f,car.model().length*1.55f-outward);
         car.slip=car.rearAngle=car.yawRate=0;
-        driftLife=0;focus=false;toastLife=0;
+        driftLife=0;focus=focusLatch=boostLatch=false;toastLife=0;
         if(encounter.invite>=0)encounter.dismiss();
     }
     void fall(float dt){
@@ -924,7 +1044,7 @@ struct Game {
                 dip.fade=.31f;
                 if(activity==WORKING)jobRoute();
                 if(tracked>=0)navigate(tracked);
-                message("BACK ON SHORE",1.35f);
+                message(water(exit.p)?"BACK ON THE BRIDGE":"BACK ON SHORE",1.35f);
                 return;
             }
         }
@@ -984,7 +1104,7 @@ struct Game {
             tracked=-1;return;
         }
         if(!work&&!visiting()&&nearbyShop()==tracked&&len2(workshops[tracked].apron()-car.p)<sq(24)){
-            message(gamepad?"D-PAD UP TO ENTER GARAGE":"PRESS G TO ENTER GARAGE");
+            message("PRESS "+hint(Bind::Interact)+" TO ENTER GARAGE");
             tracked=-1;return;
         }
         float nearest=1e9f;
@@ -1163,6 +1283,25 @@ struct Game {
             b.grid(path,modulo(b.along+radius+35,path.total),b.cruise);
         }
     }
+    // Last resort for an actual nose-to-nose or side-by-side lock.
+    // Rejoin the same lane in a clear gap, outside the player's immediate
+    // vicinity. A red light or a stopped lead vehicle never triggers this.
+    bool rejoin(Bot& b){
+        const auto& path=map.loops[b.road];
+        for(int i=1;i<=16;i++){
+            float d=modulo(b.along-10*i,path.total);
+            V dir=path.dir(d,5);
+            V p=path.atDistance(d)+cross(dir,up)*b.lane;
+            if(len2(p-car.p)<sq(32)||map.surface(p).edge>-2.5f||
+               dot(path.dir(modulo(d+14,path.total)),dir)<.96f)continue;
+            bool free=true;
+            for(auto& other:traffic)if(len2(p-other.car.p)<sq(16)){free=false;break;}
+            if(!free)continue;
+            b.grid(path,d,4);
+            return true;
+        }
+        return false;
+    }
     void updateTraffic(float dt){
         trafficClock-=dt;
         if(trafficClock<=0){
@@ -1175,10 +1314,29 @@ struct Game {
                 bool nearby=len2(b.car.p-car.p)<=sq(350)||
                     (dueling()&&len2(b.car.p-traffic[encounter.rival].car.p)<sq(180));
                 if(!nearby){
-                    b.grid(path,modulo(b.along+b.cruise*.25f,path.total),b.cruise);
+                    float next=modulo(b.along+b.cruise*.25f,path.total);
+                    V entry=path.atDistance(next);
+                    // Do not feed a stopped queue at full cruising speed
+                    // from the coarse simulation outside the local area.
+                    if(len2(entry-car.p)<sq(394)){
+                        V dir=path.dir(next,5);
+                        float speed=b.cruise;
+                        for(auto& lead:traffic)if(&lead!=&b&&len2(lead.car.p-b.car.p)<sq(38)){
+                            V gap=lead.car.p-b.car.p;
+                            if(dot(dir,gap)<=0||fabsf(dot(gap,cross(dir,up)))>3)continue;
+                            float space=dot(dir,gap)-.5f*(lead.car.model().length+b.car.model().length)-5;
+                            speed=std::min(speed,std::max(0.f,space*.8f));
+                        }
+                        next=modulo(b.along+speed*.25f,path.total);
+                        b.grid(path,next,speed);
+                    }else b.grid(path,next,b.cruise);
                 }
                 if(nearby)localCars.push_back(i);
             }
+        }
+        for(int i:localCars){
+            auto& b=traffic[i];
+            if(i!=encounter.rival)b.approach(map.loops[b.road],worldTime);
         }
         for(int i:localCars){
             auto& b=traffic[i];
@@ -1193,7 +1351,11 @@ struct Game {
             }
             b.obeyLights(worldTime);
             b.watch(car,false);
-            for(int j:localCars)if(i!=j)b.watch(traffic[j].car,false);
+            for(int j:localCars)if(i!=j){
+                if(j!=encounter.rival)b.yieldTo(traffic[j],i>j);
+                b.watch(traffic[j].car,false,&map.loops[b.road]);
+            }
+            if(b.jam>6.5f&&b.conflict&&rejoin(b))continue;
             b.drive(map,map.loops[b.road],dt,rain,-1);
         }
         for(int i:localCars){
@@ -1347,7 +1509,7 @@ struct Game {
         saveNotice-=dt;
         if(mode==TITLE)titleTime+=dt;
         if(mode==DISPLAY)display.tick(dt);
-        if(mode!=DRIVE)return;
+        if(mode!=DRIVE){focusLatch=boostLatch=false;return;}
         if(finish.visible())finish.age+=dt;
         nextSave-=dt;if(nextSave<=0)save();
         toastLife-=dt;
@@ -1355,7 +1517,7 @@ struct Game {
             countdown-=dt;if(countdown<=0)message("GO!",.9f);return;
         }
         focus=!dip.active&&in.focus&&charge>0&&!locked;
-        if(focus){charge=std::max(0.f,charge-dt*.115f);used=.72f;if(!charge)locked=true;}
+        if(focus){charge=std::max(0.f,charge-dt*.115f);used=.72f;if(!charge){locked=true;focusLatch=false;}}
         else{
             if(!in.focus)locked=false;
             used-=dt;
@@ -1374,7 +1536,8 @@ struct Game {
         V previous=car.p;
         if(!dip.active){
             car.drive(map,in,step,dt,rain,focus);
-            if(openWater(map,car.p))enterWater();
+            if(!car.tank)boostLatch=false;
+            if(openWater(map,car.p))enterWater(previous);
         }
         if(dip.active){
             // World time, rivals and fares keep running. A fall cannot

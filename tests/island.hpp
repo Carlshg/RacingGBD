@@ -81,7 +81,8 @@ void islandChecks(const Map* scenery=nullptr){
             g.savePath="build/check-water.bin";
             assert(g.save());
             Profile file;assert(file.load(g.savePath));
-            assert(!water(flat(file.resume.x,file.resume.z)));
+            V saved=flat(file.resume.x,file.resume.z);
+            assert(!openWater(g.map,saved)&&water(saved)==g.dip.bridge);
             remove(g.savePath.c_str());remove((g.savePath+".bak").c_str());g.savePath.clear();
         }
         bool splashed=false;
@@ -89,8 +90,11 @@ void islandChecks(const Map* scenery=nullptr){
             g.tick(1.f/120,{});
             if(g.dip.age>=0){splashed=true;assert(g.car.base().y<seaLevel+.01f);}
         }
-        assert(splashed&&!g.dip.active&&!g.car.overWater&&!water(g.car.p)&&!g.car.speed());
-        assert(clearExit(g.map,g.car.p,fwd(g.car.h),g.car.model().length,g.car.model().width));
+        assert(splashed&&!g.dip.active&&!g.car.overWater&&!openWater(g.map,g.car.p)&&!g.car.speed());
+        if(water(edge)){
+            assert(water(g.car.p)&&len(g.car.p-edge)<18);
+            assert(g.map.surface(g.car.p).edge<-2&&fabsf(fwd(g.car.h).z)>.99f);
+        }else assert(clearExit(g.map,g.car.p,fwd(g.car.h),g.car.model().length,g.car.model().width));
         assert(len(g.car.p-edge)<52||water(edge));
     };
     driveOff(flat(21,1051),flat(1,0),!scenery);
@@ -100,20 +104,27 @@ void islandChecks(const Map* scenery=nullptr){
     driveOff(flat(348,1230),flat(0,-1));
     driveOff(flat(1980,1302),flat(1,0));
     driveOff(flat(-84,-1980),flat(0,-1));
-    // The bridge is solid up to its edge. Going over the side still
-    // returns the driver to land rather than into traffic on the span.
+    // The bridge deck is safe, including when saving during a fall.
     g.teleport(flat(-3,505),0);g.car.v=flat(0,-38);
     for(int i=0;i<780;i++){
         g.tick(1.f/120,{.85f});assert(!g.dip.active);
     }
     assert(g.car.p.z<290);
-    driveOff(flat(10.5f,380),flat(1,0));
+    for(float x:{-1810.f,-1400.f,-600.f,0.f,1200.f,1600.f}){
+        auto road=g.map.surface(flat(x,380));
+        for(float sign:{-1.f,1.f}){
+            V side=cross(road.dir,up)*sign;
+            driveOff(road.center+side*(road.distance-road.edge),side,!scenery&&x==0);
+        }
+    }
     g.user.car=BUS;g.car.build=stock(BUS);g.startJob();
     int wallet=g.user.wallet;
+    driveOff(flat(10.5f,380),flat(1,0));
     driveOff(flat(120,290),flat(0,1));
     assert(g.activity==WORKING&&g.job.index==0&&g.user.wallet==wallet&&g.car.build[MODEL]==BUS);
     g.finishActivity();g.car.build=stock(COUPE);g.user.car=COUPE;
     g.startRace();g.countdown=0;
+    driveOff(flat(-10.5f,380),flat(-1,0));
     driveOff(flat(-307,290),flat(0,1));
     assert(g.activity==RACING&&!g.checkpoint&&g.timer>1&&g.user.wallet==wallet);
     puts("PASS: shore clearance, open water, falls, dry-land recovery, bridges, jobs and active races.");

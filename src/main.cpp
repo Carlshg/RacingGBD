@@ -5,6 +5,7 @@
 #include "../tests/lighting.hpp"
 #include "../tests/island.hpp"
 #include "../tests/drive.hpp"
+#include "../tests/island_loop.hpp"
 void capture(const char* path,int w,int h){
     vector<u8> pixels(w*h*3);
     glReadPixels(0,0,w,h,0x1907,0x1401,pixels.data());
@@ -49,7 +50,9 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.titleRow=5;command(g,ACCEPT);draw("settings");
     command(g,DOWN);command(g,RIGHT);draw("custom");
     command(g,NEXT_TAB);draw("video");command(g,ACCEPT);command(g,DOWN);draw("display");command(g,CANCEL);
-    command(g,NEXT_TAB);draw("audio");command(g,CANCEL);g.user.quality=DECK;
+    command(g,NEXT_TAB);g.options.row=1;g.user.music=1;draw("audio");g.user.music=0;
+    command(g,NEXT_TAB);g.options.row=8;g.options.device=1;draw("controls");
+    command(g,ACCEPT);draw("binding");command(g,CANCEL);command(g,CANCEL);g.user.quality=DECK;
     g.titleRow=0;command(g,ACCEPT);draw("sunrise");
     g.timeOfDay=14.75f;draw("start");
     command(g,GARAGE_KEY);draw("garage");
@@ -59,12 +62,14 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.showroom=.83f;
     g.preview=stock(BUS);g.showroom=1.28f;draw("bus");
     g.preview=stock(COUPE);g.showroom=.83f;
-    g.row=NITRO;g.preview[NITRO]=2;draw("tuning");command(g,CANCEL);
+    g.row=NITRO;g.preview[NITRO]=2;draw("tuning");
+    g.row=ART;g.preview[ART]=1;draw("art");command(g,CANCEL);
     command(g,MAP_KEY);command(g,GARAGE_KEY);draw("map");
     g.atlas.point(g.map,stampFirst+1);draw("places");
     g.atlas.point(g.map,1);draw("directory");
     g.atlas.point(g.map,parkFirst+1);command(g,NEXT_TAB);draw("zoom");
-    command(g,PREVIOUS_TAB);g.atlas.point(g.map,raceFirst);draw("routestart");
+    command(g,PREVIOUS_TAB);g.atlas.point(g.map,raceFirst+raceCount-1);draw("islandloop");
+    g.atlas.point(g.map,raceFirst);draw("routestart");
     command(g,ACCEPT);g.teleport(flat(-3,1203),0);g.followDirections(.1f);draw("roadstart");
     command(g,GARAGE_KEY);draw("entry");command(g,ACCEPT);draw("race");
     command(g,MAP_KEY);draw("raceatlas");command(g,CANCEL);
@@ -102,13 +107,22 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.teleport(flat(-4,1010),0);g.car.v=flat(0,-29);g.car.build=stock(COUPE);g.user.car=COUPE;
     for(int i=0;i<46;i++)g.tick(.008f,{.88f,0,.58f,i==0,false});
     draw("drift");
+    g.car.build[ART]=1;g.car.build[NITRO]=2;g.weather=118;g.updateWeather();
+    for(int i=0;i<28;i++)g.tick(1.f/120,{1,0,.61f,false,true,true});
+    assert(g.focus&&g.car.drifting()&&g.car.boosting);
+    draw("sakura");assert(r.mirroredCount>0&&r.liveReflections);
+    g.car.build[ART]=2;g.timeOfDay=20;draw("lightning");
+    g.car.build[ART]=3;draw("embers");
+    g.car.build=stock(COUPE);g.car.jet=0;g.focus=false;g.weather=0;g.updateWeather();
     g.driftLife=0;g.car.rearAngle=0;g.timeOfDay=17.2f;
     g.teleport(flat(-4,717),.20f);g.lookUp=.061f;g.navigate(workshopCount+1);draw("wheel");
     g.tracked=-1;
     g.teleport(flat(-1196,1100),-pi/2);g.lookUp=.181f;g.timeOfDay=17.94f;draw("market");
     g.teleport(flat(800,1404),-pi/2);g.orbit=-.62f;g.timeOfDay=15.3f;draw("homes");
     g.teleport(flat(200,-29),-.92f);g.lookUp=.687f;g.timeOfDay=18.22f;draw("tower");
-    g.teleport(flat(1196,797),-.74f);g.lookUp=.148f;g.timeOfDay=10;draw("docks");
+    g.teleport(flat(969,768),-1.11f);g.lookUp=.18f;g.timeOfDay=10;draw("docks");
+    g.teleport(flat(827,611),-2.63f);g.lookUp=.19f;draw("freighter");
+    g.teleport(flat(849,783),-.59f);g.lookUp=.23f;g.timeOfDay=17.8f;draw("maru");g.timeOfDay=10;
     g.teleport(flat(97,1703),pi-.21f);g.lookUp=.107f;draw("coast");
     g.teleport(g.map.surface(flat(-754,-1735),true).center,-.87f);g.lookUp=.19f;draw("dome");
     command(g,MAP_KEY);g.atlas.point(g.map,stuntFirst);draw("spots");command(g,CANCEL);
@@ -277,7 +291,7 @@ void benchmark(Game& g,Renderer& r,Hud& ui,SDL_Window* window,int frames){
 }
 int main(int argc,char** argv){
     auto flag=[&](const char* arg){for(int i=1;i<argc;i++)if(!strcmp(arg,argv[i]))return true;return false;};
-    if(flag("--test")){upgradeChecks();duelChecks();gradeChecks();lampChecks();bodyworkChecks();islandChecks();checks();return 0;}
+    if(flag("--test")){bindingChecks();islandLoopChecks();trafficChecks();upgradeChecks();duelChecks();gradeChecks();lampChecks();bodyworkChecks();islandChecks();checks();return 0;}
     bool snapshots=flag("--screenshots"),test=flag("--smoke")||snapshots,bench=flag("--benchmark");
     SDL_SetMainReady();
     if(SDL_Init(0x20|0x2000)){fprintf(stderr,"%s\n",SDL_GetError());return 1;}

@@ -8,7 +8,7 @@ void upgradeChecks(){
     Game g;Controls pad;
     auto press=[&](int button){pad.button(g,button,true);pad.button(g,button,false);};
     g.mode=DRIVE;g.teleport(workshops[0].apron(),0);
-    press(2);assert(pad.handDown()&&!pad.boostDown()&&g.mode==DRIVE);
+    press(2);assert(pad.tapHand&&!pad.tapBoost&&g.mode==DRIVE);
     pad.tapHand=false;
     press(11);assert(g.mode==GARAGE);
     g.row=NITRO;
@@ -16,8 +16,8 @@ void upgradeChecks(){
     press(0);assert(g.mode==GARAGE&&g.user.wallet==6500&&!g.car.build[NITRO]);
     press(13);assert(g.user.quote(g.preview)==5400);
     pad.button(g,0,true);
-    assert(g.mode==DRIVE&&g.user.wallet==1100&&g.car.build[NITRO]==2&&!pad.boostDown());
-    pad.button(g,0,false);press(0);assert(pad.boostDown()&&!pad.handDown());
+    assert(g.mode==DRIVE&&g.user.wallet==1100&&g.car.build[NITRO]==2&&!pad.tapBoost);
+    pad.button(g,0,false);press(0);assert(pad.tapBoost&&!pad.tapHand);
     assert(!g.user.builds[BUS][NITRO]&&!g.user.purchase(stock(COUPE)));
     pad.tapBoost=false;
     g.teleport(g.map.races[0].path.points.front(),0);press(11);assert(g.mode==EVENT);
