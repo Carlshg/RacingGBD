@@ -140,7 +140,7 @@ struct Hud {
             text(x+21,182,elapsed(f.time),14);
             text(x+287,180,fmt("+%d YEN",f.payout),16,amber,1,1);
             text(x+18,222,fmt("WINS   %d",g.user.duelsWon),12,mist);
-            keycap(x+179,215,g.hint(Bind::Decline),"HIDE");
+            if(!g.hint(Bind::Decline).empty())keycap(x+179,215,g.hint(Bind::Decline),"HIDE");
             box(x,253,315*(1-age/11),3,amber);
             return;
         }
@@ -229,7 +229,7 @@ struct Hud {
             if(e.invite>=0){
                 box(854,106,389,162,navy,.94f);
                 box(854,106,389,5,sun);
-                text(889,128,"STREET DUEL   /   "+string(other.model().name),13,amber,0,0,.7f);
+                text(889,128,"HARD DUEL   /   "+string(other.model().name),13,amber,0,0,.7f);
                 title(884,155,"RACE ME?",33);
                 action({877,207,158,43},g.hint(Bind::Work),"ACCEPT",true);
                 action({1049,207,169,43},g.hint(Bind::Decline),"DECLINE");

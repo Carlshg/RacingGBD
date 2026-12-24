@@ -33,6 +33,10 @@ struct SDL_DisplayMode {u32 format;int w,h,refresh;void* data;};
 extern "C" {
 void SDL_SetMainReady();
 struct SDL_RWops;
+struct SDL_Surface;
+SDL_Surface* SDL_LoadBMP_RW(SDL_RWops*,int);
+void SDL_SetWindowIcon(SDL_Window*,SDL_Surface*);
+void SDL_FreeSurface(SDL_Surface*);
 SDL_RWops* SDL_RWFromFile(const char*,const char*);
 int64_t SDL_RWsize(SDL_RWops*);
 size_t SDL_RWread(SDL_RWops*,void*,size_t,size_t);

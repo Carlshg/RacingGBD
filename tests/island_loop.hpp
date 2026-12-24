@@ -54,6 +54,39 @@ void bindingChecks(){
     saved.controls.code[1][Bind::Boost]=Bind::PadCount;assert(!saved.valid());
     c.keyboard(g,9);c.keyboard(g,Q);press(11);press(0);
     assert(!prefs.toggleNitro&&!prefs.toggleFocus&&prefs.code[0][Bind::Gas]==W&&prefs.code[1][Bind::Boost]==0);
+    press(1);press(14);assert(g.mode==DRIVE);
+    press(6);press(3);assert(g.mode==SETTINGS&&g.optionsBack==PAUSE);
+    c.keyboard(g,Q);page.device=0;page.select(Options::firstBind+Bind::Gas);
+    c.keyboard(g,42);assert(prefs.code[0][Bind::Gas]==Bind::Unbound);
+    c.keyboard(g,AR);press(2);assert(prefs.code[1][Bind::Gas]==Bind::Unbound);
+    keys[W]=keys[AU]=1;
+    assert(!c.driving(g,keys).throttle&&prefs.valid()&&g.hint(Bind::Gas).empty());
+    keys[W]=keys[AU]=0;
+    assert(Bind::fromButton(15)<0&&Bind::fromButton(20)<0);
+    for(int raw=16;raw<=19;raw++){
+        int id=Bind::Gas+raw-16,code=Bind::fromButton(raw);
+        page.select(Options::firstBind+id);
+        press(0);assert(page.capture);
+        press(code);assert(!page.capture&&prefs.code[1][id]==code&&code>Bind::LookD);
+    }
+    page.select(Options::firstBind+Bind::Hand);
+    e.mouse.x=int(Menu::clearBinding.mid());e.mouse.y=int(Menu::clearBinding.cy());
+    c.mouse(g,e);assert(prefs.code[1][Bind::Hand]==Bind::Unbound&&prefs.valid());
+    press(1);press(1);
+    c.button(g,Bind::fromButton(16),true);assert(c.driving(g,keys).throttle==1);
+    c.button(g,Bind::fromButton(16),false);assert(!c.driving(g,keys).throttle);
+    assert(g.user.save(path)&&saved.load(path)&&saved.controls.code[1][Bind::Gas]==Bind::R4);
+    assert(saved.controls.code[0][Bind::Gas]==Bind::Unbound&&saved.controls.name(Bind::Hand,true)=="UNBOUND");
+    prefs.bind(Bind::Settings,1,14);
+    assert(g.user.save(path)&&saved.load(path)&&saved.controls.code[1][Bind::Settings]==14);
+    // Migrate only the pre-10 shortcut, including for returning players.
+    Profile old;old.controls.code[1][Bind::Settings]=14;
+    old.controls.bind(Bind::Hand,1,0);
+    FILE* f=openGameFile(path,true);assert(f&&fwrite("KZ08",4,1,f)&&fwrite(&old,sizeof(old),1,f));
+    fclose(f);assert(saved.load(path)&&saved.controls.code[1][Bind::Settings]==Bind::Unbound);
+    assert(saved.controls.code[1][Bind::Hand]==0);
+    remove(path.c_str());remove((path+".bak").c_str());
+    puts("PASS: unbinding, rear paddles, D-right migration, settings via Pause and saved custom bindings.");
     puts("PASS: Controls tab, key and trigger swaps, mouse capture, cancel, independent toggles, exhaustion, save and reset.");
 }
 

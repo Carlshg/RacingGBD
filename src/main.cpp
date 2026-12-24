@@ -6,6 +6,7 @@
 #include "../tests/island.hpp"
 #include "../tests/drive.hpp"
 #include "../tests/island_loop.hpp"
+#include "../tests/waterfront.hpp"
 void capture(const char* path,int w,int h){
     vector<u8> pixels(w*h*3);
     glReadPixels(0,0,w,h,0x1907,0x1401,pixels.data());
@@ -28,6 +29,7 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     };
     lampChecks();bodyworkChecks();islandChecks(&g.map);
     cherryChecks(g.map,r.world.blossoms);
+    waterfrontChecks(g.map);rivalryChecks(&g.map);
     driveRoutes(&g.map);playSpaceChecks(&g.map);
     // At Aobane the previous cell centre is over 160 m behind the driver
     // in the far corner. Check the real uploaded meshes in all camera modes.
@@ -52,7 +54,8 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     command(g,NEXT_TAB);draw("video");command(g,ACCEPT);command(g,DOWN);draw("display");command(g,CANCEL);
     command(g,NEXT_TAB);g.options.row=1;g.user.music=1;draw("audio");g.user.music=0;
     command(g,NEXT_TAB);g.options.row=8;g.options.device=1;draw("controls");
-    command(g,ACCEPT);draw("binding");command(g,CANCEL);command(g,CANCEL);g.user.quality=DECK;
+    command(g,ACCEPT);draw("binding");command(g,CANCEL);
+    g.options.select(Options::lastBind);draw("clearbinding");command(g,CANCEL);g.user.quality=DECK;
     g.titleRow=0;command(g,ACCEPT);draw("sunrise");
     g.timeOfDay=14.75f;draw("start");
     command(g,GARAGE_KEY);draw("garage");
@@ -93,6 +96,23 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
         r.marker(g);assert(r.moving.v.empty()&&r.effects.v.empty());
     }
     g.teleport(course.atDistance(course.total-35),yaw(course.dir(course.total)));draw("freeroam");
+    // A cross-slope on Shiro Pass puts the two post feet at different heights.
+    g.event=2;g.startRace();g.countdown=0;
+    auto& pass=g.race();
+    float bank=0;
+    for(int i=1;i<int(pass.gates.size())-1;i++){
+        float d=pass.gates[i];
+        RoadGate gate(pass.path.atDistance(d),pass.path.dir(d,12));
+        if(fabsf(gate.frame.x.y)>bank){bank=fabsf(gate.frame.x.y);g.checkpoint=i;}
+    }
+    float beforeGate=pass.gates[g.checkpoint]-31;
+    g.teleport(pass.path.atDistance(beforeGate),yaw(pass.path.dir(beforeGate)));
+    draw("camber");g.finishActivity();
+    g.teleport(flat(-3,48),0);g.clearTraffic(86);g.waypoint=flat(395,0);g.navigate(waypointId);draw("guidance");
+    g.teleport(flat(-3,23),.24f);g.followDirections(.1f);draw("turnarrows");
+    g.tracked=-1;
+    g.teleport(flat(-3,-860),0);g.waypoint=flat(0,-1130);g.navigate(waypointId);draw("climbarrows");
+    g.tracked=-1;
     g.teleport(flat(-6,-330),0);g.timeOfDay=23;g.weather=130;g.tick(.01f,{});draw("night");
     command(g,MENU_KEY);command(g,DOWN);draw("pause");command(g,ACCEPT);
     assert(g.mode==SETTINGS);g.user.quality=EXTREME;draw("setup");g.user.quality=DECK;
@@ -117,12 +137,23 @@ void smoke(Game& g,Renderer& r,Hud& ui,bool snapshots){
     g.driftLife=0;g.car.rearAngle=0;g.timeOfDay=17.2f;
     g.teleport(flat(-4,717),.20f);g.lookUp=.061f;g.navigate(workshopCount+1);draw("wheel");
     g.tracked=-1;
+    g.teleport(flat(13,514),1.37f);g.lookUp=.22f;g.timeOfDay=18.45f;draw("pier");
+    g.teleport(flat(131,514),.68f);g.lookUp=.23f;g.timeOfDay=14.5f;draw("coaster");
+    g.teleport(flat(212,517),-.33f);g.lookUp=.22f;g.timeOfDay=18.41f;draw("swings");
+    g.teleport(flat(149,518),-.81f);g.lookUp=.32f;g.timeOfDay=19.75f;draw("midway");
+    g.teleport(flat(233,511),-1.f);g.lookUp=.30f;g.timeOfDay=18.45f;draw("pierback");
+    g.teleport(flat(144,267),pi);g.lookUp=.23f;g.timeOfDay=15.45f;draw("rides");
     g.teleport(flat(-1196,1100),-pi/2);g.lookUp=.181f;g.timeOfDay=17.94f;draw("market");
     g.teleport(flat(800,1404),-pi/2);g.orbit=-.62f;g.timeOfDay=15.3f;draw("homes");
     g.teleport(flat(200,-29),-.92f);g.lookUp=.687f;g.timeOfDay=18.22f;draw("tower");
     g.teleport(flat(969,768),-1.11f);g.lookUp=.18f;g.timeOfDay=10;draw("docks");
     g.teleport(flat(827,611),-2.63f);g.lookUp=.19f;draw("freighter");
     g.teleport(flat(849,783),-.59f);g.lookUp=.23f;g.timeOfDay=17.8f;draw("maru");g.timeOfDay=10;
+    g.teleport(flat(1002,695),-pi/2);g.lookUp=.12f;draw("terminal");
+    g.teleport(flat(926,689),-.55f);g.lookUp=.14f;draw("freight");
+    g.teleport(flat(883,692),-.92f);g.lookUp=.29f;g.timeOfDay=18.2f;draw("loader");
+    g.teleport(flat(918,681),.75f);g.lookUp=.12f;g.timeOfDay=13;draw("shed");
+    g.teleport(flat(94,276),pi-.49f);g.lookUp=.14f;draw("ferry");
     g.teleport(flat(97,1703),pi-.21f);g.lookUp=.107f;draw("coast");
     g.teleport(g.map.surface(flat(-754,-1735),true).center,-.87f);g.lookUp=.19f;draw("dome");
     command(g,MAP_KEY);g.atlas.point(g.map,stuntFirst);draw("spots");command(g,CANCEL);
@@ -295,7 +326,7 @@ void benchmark(Game& g,Renderer& r,Hud& ui,SDL_Window* window,int frames){
 }
 int main(int argc,char** argv){
     auto flag=[&](const char* arg){for(int i=1;i<argc;i++)if(!strcmp(arg,argv[i]))return true;return false;};
-    if(flag("--test")){bindingChecks();islandLoopChecks();trafficChecks();upgradeChecks();duelChecks();gradeChecks();lampChecks();bodyworkChecks();islandChecks();checks();return 0;}
+    if(flag("--test")){bindingChecks();islandLoopChecks();trafficChecks();upgradeChecks();duelChecks();gradeChecks();lampChecks();bodyworkChecks();islandChecks();navigationChecks(Map{});rivalryChecks();checks();return 0;}
     bool snapshots=flag("--screenshots"),test=flag("--smoke")||snapshots,bench=flag("--benchmark");
     SDL_SetMainReady();
     if(SDL_Init(0x20|0x2000)){fprintf(stderr,"%s\n",SDL_GetError());return 1;}
@@ -304,6 +335,17 @@ int main(int argc,char** argv){
     bool fullscreen=!flag("--windowed")&&!test;
     auto window=SDL_CreateWindow("Kaze Drive",0x2fff0000,0x2fff0000,1280,800,
         SDL_OPENGL|SDL_RESIZABLE|(fullscreen?SDL_FULLSCREEN_DESKTOP:0));
+    if(window){
+        char* base=SDL_GetBasePath();
+        string path=string(base?base:"")+"assets/icon.bmp";
+        SDL_free(base);
+        if(auto file=SDL_RWFromFile(path.c_str(),"rb")){
+            if(auto surface=SDL_LoadBMP_RW(file,1)){
+                SDL_SetWindowIcon(window,surface);
+                SDL_FreeSurface(surface);
+            }else if(test){fprintf(stderr,"Unreadable game icon: %s\n",SDL_GetError());return 1;}
+        }else if(test){fprintf(stderr,"Missing game icon: %s\n",path.c_str());return 1;}
+    }
     auto context=window?SDL_GL_CreateContext(window):nullptr;
     if(!context||!loadGL()){
         string msg=string("OpenGL 3.3 is required. Check your graphics driver.\n")+SDL_GetError();

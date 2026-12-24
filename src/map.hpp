@@ -37,12 +37,19 @@ constexpr City cities[]={{"HIKARI CITY",-600,-600,6,4},{"KASUMI",-1600,800,3,3},
 bool portApron(V p,float pad=0){
     return p.x>=815-pad&&p.x<=992+pad&&p.z>=600-pad&&p.z<=800+pad;
 }
+// The deck spans open water. Keep water() as the actual coastline so
+// the sea still renders below the piles and the banks stay in place.
+bool pierDeck(V p){
+    return (p.x>=22&&p.x<=268&&p.z>=405&&p.z<=540)||
+           (p.x>=10&&p.x<=22&&p.z>=494&&p.z<=534);
+}
 bool pavedArea(V p){
     for(auto& c:cities)if(c.contains(p,14))return true;
-    if(portApron(p)||garageFloor(p)||stuntLane(p))return true;
+    if(pierDeck(p)||portApron(p)||garageFloor(p)||stuntLane(p))return true;
     return p.x>=-15&&p.x<=21&&p.z>=550&&p.z<=1223;
 }
 const char* district(V p){
+    if(pierDeck(p))return "ASAHI PIER";
     if(portApron(p))return "AOBANE PORT";
     for(auto& c:cities) if(c.contains(p,58)) return c.name;
     if(p.z<-680) return "SHIRO PASS";
@@ -165,10 +172,16 @@ struct Map {
         for(int z=cell(low.z);z<=cell(high.z);z++)
             for(int x=cell(low.x);x<=cell(high.x);x++)fn(z*gridSize+x);
     }
-    void block(V p,float w,float d,int deck=0){
+    void block(V p,float w,float d,int deck=0,u32 leaves=0){
         p.y=0;
         V pad=flat(w*.5f+4,d*.5f+4);
-        cells(p-pad,p+pad,[&](int i){solid[i].push_back({p,w*.5f,d*.5f,deck});});
+        cells(p-pad,p+pad,[&](int i){solid[i].push_back({p,w*.5f,d*.5f,deck,STRUCTURE,leaves});});
+    }
+    // Home lots and village fences meet cardinal streets. Use the actual
+    // rotated endpoints, leaving the gate beside each hedge open.
+    void hedge(V a,V b,float thickness,u32 leaves){
+        block((a+b)*.5f,std::max(thickness,fabsf(b.x-a.x)),
+              std::max(thickness,fabsf(b.z-a.z)),0,leaves);
     }
     void plant(V p,float radius,bool soft,u32 leaves,float trunkHeight=2.3f){
         p.y=0;

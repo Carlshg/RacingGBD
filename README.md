@@ -27,9 +27,49 @@ In Desktop Mode, extract the archive and run `KazeDrive/kaze-drive`. Keep the as
 - **Menu** opens Pause. Press **Y** there to open Settings during free roam, a race or a job. Use **Save Game**, click the left stick or press **F5** for a manual save. Autosave runs roughly every 45 seconds and on purchases, rewards and exit.
 - **D-pad Left** or **T** cycles the three original radio stations and Off.
 
-Version 9.1 imports profiles from versions 1 through 9 and preserves saved Custom graphics. Back up your profile before switching versions, as earlier games cannot read the new save format. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
+Version 10 imports profiles from versions 1 through 9.1 and preserves saved Custom graphics. Back up your profile before switching versions, as earlier games cannot read the new save format. **Continue** restores the last saved free-roam position. [The driver guide](PLAY.md#saving-and-performance) covers backups and transferring a profile between PC and Deck.
 
-## Separate parking exits in 9.1
+## New in version 10
+
+### Asahi Pier and Aobane Port
+
+Drive north from Sakura Quay and turn right just before the bridge. **Asahi Pier** has an illuminated wheel, food and game stalls, a moving seven-car coaster and a swing carousel. You can drive along the boardwalk and under the track. The rides are animated scenery.
+
+| Asahi Pier at dusk | The wheel and the midway |
+|---|---|
+| ![Entrance and lights](docs/pier.jpg) | ![Food stalls and the illuminated wheel](docs/midway.jpg) |
+| **Coaster and swings** | **Asahi River** |
+| ![The carousel under the coaster](docs/swings.jpg) | ![A ferry passing the rides](docs/ferry.jpg) |
+
+Follow the Aobane Docks marker west through the port gate. Take the truck lane between the container stacks or explore the loading bays and reach stackers. The crane trolleys shuttle loads between the ship and the yard. Ferries, launches, sailboats and freighters have new hulls and deck details.
+
+| Port entrance | Inside the cargo yard |
+|---|---|
+| ![Twin lanes at the port gate](docs/terminal.jpg) | ![Cranes and a parked reach stacker near the cargo ship](docs/docks.jpg) |
+
+### Rivals and directions
+
+All nine fields match the car you bring, including engine upgrades, braking, tire grip and nitrous. Check the rival speed range on the difficulty screen. On **Hard**, drivers brake later and get up to 10.5% extra top speed when recovering lost ground. Assistance fades as the gap closes. Rivals still need traction, a clear line and time to accelerate. **Street duels are always Hard** and pay ¥4,500 for a win.
+
+The Island Loop regression test runs the five opponents against a fixed 3:42 reference pace with a stage-two Kaze RS. It measures the distance each car has left after 222 seconds with rival contact enabled. The reference car supplies a pace only. A real drive can give different results.
+
+Mark a destination to follow mint arrows on the pavement, or follow gold arrows during a job. Race gates tilt with the road and put each post on the surface.
+
+| Road guidance | White Summit |
+|---|---|
+| ![Route arrows climbing toward the gates](docs/climbarrows.jpg) | ![The race gate follows the grade](docs/camber.jpg) |
+
+### Controls and Steam artwork
+
+**D-pad Right** is free by default, including on imported profiles that used it for Settings. Open **Menu → Y**. In the **Controls** tab, highlight a cell and use **X**, **Delete**, **Backspace** or **Clear Binding**. Assign L4, L5, R4 and R5 directly when the controller reports distinct paddles. The [driver guide](PLAY.md#controls) covers the Steam Input keyboard fallback.
+
+![Unassigned controller shortcut and Clear Binding in the controls tab](docs/clearbinding.jpg)
+
+Both downloads include the [Steam-Art folder](Steam-Art/README.txt). The game renderer captures the title view, chase camera, menu logo and icon. Use **hero.jpg** and **logo.png** on the Steam game page, **cover.jpg** and **banner.jpg** on library tiles, and **icon.png** for the Deck shortcut. The Windows executable includes the same icon.
+
+![Steam banner captured from the game](Steam-Art/banner.jpg)
+
+## Separate parking exits
 
 All four [public car parks](#public-parking-and-stunts) now have a return ramp on the opposite side of each floor and a separate exit to the street. Follow the mint arrows to explore and the yellow arrows to leave. In free roam the minimap shows your floor and both routes.
 
@@ -69,7 +109,7 @@ Find **Nitrous** below Brakes in every tuning garage. Stage 1 costs ¥1,800 and 
 |---|---|
 | ![Stage 2 in the garage](docs/tuning.jpg) | ![Twin blue exhaust jets and nitrous meter](docs/nitrous.jpg) |
 
-Street duel rivals judge gaps in both directions, brake when boxed in, recover after contact and change pace for corners and passes. On Normal and Hard they also use nitrous. The same driver returns to traffic at the end of the duel.
+Street duel rivals judge gaps in both directions, brake when boxed in, recover after contact and change pace for corners and passes. They also use nitrous when they have an opening. The same driver returns to traffic at the end of the duel.
 
 All 15 vehicles have recessed wheel wells, rim barrels and inset hubs. The Aoi Liner has a front passenger entrance ahead of the wheel and a wider door between the axles. **Settings → Driving & Audio → Drift Sound** adjusts the new tire sound independently of music and engine volume.
 
@@ -179,11 +219,11 @@ Hit six ramps and two ground-level runs to smash all eight posters. Each pays ¥
 
 ![A gravel shortcut through Ume Valley](docs/country.jpg)
 
-Bushes, bamboo and small saplings bend around the car and scatter leaves. All 1,159 cherry trees have solid trunks, including the shorter trees along the streets of Kasumi. A glancing hit pushes the car aside while a direct hit can stop it.
+Roadside brush bends and scatters leaves. Front hedges, bamboo stems, green trees in Hikari and all cherry trunks are solid. A glancing hit pushes the car aside while a direct hit can stop it.
 
 ## Street duels and traffic
 
-Drive with traffic in a non-work car in free roam with no active GPS route. A nearby driver may challenge you. Press **J / Y** to accept or **N / B** to decline. The race starts immediately with both cars in motion. Follow the checkpoints to the randomly selected finish. A win pays ¥2,000, ¥3,000 or ¥4,500 on Easy, Normal or Hard. Traffic stays on the road during duels.
+Drive with traffic in a non-work car in free roam with no active GPS route. A nearby driver may challenge you. Press **J / Y** to accept or **N / B** to decline. The race starts immediately with both cars in motion. Follow the checkpoints to the randomly selected finish. All invitations use Hard difficulty. A win pays ¥4,500, and second place earns nothing. Traffic stays on the road during duels.
 
 ![A driver invites you to a street duel](docs/invitation.jpg)
 
@@ -197,13 +237,13 @@ City lights alternate green, amber and red with a short all-red interval. Local 
 
 Choose **Sunrise Drive** for the waterfront at dawn, or select **Sunrise Here** from Pause to keep your current spot. Look around with the right stick. Kasumi mixes tiled houses, timber balconies, stalls and a castle. Hikari has a lattice observation tower and stepped office blocks. Follow the eastern shore to Aobane's cargo cranes, or climb the pass to the summit observatory.
 
-![The 12 places and a road route to the Asahi Wheel](docs/places.jpg)
+![The 12 places and a road route to Asahi Pier](docs/places.jpg)
 
 Select a gold flower on the map, follow the mint route and drive through its gold stamp. Each first visit pays ¥700 and fully restores Focus. All 12 stamps stay on your saved profile.
 
 | Asahi riverfront | Kasumi market |
 |---|---|
-| ![Turning wheel over the water](docs/wheel.jpg) | ![Lanterns and food stalls beside the castle](docs/market.jpg) |
+| ![Turning wheel above Asahi Pier](docs/wheel.jpg) | ![Lanterns and food stalls beside the castle](docs/market.jpg) |
 | **Farm roads** | **Hikari Tower** |
 | ![Houses, street gardens and a vending machine](docs/homes.jpg) | ![Looking up at Hikari Tower at dusk](docs/tower.jpg) |
 
@@ -276,16 +316,17 @@ make
 
 | Command | What it checks or produces |
 |---|---|
-| `make test` | Nitrous, traffic passes, blocked lanes, drift volume, bus doors, wheel wells, boat routes, shore recovery, street joins, weather, rain direction, all 15 vehicle meshes, collision response, menu inputs, all 40 map pins, nine drive-up race starts, wet bus turns, radio decoding, custom bindings and toggles, jobs, duels, queues, all 16 internal parking ramps in both directions, mid-ramp save migration, rewards, settings, resolution rollback and previous profiles |
-| `make smoke` | Offscreen OpenGL checks for 117 scenes and menus, wet slopes, hill lighting, beam stability at full steering lock, 1,728 parking views, all cherry trunks, all presets, race gate visibility and drives through every parking level with scenery collisions, including a wet run in the bus. Requires SDL's offscreen driver and a working GL implementation. |
+| `make test` | Stage-two Island Loop pace, sloped race gates, route arrows, rear paddles and unbinding, nitrous, traffic passes, blocked lanes, drift volume, bus doors, wheel wells, boat routes, shore recovery, street joins, weather, rain direction, all 15 vehicle meshes, collision response, menu inputs, all 40 map pins, nine drive-up race starts, wet bus turns, radio decoding, custom bindings and toggles, jobs, duels, queues, all 16 internal parking ramps in both directions, mid-ramp save migration, rewards, settings, resolution rollback and previous profiles |
+| `make smoke` | Offscreen OpenGL checks for 133 scenes and menus, wet slopes, hill lighting, beam stability at full steering lock, 1,728 parking views, all solid trunks, hedges, pier and port drives, all presets, race gate visibility and drives through every parking level with scenery collisions, including a wet run in the bus. Requires SDL's offscreen driver and a working GL implementation. |
 | `./kaze-drive --benchmark --windowed` | Three 1280 × 800 scripted rendering runs with fixed scenery settings, average fps and frame times. Add `--fast` or `--extreme` to compare presets. |
 | `./kaze-drive --screenshots` | Writes the visual test scenes to PPM files in the current directory |
+| `make artwork` | Refreshes the Steam screenshots, logo and icon from the game with offscreen OpenGL and ImageMagick. The existing artwork is included in normal builds. |
 | `make package` | Builds the Linux archive in the build directory |
 | `make windows` | Cross-compiles and packages the Windows x64 ZIP with the dependencies below |
 
 ### Build Windows x64 from Linux
 
-Use Python 3 and the pinned Zig and SDL2 packages. The packaging script verifies the SDL2 wheel, links the executable and includes the runtime, notice, guide, music and font files.
+Use Python 3 and the pinned Zig and SDL2 packages. The packaging script verifies the SDL2 wheel, links the executable and includes the runtime, notice, guide, Steam artwork, icon, music and font files.
 
 ```sh
 python3 -m pip install --target build/zig ziglang==0.14.1
@@ -298,6 +339,6 @@ For handheld verification, check the waterfront grid, Hikari in rain and Shiro P
 ### SHA-256 checksums
 
 ```text
-8bbb1d339cff1b0ccda3b15599ce26da640e72ffdbf3aeb442b3349749c262e1  KazeDrive-Windows-x64.zip
-7a6630fabac1b72f39ee6f0071fdc2953e05d7e69f145783e017da8eb643d4bf  KazeDrive-linux-x86_64.tar.gz
+71f154cf74f3862fff015ce9e555e400c209f9871a3a0ac6e17f800143603e04  KazeDrive-Windows-x64.zip
+19fbe80b4d65e09b3ddec4c6250e3d073b372a60124a621762097a369e5bb6ca  KazeDrive-linux-x86_64.tar.gz
 ```

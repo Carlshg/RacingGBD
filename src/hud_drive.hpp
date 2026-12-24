@@ -88,7 +88,7 @@ void eventStatus(Game& g){
         box(49,46,89,51,amber);
         text(93,56,fmt("%d / %d",g.place,g.dueling()?2:6),30,ink,1,.5f);
         text(155,47,g.race().name,20,paper,1);
-        text(157,82,difficulties[g.user.difficulty],11,amber,0,0,1.1f);
+        text(157,82,difficulties[g.raceLevel()],11,amber,0,0,1.1f);
         box(50,108,291,1,paper,.22f);
         text(50,119,elapsed(g.timer),13,paper);
         text(342,120,fmt("GATE   %02d / %02d",g.checkpoint+1,int(g.race().gates.size())),12,paper,0,1,.36f);

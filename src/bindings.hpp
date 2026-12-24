@@ -11,9 +11,17 @@ constexpr const char* names[]={
     "RESET ON ROAD","CHANGE CAMERA","GARAGE / RACE","ISLAND MAP","WORK / ACCEPT","DECLINE / HIDE",
     "QUICK SAVE","NEXT STATION","LOOK LEFT","LOOK RIGHT","LOOK UP","LOOK DOWN","DRIVER GUIDE","SETTINGS"
 };
-enum Axis {LT=15,RT,LeftX,RightX,UpY,DownY,LookL,LookR,LookU,LookD,PadCount};
+// Keep the saved axis codes stable. Raw SDL paddle events (16..19)
+// overlap those codes, so translate them before polling or capture.
+constexpr int Unbound=-1;
+enum Axis {LT=15,RT,LeftX,RightX,UpY,DownY,LookL,LookR,LookU,LookD,R4,L4,R5,L5,PadCount};
+static_assert(PadCount<=32);
+constexpr int fromButton(int raw){
+    return raw>=0&&raw<15?raw:raw>=16&&raw<=19?R4+raw-16:Unbound;
+}
 constexpr const char* buttons[]={"A","B","X","Y","VIEW","","MENU","L3","R3","LB","RB",
-    "D-UP","D-DN","D-L","D-R","LT","RT","LS-L","LS-R","LS-UP","LS-DN","RS-L","RS-R","RS-UP","RS-DN"};
+    "D-UP","D-DN","D-L","D-R","LT","RT","LS-L","LS-R","LS-UP","LS-DN","RS-L","RS-R","RS-UP","RS-DN",
+    "R4","L4","R5","L5"};
 static_assert(sizeof(names)/sizeof(*names)==Count&&sizeof(buttons)/sizeof(*buttons)==PadCount);
 inline bool allowed(int dev,int code){
     if(dev)return code>=0&&code<PadCount&&code!=5&&code!=6;
@@ -33,14 +41,16 @@ inline string keyName(int code){
 struct Layout {
     int code[2][Count]={
         {W,S,A,D,SPACE,LSHIFT,LCTRL,R,C,G,M,J,N,F5,T,Q,E,I,K,F1,F2},
-        {RT,LT,LeftX,RightX,2,10,0,9,8,11,4,3,1,7,13,LookL,LookR,LookU,LookD,12,14}
+        {RT,LT,LeftX,RightX,2,10,0,9,8,11,4,3,1,7,13,LookL,LookR,LookU,LookD,12,Unbound}
     };
     int toggleFocus=0,toggleNitro=0;
     string name(int action,bool pad)const{
         int c=code[pad][action];
+        if(c==Unbound)return "UNBOUND";
         return pad?buttons[c]:keyName(c);
     }
     int find(int device,int input)const{
+        if(input==Unbound)return -1;
         for(int i=0;i<Count;i++)if(code[device][i]==input)return i;
         return -1;
     }
@@ -59,7 +69,7 @@ struct Layout {
     }
     bool valid()const{
         for(int dev=0;dev<2;dev++)for(int i=0;i<Count;i++)
-            if(!allowed(dev,code[dev][i])||find(dev,code[dev][i])!=i)return false;
+            if(code[dev][i]!=Unbound&&(!allowed(dev,code[dev][i])||find(dev,code[dev][i])!=i))return false;
         return (toggleFocus==0||toggleFocus==1)&&(toggleNitro==0||toggleNitro==1);
     }
 };

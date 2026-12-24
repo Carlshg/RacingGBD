@@ -165,6 +165,10 @@ void mapDisplay(Game& g,bool big){
         }
         fill(-1980,290,1980,490,sea);
         fill(21,490,815,1230,sea);
+        fill(10,494,23,534,rgb(0x96665b));
+        fill(22,405,268,540,rgb(0x96665b));
+        fill(36,412,118,447,sun);
+        fill(10,509,248,519,rgb(0xe4b382));
         fill(815,600,991,800,rgb(0x465b76));
         fill(772,634,806,779,rgb(0x9cb6c5));
         for(int i=0;i<6;i++)fill(776,644+17*i,802,658+17*i,i%2?amber:sun);
@@ -205,6 +209,7 @@ void mapDisplay(Game& g,bool big){
         };
         land(-1980,-1980,1980,290);land(-1980,490,21,1230);
         land(815,490,1980,1230);land(-1980,1230,1980,1980);
+        land(10,494,23,534);land(22,405,268,540);
         for(auto& bank:banks)segment(proj(bank.a),proj(bank.b),1.6f,rgb(0x7dbccd));
         arc(center,r+1,1.6f,0,tau,paper,.51f);
     }
@@ -408,7 +413,14 @@ void eventEntry(Game& g){
         text(r.mid(),415,k==0?"1ST":k==1?"2ND":"3RD",12,mist,0,.5f,.75f);
         text(r.mid(),442,money(prize(k+1,diff)),24,k==0?amber:paper,1,.5f);
     }
-    text(640,505,"Finish in the top three to earn a payout.",13,mist,0,.5f);
+    auto grid=g.raceGrid();
+    int slow=999,fast=0;
+    for(auto& bot:grid){
+        int speed=int(roundf(bot.maxSpeed()*3.6f));
+        slow=std::min(slow,speed);fast=std::max(fast,speed);
+    }
+    text(245,505,fmt("YOUR CAR   %d KM/H",int(roundf(topSpeed(g.car.build)))),13,paper);
+    text(1029,505,fmt("RIVALS   %d-%d KM/H    /    NITROUS   %d",slow,fast,grid[0].car.build[NITRO]),13,mint,0,1);
     action(Menu::start,pad?"A":"ENTER","START RACE",true);
     action(Menu::leave,pad?"B":"ESC","BACK");
 }

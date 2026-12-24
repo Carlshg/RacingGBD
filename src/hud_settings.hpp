@@ -40,8 +40,11 @@ void bindingPanel(Game& g){
     if(tab.capture){
         if(tab.device)help("Press a button, pull a trigger","or move a stick in one direction.","Menu or Esc cancels.");
         else help("Press a key to assign it.","An occupied key swaps actions.","Menu or Esc cancels.");
-    }else if(tab.binding())help("Choose a column, then select","an action to change its binding.","Occupied controls swap actions.");
-    else if(tab.row<2)help("Hold keeps the effect active","while you press the control.","Toggle turns it on or off each press.");
+    }else if(tab.binding()){
+        help("Select a cell to remap the action.","Occupied controls swap actions.",
+             tab.device?"Rear buttons need paddle support.":"Backspace or Delete clears this key.");
+        action(Menu::clearBinding,pad?"X":"DEL","CLEAR BINDING");
+    }else if(tab.row<2)help("Hold keeps the effect active","while you press the control.","Toggle turns it on or off each press.");
     else help("Reset both devices and switch","Focus and Nitrous back to Hold.","Select Reset to restore all defaults.");
     if(tab.capture){
         foot("","");
@@ -74,7 +77,7 @@ void settings(Game& g){
     Graphics quality=user.graphics();
     shadeLeft(832,true);
     menuMark(52,39,"SETTINGS",42);
-    text(781,56,"KAZE DRIVE    /    09.1",12,mist,0,1,1.66f);
+    text(781,56,"KAZE DRIVE    /    10",12,mist,0,1,1.66f);
     const char* pages[]={"GRAPHICS","DISPLAY","DRIVING & AUDIO","CONTROLS"};
     for(int t=0;t<4;t++){
         auto r=Menu::tab(t);
@@ -107,7 +110,7 @@ void settings(Game& g){
     const char* drivingHelp[]={
         "Set the volume for music and vehicle sounds.",
         "Select an in-game station or turn off the music.",
-        "Sets the pace and payouts of your next race or duel.",
+        "Sets race pace and payouts. Street duels are always Hard.",
         "Adjust how quickly steering reacts near the stick center.",
         "Adjust or mute tire noise during slides without changing the engine or radio.",
         tabs.spotify<0?"Browser unavailable. Open Spotify separately and set Radio to Off.":
@@ -212,7 +215,9 @@ void controls(Game& g){
         {"Map cursor   /   zoom","Left stick   /   LB RB","WASD   /   Q E"},
         {"Find parking on the map","X","G"},
         hint("Work or accept a duel   /   decline",Bind::Work,Decline),
-        hint("Settings   /   driver guide",Settings,Guide),
+        {"Settings   /   driver guide",
+         (b.code[1][Settings]==Unbound?"Menu then Y":b.name(Settings,true))+"   /   "+b.name(Guide,true),
+         (b.code[0][Settings]==Unbound?"Pause menu":b.name(Settings,false))+"   /   "+b.name(Guide,false)},
         {"Pause   /   switch settings tabs","Menu   /   LB RB","Esc   /   Q E"},
         {"Navigate menus   /   change values","D-pad up down   /   left right","Arrow keys"},
         {"Select   /   back","A   /   B","Enter   /   Esc"},
@@ -237,7 +242,7 @@ void result(Game& g){
     string label=race?fmt("%d%s PLACE",g.place,g.place==1?"ST":g.place==2?"ND":g.place==3?"RD":"TH"):"JOB COMPLETE";
     text(640,246,label,61,paper,1,.5f);
     string status;
-    if(race)status=string(difficulties[g.user.difficulty])+"     /     "+elapsed(g.timer);
+    if(race)status=string(difficulties[g.raceLevel()])+"     /     "+elapsed(g.timer);
     else if(g.user.car==BUS)status=fmt("%d PASSENGERS   X   300 YEN",g.job.delivered);
     else if(g.user.car==TRUCK)status=fmt("%d BINS   X   850 YEN",g.job.delivered);
     else status="FARE TIME   "+elapsed(g.job.clock);

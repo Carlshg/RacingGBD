@@ -118,10 +118,16 @@ void duelChecks(){
     // Upgrades belong only to the encounter. Return the original car to traffic.
     runner.road=6;runner.car.build=stock(HATCH);runner.car.build[PRIMARY]=8;
     g.traffic={runner};g.teleport(flat(-3,810),0);
-    g.traffic[0].grid(g.map.loops[6],609,17);
-    g.encounter.invite=0;g.user.difficulty=2;g.acceptChallenge();
-    assert(g.dueling()&&g.traffic[0].car.build[NITRO]==2);
-    g.finishActivity();assert(!g.dueling()&&!g.traffic[0].car.build[NITRO]&&g.traffic[0].car.build[PRIMARY]==8);
+    for(int level=0;level<3;level++){
+        g.traffic[0].grid(g.map.loops[6],609,17);
+        g.encounter.invite=0;g.user.difficulty=level;g.acceptChallenge();
+        auto& rival=g.traffic[0];
+        assert(g.dueling()&&g.raceLevel()==2&&rival.car.build[NITRO]==2);
+        assert(rival.tune.speed>topSpeed(g.car.build)*.98f/3.6f);
+        g.finishActivity();
+        assert(!g.dueling()&&g.user.difficulty==level&&!rival.tune.speed&&!rival.pursuit);
+        assert(!rival.car.build[NITRO]&&rival.car.build[PRIMARY]==8);
+    }
     puts("PASS: duel pass between a bus and oncoming car, blocked lane braking, reversing and return to traffic.");
 }
 

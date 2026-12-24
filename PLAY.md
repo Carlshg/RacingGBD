@@ -17,6 +17,12 @@ Choose **Start Driving** at the main menu to begin in Sakura Quay with a Kaze RS
 
 The executable targets x86-64 Linux. It uses SDL2, desktop OpenGL 3.3, the GNU C++ runtime and zlib. It runs offline and launches fullscreen. To launch in a window, add `--windowed` to the launch options.
 
+## Steam library art
+
+Both downloads include a [Steam-Art folder](Steam-Art/README.txt) with actual game views and the menu artwork. In Steam’s desktop client, open the shortcut’s **Properties**, click its icon and select **icon.png** on Deck or **KazeDrive.ico** on Windows. The Windows executable also contains the icon.
+
+On the game page, right-click the background. Use **Set Custom Background** with **hero.jpg** and **Set Custom Logo** with **logo.png**. On a library tile use **Manage → Set Custom Artwork**. Use **cover.jpg** for the tall tile and **banner.jpg** for the wide Recent Games tile.
+
 ## Choose a resolution
 
 Open **Settings** from the main menu, press **Y** in Pause or use **F2** while driving. Switch to **Display** with RB or E and choose **Screen Mode & Resolution**. Use Left and Right on **Screen Mode** and **Resolution**. Fullscreen offers **Native** for a borderless desktop view and the modes reported by your monitor. Windowed offers common sizes up to your desktop resolution. Select **Apply**, then press Enter or A within 12 seconds to save. Esc or B restores the old settings. The preview also reverts automatically if you wait.
@@ -26,6 +32,10 @@ F11 switches modes for this session. To recover from a display problem, start wi
 ## Controls
 
 These are the defaults. In **Settings → Controls**, choose a driving action, move left or right to the keyboard or controller column and press Enter or A. Then press the new key or button, pull a trigger or move a stick in one direction. Assigning an occupied control swaps the two actions. Press Esc or Menu to cancel a binding. You can also click a cell and use the mouse wheel to scroll.
+
+To **unassign** a control, highlight its cell and press **X**, **Backspace** or **Delete** before starting capture, or click **Clear Binding**. The other column stays unchanged. After you start capture, X can itself be assigned. D-pad Right starts free. Press **Menu**, then **Y** to open Settings.
+
+**L4, L5, R4 and R5** are bindable when the controller reports them separately. If pressing one during capture does nothing or gives you another gamepad button, enable the back grips in Steam Input and give each grip its own unused key, such as F6 through F9. Then capture each grip in the **keyboard** column in the game. This keeps the controller column available for your ordinary buttons.
 
 **Focus Mode** and **Nitrous Mode** each have Hold and Toggle. With Toggle, press once to start and again to stop. An empty meter, pausing, a reset or falling into the water clears the toggle. **Restore All Controls** returns both input devices and both modes to their defaults. Use Save & Back to keep your changes.
 
@@ -60,7 +70,7 @@ Menu and map navigation, pause and fullscreen shortcuts stay fixed. The driver g
 | Change radio station | D-pad Left | T |
 | Start work | Y | J |
 | Pause | Menu | Esc |
-| Open Settings while playing | D-pad Right or Menu, then Y | F2 or Esc, then Settings |
+| Open Settings while playing | Menu, then Y | F2 or Esc, then Settings |
 | Driver guide on the road | D-pad Down | F1 |
 | Select row or event | D-pad or left stick Up and Down | Up and Down |
 | Change item or difficulty | D-pad Left and Right | Left and Right |
@@ -94,7 +104,7 @@ At a garage, select **Drift Art** to preview Neon Ink, Sakura petals, Lightning,
 
 A sideswipe can move you across a lane while preserving much of your forward speed. A hit near a bumper can spin a car. Keep steering through the contact and ease off the throttle if the rear steps out. Buses and refuse trucks are much harder to push than hatchbacks. Parked cars can be nudged out of a bay and their brakes will slow them down again.
 
-Bushes, bamboo and small saplings bend and slow you slightly. Cherry trunks stay solid even on small trees. A glancing impact can deflect your car around the trunk, and a head-on hit can stop you.
+Low roadside brush bends and slows you slightly. Home hedges, bamboo stems and tree trunks are solid, including the green street trees in Hikari. A glancing impact can deflect your car around the trunk, and a head-on hit can stop you.
 
 ## Night driving
 
@@ -106,7 +116,9 @@ The **Deck**, **Ultra** and **Extreme** presets use **Ultra Soft** shadows. Vehi
 
 In free roam, open **Pause → Weather** and press left or right to choose Clear, Cloudy, Rain, Storm or Fog. The cycle continues from there. Storm brings gusts, heavier rain, lightning and delayed thunder. When the rain clears, the road stays wet for a while. Slow down in fog and use the minimap to anticipate bends.
 
-Head east from Sakura Quay to watch the ferry and sailboats. You can drive into the harbour, river or sea. After the splash, the game returns you to a clear spot about ten metres inland, facing away from the water. A bridge stays drivable all the way across. If you go over the side, you return to the same bridge facing along the road. Traffic is checked again after the splash. On the eastern shore, follow the Aobane Docks marker west across the cargo yard to the Kaze Maru container ship under the cranes.
+Head east from Sakura Quay to watch the ferry and sailboats. You can drive into the harbour, river or sea. After the splash, the game returns you to a clear spot about ten metres inland, facing away from the water. A bridge stays drivable all the way across. If you go over the side, you return to the same bridge facing along the road. Traffic is checked again after the splash. At Aobane Docks, drive west through the yellow port gate. Follow the marked truck lane past the freight shed and container stacks to the Kaze Maru. Watch the cranes move loads over the quay.
+
+**Asahi Pier** is just south of the bridge between Hikari and Sakura Quay. Turn east under the illuminated sign and follow the lights along the pier. Drive past the stalls or under the banked coaster to see the swing carousel. The rides are animated scenery.
 
 Recovery costs no money. Your current shift or race continues, including the timer. Saving during the fall records a dry position in free roam.
 
@@ -114,9 +126,9 @@ Recovery costs no money. Your current shift or race continues, including the tim
 
 Press **View** on a controller or **M** on the keyboard. All 40 locations share one map. Pink chevrons mark the nine race starts, mint G symbols mark the seven tuning garages, blue and violet P symbols mark four public car parks, gold flowers mark the twelve landmarks, and orange ramps mark eight stunts. A small tick marks a win, collected stamp or broken poster.
 
-Move the cursor over a symbol to preview the road route and distance. Select it with A, Enter or a left click. Pick the same symbol again to clear the route. Selecting empty space creates a waypoint on the nearest road. Use the right stick to look around once you resume driving. During a race or job you can open the same map to inspect the route. Your objective stays active and A or Enter resumes the drive.
+Move the cursor over a symbol to preview the road route and distance. Select it with A, Enter or a left click. Pick the same symbol again to clear the route. Selecting empty space creates a waypoint on the nearest road. Follow the mint arrows on the pavement, or gold arrows during jobs. They turn at junctions and reroute when you miss a turn. Use the right stick to look around once you resume driving. During a race or job you can open the same map to inspect the route. Your objective stays active and A or Enter resumes the drive.
 
-Drive through the gold stamp at each place in free roam. Each of the 12 stamps pays ¥700 once, refills Focus and stays marked as visited. Try the Asahi Wheel at dusk, the old ferry from the western bridge or the lantern stalls below Kasumi Castle. Your pause menu shows the total collected.
+Drive through the gold stamp at each place in free roam. Each of the 12 stamps pays ¥700 once, refills Focus and stays marked as visited. Try the Asahi Pier at dusk, the old ferry from the western bridge or the lantern stalls below Kasumi Castle. Your pause menu shows the total collected.
 
 **Sunrise Drive** on the main menu starts you at Sakura Quay facing the volcano. **Sunrise Here** in Pause sets dawn at your current location. Time and weather keep cycling as you drive.
 
@@ -139,9 +151,9 @@ The thin tan lines on the map are six gravel trails. Follow the green TRAIL sign
 
 City lights cycle through green, amber and red. Both directions stop briefly before the cross street opens. Nearby traffic slows for queues and for a stopped car ahead. Buses slow earlier for turns. Drivers check the outgoing lane before entering a junction and take turns at conflicting crossings. If two cars get stuck against one another, they try to back clear. After a prolonged deadlock the blocked driver can rejoin in a gap further back on the same road. Race opponents compete through the junctions.
 
-Drive a non-work car in free roam without a GPS route. When you're moving with traffic, a nearby driver may flash a **Race Me?** invitation. Press **Y or J** to race, **B or N** to decline, or let the invitation expire. Accepting starts a rolling one-on-one race with that same driver. You keep your speed and position. Follow the gates to a randomly chosen finish along the road. Traffic stays on the course. Your rival checks for gaps, attempts passes, brakes behind a queue and can back out of a jam. On Normal and Hard, look for blue exhaust flames when the rival uses nitrous.
+Drive a non-work car in free roam without a GPS route. When you're moving with traffic, a nearby driver may flash a **Race Me?** invitation. Press **Y or J** to race, **B or N** to decline, or let the invitation expire. Accepting starts a rolling one-on-one race with that same driver. You keep your speed and position. Follow the gates to a randomly chosen finish along the road. Traffic stays on the course. Your rival checks for gaps, attempts passes, brakes behind a queue and can back out of a jam. Look for blue exhaust flames when the rival uses nitrous.
 
-The winner earns ¥2,000 on Easy, ¥3,000 on Normal or ¥4,500 on Hard. Second place earns nothing in a duel. Change difficulty in Settings → Driving & Audio or on a race entry screen. Pause and choose Abandon Event to leave early.
+Street duels are always **Hard**. Win for **¥4,500**. Second place earns nothing. Duels leave your selected race difficulty unchanged. Pause and choose Abandon Event to leave early.
 
 ## Racing
 
@@ -149,7 +161,9 @@ For the longest race, choose **Island Loop** on the east road north of Aobane. I
 
 Drive to a pink double-chevron start. Press **D-pad Up** on the controller or **G or Enter** on the keyboard when the Enter Race prompt appears. Choose a difficulty with Left or Right and confirm with A or Enter. Back cancels without starting. For a shortcut, select a race on the island map and press Y or J to open the same entry screen.
 
-Race five rivals through the mint gates in order. The checkered finish banner appears at the final checkpoint of an accepted race. Rivals brake for corners and can be pushed off line in collisions. The gold dot on the minimap marks the next gate. A race reset returns you to the last gate with a two-second penalty.
+The entry screen shows your car’s rated top speed, the five rivals’ speed range and their nitrous stage. The grid adapts to your engine, brakes, tire grip and nitrous. Easy rivals leave their boost off. Hard rivals brake later and can use a limited power increase to recover lost ground.
+
+Race five rivals through the mint gates in order. The gate posts follow the slope of the road. The checkered finish banner appears at the final checkpoint of an accepted race. Rivals brake for corners and can be pushed off line in collisions. The gold dot on the minimap marks the next gate. A race reset returns you to the last gate with a two-second penalty.
 
 | Finish | Easy | Normal | Hard |
 |---|---:|---:|---:|
@@ -188,7 +202,7 @@ The total includes the car if unowned, any finish changes and all new upgrade st
 
 Use **Save Game** in Pause, click the left stick or press F5. The game also saves automatically about every 45 seconds of driving, when you quit, and after purchases, payments, stamps, results and settings changes. **Continue** restores your free-roam position, heading, car, camera, time and weather. It keeps your wallet, builds, job counts, stamps and records. An unfinished race or shift returns you to the last saved free-roam position.
 
-Version 9.1 imports saves from versions 1 through 9. If you saved on the old ramp between levels 2 and 3, Continue puts you at the same height on the new route, facing the same destination. Earlier builds cannot read the new KZ08 format. Keep a backup of driver.bin if you plan to switch versions. The game also keeps a .bak file of the previous readable save.
+Version 10 imports saves from versions 1 through 9.1. The previous D-pad Right shortcut for Settings is cleared on import. You can reassign it in Controls. If you saved on the old ramp between levels 2 and 3, Continue puts you at the same height on the new route, facing the same destination. Earlier builds cannot read the new KZ09 format. Keep a backup of driver.bin if you plan to switch versions. The game also keeps a .bak file of the previous readable save.
 
 On Windows the save is normally in `%APPDATA%\KazeDrive\KazeDrive\driver.bin`. On Linux the default is `~/.local/share/KazeDrive/KazeDrive/driver.bin`, with SDL following XDG_DATA_HOME if set. To transfer progress manually, close the game on both machines, back up any existing saves and copy driver.bin into the target save folder. Screen settings carry over too. Use Native when changing monitors.
 

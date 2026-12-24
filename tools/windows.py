@@ -24,16 +24,26 @@ definition = build / "SDL2.def"
 definition.write_text("LIBRARY SDL2.dll\nEXPORTS\n" + "\n".join(sdl) + "\n")
 lib = build / "SDL2.lib"
 subprocess.run([zig, "dlltool", "-m", "i386:x86-64", "-d", definition, "-l", lib], check=True)
+# Embed the icon so Windows and Steam can extract it from the executable.
+rc = build / "icon.rc"
+res = build / "icon.res"
+rc.write_text('1 ICON "Steam-Art/KazeDrive.ico"\n')
+subprocess.run([zig, "rc", "/fo", res, "--", rc], check=True)
 exe = out / "KazeDrive.exe"
 subprocess.run([zig, "c++", "-target", "x86_64-windows-gnu", "-std=c++17",
                 "-O2", "-UNDEBUG", "-fno-exceptions", "-fno-rtti", "-s", "-Wl,--subsystem,windows",
-                "-Wl,--stack,16777216", "src/main.cpp", lib, "-o", exe], check=True)
+                "-Wl,--stack,16777216", "src/main.cpp", lib, res, "-o", exe], check=True)
 packed = Path("assets/type.bin").read_bytes()
 offset = 4 + 22 * struct.unpack_from("<I", packed)[0]
 raw = zlib.decompress(packed[offset:])
 assert len(raw) == 1536**2
 (assets / "type.bin").write_bytes(packed[:offset] + raw)
 shutil.copyfile("assets/Fonts.txt", assets / "Fonts.txt")
+shutil.copyfile("assets/icon.bmp", assets / "icon.bmp")
+artwork = sorted(p for p in Path("Steam-Art").iterdir() if p.is_file())
+(out / "Steam-Art").mkdir(exist_ok=True)
+for path in artwork:
+    shutil.copyfile(path, out / path)
 radio = sorted(Path("assets/radio").glob("*.mp3"))
 assert len(radio) == 3
 (assets / "radio").mkdir(exist_ok=True)
@@ -42,6 +52,6 @@ for path in radio:
 shutil.copyfile("PLAY.md", out / "PLAY.md")
 archive = root / "build/KazeDrive-Windows-x64.zip"
 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as package:
-    for name in ("KazeDrive.exe","assets/type.bin","assets/Fonts.txt","SDL2.dll","README-SDL.txt","PLAY.md",*(p.as_posix() for p in radio)):
+    for name in ("KazeDrive.exe","assets/type.bin","assets/Fonts.txt","assets/icon.bmp","SDL2.dll","README-SDL.txt","PLAY.md",*(p.as_posix() for p in radio + artwork)):
         package.write(out / name, "KazeDrive/" + name)
 print(archive)

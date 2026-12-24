@@ -209,14 +209,13 @@ struct World {
                 ch.detail.rock(k,{size*.54f,size*.38f,size*.6f},mix(tint,sak?rgb(0xffdfed):rgb(0xf4ef61),rng.range(.05f,.65f)),MATTE,6);
             }
         }
-        // Even the short street cherries have a woody trunk. Register the
-        // radius of the visible taper at bumper height, never the canopy.
-        bool sapling=kind!=2&&size<3.86f;
-        float radius=kind==2?.095f*size-.053f:sapling?.48f:clamp(size*.065f,.22f,.44f);
-        map.plant(p,radius,sapling,
+        // A visible woody stem is solid at bumper height for every species.
+        // Canopies sway and scatter leaves without blocking the road.
+        float radius=clamp(.095f*size-.053f,.21f,.54f);
+        map.plant(p,radius,false,
             kind==2?0xff94be:kind==3?0xff7c28:kind==0?0x35966c:0x9aca4b,size-.3f);
-        m.foliage(first,b.y,sapling);
-        ch.detail.foliage(nearFirst,b.y,sapling);
+        m.foliage(first,b.y,false);
+        ch.detail.foliage(nearFirst,b.y,false);
     }
     void torii(V p,float angle,float s){
         Mesh& m=chunk(p).base;m.m=at(ground(p,-.28f),angle);
@@ -336,7 +335,9 @@ struct World {
             d.box({w*.48f*side,2.1f,0},{w*.055f,1.49f,depth*.53f},frame);
         }
         d.box({w*.165f,.6f,z+1.82f},{w*.61f,1.6f,.63f},rgb(0x867b73));
-        d.box({w*.165f,1.57f,z+1.82f},{w*.62f,.72f,.96f},rgb(r.pick(2)?0x508245:0x337262));
+        u32 leaves=r.pick(2)?0x508245:0x337262;
+        d.box({w*.165f,1.57f,z+1.82f},{w*.62f,.72f,.96f},rgb(leaves));
+        map.hedge(d.m(flat(-w*.145f,z+1.82f)),d.m(flat(w*.475f,z+1.82f)),.96f,leaves);
         if(style==0||style==1)d.tube({-w*.12f,2.27f,z+.8f},{-w*.12f,3.41f,z+.8f},.39f,.39f,rgb(0xff5132),7,LAMP);
         pool(m.m({0,0,z}),11,rgb(0xffaf68)*.58f,.24f);
     }
@@ -641,8 +642,10 @@ struct World {
             V a=ground(base-along*12,.54f),b=ground(base+along*6,.54f);
             Mesh& m=chunk(base).detail;
             m.beam(a,b,.46f,rgb(0x9a8f89));
+            u32 leaves=i%3?0x4b8f51:0xa5bc44;
+            map.hedge(a,b,1.68f,leaves);
             for(int j=0;j<4;j++)m.rock(mix(a,b,(j+.5f)*.25f)+up*.63f,{2.7f,1.23f,1.09f},
-                                       rgb(i%3?0x4b8f51:0xa5bc44),MATTE,5);
+                                       rgb(leaves),MATTE,5);
             if(i%2==0){
                 V pole=base+along*14.1f;
                 V tip=ground(pole,9.3f);
@@ -787,6 +790,8 @@ struct World {
         }
     }
     bool reserved(V p)const;
+    void pier();
+    void terminal();
     void landmarks();
     void parkingBlock(const Parking& lot);
     void jumpSites();
@@ -801,6 +806,8 @@ struct World {
 };
 
 #include "paving.hpp"
+#include "pier.hpp"
+#include "terminal.hpp"
 #include "landmarks.hpp"
 #include "parking.hpp"
 #include "wilds.hpp"

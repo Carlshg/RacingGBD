@@ -3,7 +3,7 @@
 
 constexpr float seaLevel=-2.f;
 bool openWater(const Map& map,V p){
-    return water(p)&&map.surface(p).edge>0;
+    return water(p)&&!pierDeck(p)&&map.surface(p).edge>0;
 }
 
 // Straight banks of the river, harbour and four outer coasts. Break the

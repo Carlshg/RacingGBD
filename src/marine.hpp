@@ -75,58 +75,139 @@ struct Marine {
         float tilt=cosf(.73f*t)*(.032f+.058f*storm)*(type==CARGO?.35f:1);
         pose.x=norm(pose.x+up*tilt);pose.y=norm(cross(pose.z,pose.x));
         m.m=pose;
-        // Taper the bow and flare the gunwales with a coloured boot stripe.
-        float zs[]={-1.08f,-.64f,.58f,.97f},width[]={.02f,.95f,1,.85f};
-        for(int i=0;i<3;i++){
-            auto corner=[&](int k,float side,float height){return V{side*width[k]*w*(.9f+.1f*height),height*h,l*zs[k]};};
-            for(float side:{-1.f,1.f}){
-                auto plank=[&](float a,float b,V color){
-                    m.quad(corner(i,side,a),corner(i+1,side,a),corner(i+1,side,b),corner(i,side,b),color,MATTE,
-                           norm({side,-.13f,i==0?-.41f:0.f}));
-                };
-                plank(-.76f,.28f,red);plank(.28f,.8f,band);plank(.8f,1,cream);
-            }
-            m.quad(corner(i,-1,1),corner(i,1,1),corner(i+1,1,1),corner(i+1,-1,1),cream,MATTE,up);
-        }
-        m.box({0,h*.38f,l*.957f},{1.6f*w,h*1.16f,.19f},band);
-        if(type==SAIL){
-            V mast={0,h,-1.2f};
-            m.beam(mast,mast+up*14,.14f,navy);
-            m.tri(mast+up*13.8f,mast+up*.8f,mast+V{1,1,6.65f},cream,LAMP);
-            m.tri(mast+up*11.8f,mast+V{0,.4f,-5},mast+up*.38f,phase>5?gold:red,LAMP);
-            m.tri(mast+up*14,mast+up*12.7f,mast+V{.46f,13.4f,2.4f},red,LAMP);
-            m.box({0,h+.34f,1.9f},{2.5f,.69f,3.8f},window);
-        }else if(type==CARGO){
-            for(int i=0;i<6;i++)for(int j=-1;j<=1;j++)for(int k=0;k<2+(i+j)%2;k++){
-                V colors[]={red,rgb(0x1e9bb6),gold,cream,navy};
-                m.box({4.2f*j,h+1.41f+2.86f*k,-l*.66f+i*8.15f},{4.09f,2.78f,8},colors[(i+2*j+5+k)%5]);
-            }
-            m.box({0,h+6,l*.68f},{w*1.49f,12,10},cream);
-            m.box({0,h+11,l*.68f},{w*1.77f,2,11},window);
-            m.box({0,h+12.4f,l*.68f},{w*1.89f,.7f,11.21f},red);
-            m.tube({0,h+10,l*.73f},{0,h+18,l*.73f},1.7f,1.7f,navy,8);
-        }else{
-            float top=h;
-            for(int k=0;k<(type==FERRY?2:1);k++){
-                float len=l*(k?1.12f:1.39f),size=w*(k?1.40f:1.61f);
-                float y=type==FERRY?2.42f:1.72f;
-                m.box({0,top+y*.5f,l*.094f},{size,y,len},cream);
-                m.box({0,top+y*.64f,l*.094f},{size+.13f,y*.48f,len+.13f},window,GLASS);
-                m.box({0,top+y,l*.094f},{size+.45f,.34f,len+.53f},k?red:band);
-                if(detailed)for(float s:{-1.f,1.f})for(int j=0;j<=8;j++)
-                    m.box({s*size*.5f,top+y*.6f,l*.094f+len*(j/8.f-.5f)},{.2f,y*.64f,.18f},cream);
-                top+=y;
-            }
-            m.beam({0,top,0},{0,top+3.4f,0},.128f,navy);
-            m.box({0,top+2.3f,0},{2.37f,.27f,.24f},cream);
-            m.box({0,top+3.45f,0},{.31f,.29f,.31f},red,NEON);
+// Chine, boot stripe and rising bow share transverse sections.
+        const float zs[]={-1.08f,-.89f,-.59f,-.21f,.54f,.83f,.97f};
+        const float width[]={.016f,.56f,.92f,1,1,.9f,.77f};
+        auto hull=[&](int i,float side,float y){
+            float bow=sq(std::max(0.f,-zs[i]));
+            float flare=.83f+.17f*y;
+            return V{w*side*width[i]*flare,h*(y+.27f*bow*std::max(0.f,y)),l*(zs[i]+.13f*(1-y)*bow)};
+        };
+        for(int i=0;i<6;i++){
             for(float s:{-1.f,1.f}){
-                m.box({s*w*.84f,top,-l*.48f},{.43f,.36f,.42f},s<0?red:rgb(0x43f597),NEON);
-                if(detailed)for(int j=-1;j<=1;j++){
-                    V ring={s*.91f*w,h+.26f,j*l*.43f};
-                    m.tube(ring,ring+flat(s*.14f,0),.48f,.48f,red,9);
-                    m.tube(ring,ring+flat(s*.16f,0),.28f,.28f,cream,9);
+                auto plank=[&](float a,float b,V color){
+                    V p=hull(i,s,a),q=hull(i+1,s,a),r=hull(i+1,s,b);
+                    m.quad(p,q,r,hull(i,s,b),color,MATTE,norm(cross(r-q,q-p))*s);
+                };
+                plank(-.76f,.24f,red);plank(.24f,.72f,band);
+                plank(.72f,.81f,white);plank(.81f,.94f,band);plank(.94f,1,cream);
+                if(detailed&&type!=LAUNCH){
+                    V p=hull(i,s,1),q=hull(i+1,s,1);
+                    float rail=type==SAIL?.54f:1.04f;
+                    m.beam(p,p+up*rail,.053f,navy);
+                    m.beam(p+up*rail,q+up*rail,.057f,cream);
+                    m.beam(mix(p,q,.5f),mix(p,q,.5f)+up*rail,.04f,navy);
                 }
+            }
+            m.quad(hull(i,-1,1),hull(i,1,1),hull(i+1,1,1),hull(i+1,-1,1),cream,MATTE,up);
+        }
+        m.quad(hull(6,-1,-.76f),hull(6,1,-.76f),hull(6,1,1),hull(6,-1,1),band,MATTE,flat(0,1));
+        // Loft chamfered sections, including raked glazing and roof eaves.
+        using Ring=std::array<V,8>;
+        auto deck=[](float w,float y,float a,float b)->Ring{
+            return {V{-.55f*w,y,a},V{.55f*w,y,a},V{w,y,a+w*.76f},V{w,y,b-w*.39f},
+                V{.7f*w,y,b},V{-.7f*w,y,b},V{-w,y,b-w*.39f},V{-w,y,a+w*.76f}};
+        };
+        auto loft=[&](Ring a,Ring b,V color,int mat=MATTE,bool roof=false){
+            for(int i=0;i<8;i++){
+                int j=(i+1)%8;
+                m.quad(a[i],b[i],b[j],a[j],color,mat);
+                if(roof)m.tri((b[0]+b[4])*.5f,b[i],b[j],color,mat,up);
+                if(mat==GLASS&&detailed){
+                    float post=type==LAUNCH?.048f:.086f;
+                    m.beam(a[i],b[i],post,cream);
+                    int n=int(len(b[j]-b[i])/1.95f);
+                    for(int k=1;k<=n;k++){
+                        float f=float(k)/(n+1);
+                        m.beam(mix(a[i],a[j],f),mix(b[i],b[j],f),post,cream);
+                    }
+                }
+            }
+        };
+        auto mast=[&](V p,float height){
+            m.tube(p,p+up*height,.17f,.066f,navy,5);
+            m.box(p+up*(height*.65f),{2.72f,.21f,.19f},cream);
+            m.box(p+up*height,{.34f,.33f,.34f},red,NEON);
+            for(float s:{-1.f,1.f})m.box(p+V{s*1.34f,height*.68f,0},{.21f,.19f,.24f},s<0?red:rgb(0x15feaf),NEON);
+        };
+        if(type==SAIL){
+            V foot={0,h,-1.2f};
+            m.beam(foot,foot+up*14,.13f,navy);
+            m.beam(foot+up*.89f,foot+V{1,1,6.65f},.069f,navy);
+            // Facets along the leech billow to leeward, with a reef stripe.
+            auto sail=[&](float f,float u){
+                return foot+V{(1-f)*(.96f*u+.86f*sinf(pi*u)),1+12.8f*f,(1-f)*u*6.65f};
+            };
+            for(int i=0;i<4;i++)for(int j=0;j<3;j++){
+                float ys[]={0,.25f,.37f,1},a=ys[j],b=ys[j+1],u=i*.25f;
+                V color=j==1?band:cream;
+                if(j==2)m.tri(sail(a,u),sail(b,u),sail(a,u+.25f),color,LAMP);
+                else m.quad(sail(a,u),sail(b,u),sail(b,u+.25f),sail(a,u+.25f),color,LAMP);
+            }
+            m.tri(foot+up*11.8f,foot+V{0,.4f,-5},foot+up*.38f,phase>5?gold:red,LAMP);
+            m.tri(foot+up*14,foot+up*12.7f,foot+V{.46f,13.4f,2.4f},red,LAMP);
+            loft(deck(1.34f,h,-1.65f,3.8f),deck(1.04f,h+.64f,-.9f,3.4f),window,GLASS);
+            loft(deck(1.12f,h+.64f,-.95f,3.5f),deck(.95f,h+.78f,-.86f,3.37f),white,MATTE,true);
+        }else if(type==LAUNCH){
+            loft(deck(1.27f,h,-2.61f,4.24f),deck(1.1f,h+.36f,-2.26f,4.15f),red,MATTE,true);
+            loft(deck(1.06f,h+.37f,-2.11f,1.34f),deck(.94f,h+1.3f,-.83f,1.22f),window,GLASS);
+            loft(deck(1,h+1.28f,-1,1.44f),deck(.9f,h+1.44f,-.79f,1.26f),white,MATTE,true);
+            m.box({0,h+.41f,2.58f},{1.97f,.15f,2.22f},navy);
+            for(float s:{-1.f,1.f}){
+                m.box({s*.54f,h+.67f,3.38f},{.79f,.75f,.41f},cream);
+                m.beam({s*.53f,.12f,5.67f},{s*.53f,1.37f,5.84f},.47f,navy);
+                m.box({s*.53f,1.34f,5.84f},{.71f,.49f,.81f},navy);
+                m.box({s*1.08f,h+.52f,1.13f},{.16f,.16f,.27f},s<0?red:rgb(0x22ffaa),NEON);
+                if(detailed)m.beam({s*1.06f,h+.45f,3.54f},{s*.92f,h+1.35f,.83f},.064f,cream);
+            }
+        }else if(type==CARGO){
+            for(int i=0;i<5;i++)for(int j=-1;j<=1;j++)for(int k=0;k<2+(i+j+2)%2;k++){
+                V colors[]={red,rgb(0x1e9bb6),gold,cream,navy};
+                V p={4.2f*j,h+1.41f+2.86f*k,-20.f+i*8.15f};
+                V c=colors[(i+2*j+5+k)%5];
+                m.box(p,{4.09f,2.78f,8},c);
+                if(j&&detailed)for(int n=-4;n<=4;n++)m.box(p+flat(2.06f*j,.84f*n),{.11f,2.52f,.14f},c*.75f);
+            }
+            loft(deck(5.96f,h,17,30),deck(4.62f,h+9,19,29),cream);
+            loft(deck(5.8f,h+9,17,29),deck(6.6f,h+11,16,30),window,GLASS);
+            loft(deck(6.88f,h+11,15.5f,30.5f),deck(6.82f,h+11.47f,15.5f,30.5f),red,MATTE,true);
+            mast({0,h+11.5f,20},6);
+            mast({0,h+1,-30},9.5f);
+            m.tube({0,h+11,27},{0,h+15,28},1.7f,1.43f,navy,8);
+            for(float s:{-1.f,1.f}){
+                m.beam({0,h+9,-30},{s*5,h,-25},.068f,navy);
+                if(detailed)for(int j=0;j<6;j++)m.box({6.98f*s,h*.5f,j*5.f-15},{.21f,.59f,1.1f},gold,LAMP);
+            }
+        }else{
+            // Stepped passenger decks, forward wheelhouse and twin funnels.
+            auto cabin=[&](float y,float size,float bow,float aft,V stripe){
+                auto sill=deck(size,y+.81f,bow+.27f,aft);
+                auto lintel=deck(size*.88f,y+2.44f,bow+2.34f,aft-.86f);
+                loft(deck(size,y,bow,aft),sill,cream);
+                loft(sill,lintel,window,GLASS);
+                loft(deck(size*1.06f,y+2.44f,bow+1.38f,aft-.52f),
+                     deck(size,y+2.79f,bow+1.56f,aft-.74f),stripe,MATTE,true);
+            };
+            cabin(h,3.94f,-10.51f,14.4f,band);
+            cabin(h+2.79f,3.04f,-9.6f,2.88f,red);
+            mast({0,h+5.58f,-3.52f},4.33f);
+            for(float s:{-1.f,1.f}){
+                V stack={2.14f*s,h+2.76f,6.3f};
+                m.tube(stack,stack+V{0,3.41f,1.24f},.96f,.72f,red,8);
+                m.tube(stack+V{0,3.41f,1.24f},stack+V{0,4.31f,1.58f},.72f,.71f,navy,8);
+                V a={3.86f*s,h+3.81f,1};
+                m.beam(a,a+flat(0,10.8f),.067f,cream);
+                if(!detailed)continue;
+                for(int j=0;j<=6;j++){
+                    V post=a+flat(0,1.8f*j);
+                    m.beam(post,post-up*1.22f,.054f,cream);
+                }
+                for(int j=-1;j<=1;j++){
+                    V ring={s*4.22f,h+.46f,j*5.f+1.5f};
+                    m.tube(ring,ring+flat(s*.14f,0),.48f,.48f,red,10);
+                    m.tube(ring,ring+flat(s*.16f,0),.28f,.28f,cream,10);
+                }
+                m.tube({s*2.39f,h+3.41f,9.33f},{s*2.39f,h+3.41f,11.9f},.63f,.63f,gold,8);
             }
         }
         m.m={};

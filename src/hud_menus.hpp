@@ -99,6 +99,7 @@ void nav(Menu::Rect r,bool on,Icon icon,string label,string value="",bool adjust
     if(on||adjust||icon==COG)chevron(xy(r.x+r.w-23,r.cy()),1,7,c);
 }
 void action(Menu::Rect r,string key,string label,bool primary=false){
+    if(key.empty())return;
     fill(r,primary?amber:slate);
     V c=primary?ink:paper;
     float w=std::max(26.f,12+textWidth(key,11));
@@ -123,17 +124,21 @@ void choice(Menu::Rect r,bool selected,string label,string value,bool link=false
     chevron(xy(right-23,r.cy()),1,6,selected?ink:mist);
     text(right-115,r.cy()-9,value,18,selected?ink:paper,1,.5f,.5f);
 }
-void mainMenu(Game& g){
-    shadeLeft(356);
+void wordmark(){
     // Wordmark and sunrise are vector shapes, including at 4K.
     sunriseMark(337,132,89);
-    text(55,29,"SAKURA QUAY     /     JAPAN",11,paper,0,0,2.15f);
+
     text(49,62,"KAZE",87,ink,1,0,1);
     text(46,57,"KAZE",87,paper,1,0,1);
     text(89,160,"DRIVE",74,ink,1,0,1);
     text(86,155,"DRIVE",74,paper,1,0,1);
     for(int i=0;i<3;i++)box(50+i*11,157,7,70,amber,1,11);
     jp(330,93,U"風",43,paper);
+}
+void mainMenu(Game& g){
+    shadeLeft(356);
+    wordmark();
+    text(55,29,"SAKURA QUAY     /     JAPAN",11,paper,0,0,2.15f);
     const char* names[]={g.hasProgress?"CONTINUE":"START DRIVING","SUNRISE DRIVE","GARAGE","ISLAND MAP","CONTROLS","SETTINGS","QUIT"};
     constexpr Icon icons[]={PLAY,DAWNICON,DOOR,PLAN,WHEEL,COG,POWER};
     for(int i=0;i<7;i++)nav(Menu::title(i),g.titleRow==i,icons[i],names[i]);
@@ -195,7 +200,7 @@ void garage(Game& g){
     text(525,50,cars[id].name,33,paper,1);
     text(526,96,cars[id].kind,11,mist,0,0,1.2f);
     text(1204,57,user.owned[id]?"OWNED":money(cars[id].price),17,amber,1,1,.35f);
-    if(id>=TAXI)text(1204,96,string(jobNames[id-TAXI])+"   /   "+g.hint(Bind::Work)+" TO WORK",11,mist,0,1);
+    if(id>=TAXI&&!g.hint(Bind::Work).empty())text(1204,96,string(jobNames[id-TAXI])+"   /   "+g.hint(Bind::Work)+" TO WORK",11,mist,0,1);
     if(g.row==ART){
         const char* description[]={"Twin ribbons of jade and red ink","Petals on a pink wake","Blue and white electric arcs",
             "Orange sparks and fire trails","Tire marks only"};
@@ -211,7 +216,7 @@ void garage(Game& g){
         box(496,549,6,50,cyan);
         int stage=b[NITRO];
         text(520,566,stage?fmt("NITROUS   /   %.1f SEC",boostSeconds(stage)):"NITROUS   /   SELECT A STAGE",16,cyan,1,0,.6f);
-        text(1203,567,(user.controls.toggleNitro?"TOGGLE  ":"HOLD  ")+g.hint(Bind::Boost)+"   /   DRIFT TO REFILL FASTER",12,paper,0,1);
+        if(!g.hint(Bind::Boost).empty())text(1203,567,(user.controls.toggleNitro?"TOGGLE  ":"HOLD  ")+g.hint(Bind::Boost)+"   /   DRIFT TO REFILL FASTER",12,paper,0,1);
     }
     box(496,604,731,93,ink,.95f);
     const char* names[]={"TOP SPEED","ACCEL","HANDLING","BRAKES"};

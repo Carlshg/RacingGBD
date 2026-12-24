@@ -28,5 +28,6 @@ inline Rect difficulty(int i){return {244+266.f*i,325,258,54};}
 constexpr Rect accept{45,738,230,48},back{1020,738,215,48};
 constexpr Rect keep{325,506,296,58},restore{659,506,296,58};
 constexpr Rect start{244,565,354,60},leave{679,565,354,60};
+constexpr Rect clearBinding{888,600,319,41};
 constexpr Rect shortcut{521,738,243,48};
 }

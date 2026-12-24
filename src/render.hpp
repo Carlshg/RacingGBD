@@ -4,6 +4,7 @@
 #include "shaders.hpp"
 #include "rain.hpp"
 #include "marine.hpp"
+#include "wayfinding.hpp"
 
 struct Renderer {
     World world;
@@ -212,14 +213,7 @@ struct Renderer {
         if(g.activity==RACING&&!g.liveGate())return;
         if(g.activity!=RACING){
             if(g.tracked>=0||g.activity==WORKING){
-                const auto& road=g.guidance;
-                for(float d=ceilf((g.routeProgress+5)/13)*13;d<std::min(road.total,g.routeProgress+120);d+=13){
-                    V p=road.atDistance(d),f=road.dir(d,3),r=cross(f,up);
-                    for(float side:{-1.f,1.f}){
-                        V a=ground(p-r*3+f*.79f,.16f),b=ground(p-r*(3+1.1f*side),.16f);
-                        moving.beam(a,b,.12f,rgb(g.activity==WORKING?0xffbe24:0x2defc8),NEON);
-                    }
-                }
+                routeArrows(moving,g.guidance,g.routeProgress,g.worldTime,g.activity==WORKING);
             }
             if(g.activity==ROAM)return;
         }
@@ -231,20 +225,24 @@ struct Renderer {
             V f=g.race().path.dir(d,12);
             bool finish=g.finishGate();
             V col=finish?hot:mint;
-            moving.m=at(ground(p),yaw(f));
+            RoadGate gate(p,f);
+            float span=gate.half;
+            moving.m=gate.frame;
             // All finish geometry belongs exclusively to this live last gate.
             if(finish){
-                moving.box({0,7.36f,0},{14.1f,1.98f,.3f},rgb(0x12162d));
-                moving.box({0,8.41f,0},{14.4f,.19f,.43f},col,BEACON);
+                moving.box({0,7.36f,0},{span*2+.1f,1.98f,.3f},rgb(0x12162d));
+                moving.box({0,8.41f,0},{span*2+.4f,.19f,.43f},col,BEACON);
                 moving.word({0,7.38f,.17f},{1,0,0},"FINISH",1.3f,white);
                 for(float s:{-1.f,1.f})for(int i=0;i<6;i++)for(int j=0;j<3;j++)
                     moving.box({s*(3.46f+.58f*i),6.79f+j*.58f,.18f},{.58f,.58f,.04f},(i+j)%2?col:white,LAMP);
             }
             for(float s:{-1.f,1.f}){
-                moving.box({s*7,3.8f,0},{.22f,7.6f,.22f},col,BEACON);
-                moving.box({s*6.7f,6.6f,0},{.8f,2,.15f},col,BEACON);
+                moving.box({s*span,.24f,0},{.63f,.56f,.62f},rgb(0x162139));
+                moving.box({s*span,.56f,0},{.67f,.14f,.66f},col,BEACON);
+                moving.box({s*span,3.8f,0},{.22f,7.6f,.22f},col,BEACON);
+                moving.box({s*(span-.3f),6.6f,0},{.8f,2,.15f},col,BEACON);
                 effects.m=moving.m;effects.alpha=.22f;
-                effects.box({s*7,3.2f,0},{.7f,6.4f,.42f},col,BEACON);
+                effects.box({s*span,3.2f,0},{.7f,6.4f,.42f},col,BEACON);
             }
             moving.m=effects.m={};effects.alpha=1;
         }else{

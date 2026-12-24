@@ -14,9 +14,9 @@ struct DuelDriver {
         V road=path.atDistance(d),forward=path.dir(d,3),rightward=cross(forward,up);
         float offset=dot(car.p-road,rightward);
         float ahead=std::max(0.f,dot(car.v,forward));
-        // Compare reachable speeds, rather than snapping to the player's
-        // velocity. Slow cars keep their own engine and top-speed limits.
-        float maximum=topSpeed(car.build)/3.6f;
+        // The challenge tune lasts for the duel. Overtakes still
+        // depend on traction, boost charge and a clear passing lane.
+        float maximum=bot.maxSpeed();
         float chase=clamp(gap/85.f,-1,1);
         float pace=level==0?.71f:level==1?.91f:.99f;
         float target=maximum*(pace+chase*(level==2?.025f:.075f));
@@ -100,6 +100,6 @@ struct DuelDriver {
             delay=level==2?5.8f:8.6f;
         }
         bool push=burst>0&&bend<.09f&&car.tank>0;
-        intent={best.x,target+(push?boostPower(level)*1.28f:0),best.limit,push,rearClear};
+        intent={best.x,target+(push?boostPower(car.build[NITRO])*1.28f:0),best.limit,push,rearClear};
     }
 };

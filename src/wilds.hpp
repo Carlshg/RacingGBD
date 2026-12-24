@@ -88,16 +88,17 @@ void World::wilds(){
                 m.tube(a,tip,.27f,.08f,rgb(0x4c3b39),4,MATTE,false);
                 m.tube(a+up*(h*.35f),tip+up*h*.43f,h*.38f,.06f,rgb(0x195958),6,MATTE,false);
                 m.tube(a+up*(h*.78f),tip+up*h*.76f,h*.29f,.05f,rgb(j%2?0x238070:0x41865c),5,MATTE,false);
-                map.plant(p,.25f,false,0x3c9564);
+                map.plant(p,.25f,false,0x3c9564,h-.4f);
             }else if(kind==1){
                 m.tube(a,tip-up*.6f,.22f,.13f,rgb(0x483337),4,MATTE,false);
                 m.rock(tip-up*.75f,V{.52f,.42f,.45f}*h,rgb(j%3==0?0xd52c22:j%3==1?0xff9632:0xbfc930),MATTE,6);
-                map.plant(p,.21f,false,j%3==0?0xef4824:j%3==1?0xff9632:0xbfc930);
+                map.plant(p,.21f,false,j%3==0?0xef4824:j%3==1?0xff9632:0xbfc930,h-1);
             }else{
                 auto& d=chunk(p).detail;
                 for(int k=-1;k<=1;k++){
                     V base=a+flat(.79f*k,0);
                     V end=tip+flat(k*1.36f,.61f*k);
+                    map.plant(base,.13f,false,0x78b951,h-.4f);
                     (k?d:m).tube(base,end,.104f,.072f,rgb(0x578942),4,MATTE,false);
                     for(int i=0;i<5;i++){
                         V b=mix(base,end,.48f+.1f*i);
@@ -106,10 +107,9 @@ void World::wilds(){
                     }
                 }
                 m.rock(tip,{2.9f,2.1f,2.62f},rgb(0x64ab45),MATTE,5);
-                map.plant(p,1.02f,true,0x78b951);
             }
-            m.foliage(first,a.y,kind==2);
-            chunk(p).detail.foliage(nearFirst,a.y,kind==2);
+            m.foliage(first,a.y,false);
+            chunk(p).detail.foliage(nearFirst,a.y,false);
             pool(p,h*.96f,{},.6f);
         }
     }

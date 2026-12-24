@@ -443,7 +443,7 @@ void cityChecks(){
     for(float d=0;d<route.total;d+=3)assert(g.map.surface(route.atDistance(d)).edge<.1f);
     int wallet=g.user.wallet;
     g.checkpoint=int(g.race().gates.size())-1;g.car.p=route.points.back();g.tick(.008f,{});
-    assert(g.activity==ROAM&&g.finish.duel&&g.finish.rank==1&&g.user.wallet==wallet+3000&&!g.dueling());
+    assert(g.activity==ROAM&&g.finish.duel&&g.finish.rank==1&&g.user.wallet==wallet+4500&&!g.dueling());
     g.teleport(from,0);g.encounter.invite=0;command(g,JOB_KEY);
     assert(g.dueling()&&fabsf(route.total-g.race().path.total)>1);
     wallet=g.user.wallet;

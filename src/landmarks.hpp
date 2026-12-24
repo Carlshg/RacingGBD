@@ -14,10 +14,13 @@ bool World::reserved(V p)const{
 void World::landmarks(){
     const V red=rgb(0xf1422d),cream=rgb(0xffefcf),gold=rgb(0xffac37),slate=rgb(0x263957);
     const V teal=rgb(0x138788),wood=rgb(0x692e29);
+    pier();
     // Asahi riverfront. The rim is static, the cabins rotate on level pivots.
     {
         Mesh& m=chunk(wheelHub).base;
-        m.box({77,-.7f,428},{113,2.1f,47},slate);
+        m.box({77,1.15f,428},{79,2.3f,36},slate);
+        map.block(flat(77,428),79,36);
+        m.box({77,2.35f,428},{80,.3f,37},gold,LAMP);
         for(float s:{-1.f,1.f}){
             for(float q:{-1.f,1.f})m.beam({77+28*s,0,428+q*14},wheelHub+flat(0,q*5),1.79f,cream);
             V center=wheelHub+flat(0,s*2.7f);
@@ -210,10 +213,6 @@ void World::landmarks(){
             m.beam({-21,68,z},{72,39,z},.38f,slate);
             m.box({-21,68,z},{1.6f,1,1.6f},gold,NEON);
         }
-        float x=k?-51.f:-82.f,h=k?19.f:29.f;
-        m.box({x,36,0},{9,4,25},gold);
-        for(float z:{-5.f,5.f})m.beam({x,36,z},{x,h,z},.22f,slate);
-        m.box({x,h,0},{4.8f,4,13},teal);
         for(int row=0;row<3;row++)for(int col=0;col<6;col++){
             V a=flat(col*24+160,row*7-34);
             map.block(p+a,22,6);
@@ -226,6 +225,7 @@ void World::landmarks(){
         m.m={};pool(p+flat(-31,0),35,gold);
     }
 
+    terminal();
     // Nagisa lighthouse and round keeper's gallery.
     {
         V a=ground(beacon);Mesh& m=chunk(beacon).base;map.block(beacon,18,18);
@@ -279,23 +279,52 @@ void World::landmarks(){
             float x=-1235-i*11;lanterns(flat(x,1084),flat(x,1116),10);
         }
     }
-    // Ferry, wheelhouse, funnels and the striped life rings facing the bridge.
+    // The historic ferry has a flared bow, open promenade and twin stacks.
     {
         V p=flat(-1463,410);
         Mesh& m=chunk(p).base;m.m=at(p,pi/2);
-        m.box({0,-1,0},{82,5,25},slate);
-        m.box({0,1.3f,0},{81,1.1f,25.4f},red);
-        m.box({0,3.5f,0},{73,3.85f,23},cream);
-        m.box({-2,7,0},{48,4,21},cream);
-        m.box({-2,9,0},{54,.8f,23},teal);
-        for(int i=-5;i<=5;i++)m.box({i*4.f-2,7,10.6f},{3.1f,1.6f,.3f},slate);
+        float x[]={-46,-41,-31,-12,28,40},w[]={.4f,7,12.5f,12.5f,12.5f,10};
+        auto atSide=[&](int i,float side,float y){
+            return V{x[i]+(i<2?(2-y)*.55f:0),y+(i==0?.93f:0),side*w[i]*(.94f+y*.03f)};
+        };
+        for(int i=0;i<5;i++){
+            for(float s:{-1.f,1.f}){
+                auto plank=[&](float lo,float hi,V color){
+                    m.quad(atSide(i,s,lo),atSide(i+1,s,lo),atSide(i+1,s,hi),atSide(i,s,hi),color,MATTE,
+                           norm(flat(i<2?-.62f:0,s)));
+                };
+                plank(-4,.85f,slate);plank(.85f,2,red);
+                V a=atSide(i,s,2),b=atSide(i+1,s,2);
+                m.beam(a+up*1.33f,b+up*1.33f,.068f,cream);
+                for(float f:{0.f,.33f,.66f})m.beam(mix(a,b,f),mix(a,b,f)+up*1.34f,.074f,cream);
+            }
+            m.quad(atSide(i,-1,2),atSide(i,1,2),atSide(i+1,1,2),atSide(i+1,-1,2),cream,MATTE,up);
+        }
+        m.quad(atSide(5,-1,-4),atSide(5,1,-4),atSide(5,1,2),atSide(5,-1,2),slate);
+        m.box({0,3.8f,0},{62,3.6f,19},cream);
+        m.box({-2,5.63f,0},{63,.51f,23},teal);
+        m.box({-2,7,0},{47,3,17},cream);
+        m.box({-2,8.85f,0},{51,.8f,20},teal);
+        m.box({-26,9.5f,0},{8,4,14},cream);
+        m.box({-26,10.6f,0},{8.5f,2.1f,14.61f},slate,GLASS);
+        m.box({-26,12,0},{9,.71f,16},red);
+        for(float s:{-1.f,1.f})for(int i=-5;i<=5;i++){
+            m.box({i*4.f-2,7,8.6f*s},{3.1f,1.6f,.3f},slate,GLASS);
+            V q={i*5.7f,3.6f,s*11.21f};
+            m.box(q,{.23f,4,.23f},cream);
+            if(i%2==0){
+                q.y=3.23f;
+                m.tube(q,q+flat(0,s*.22f),.71f,.71f,red,9);
+                m.tube(q,q+flat(0,s*.25f),.44f,.44f,cream,9);
+            }
+        }
         for(float s:{-1.f,1.f}){
             m.tube({s*9,8,0},{s*9,17,0},3.1f,3.1f,red,10);
             m.tube({s*9,16,0},{s*9,18,0},3.23f,3.23f,slate,10);
             m.beam({s*32,5,0},{s*32,15,0},.24f,cream);
             m.beam({s*32,15,0},{0,11,0},.08f,slate);
         }
-        m.word({0,3.6f,11.67f},{1,0,0},"ASAHI  FERRY",2.55f,teal);
+        m.word({0,3.72f,9.57f},{1,0,0},"ASAHI  FERRY",2.12f,teal);
         m.m={};
     }
     // Tea garden following the contours of the valley.
@@ -331,6 +360,11 @@ void World::landmarks(){
 }
 
 void World::movingLandmarks(Mesh& m,V eye,float time,float viewRange){
+    cargoTrolleys(m,eye,time,viewRange);
+    if(len2(eye-flat(194,465))<sq(viewRange+95)){
+        coaster().train(m,time);
+        if(len2(eye-flat(194,461))<sq(590))swings(m,time);
+    }
     if(len2(eye-wheelHub)<sq(viewRange+70))for(int j=0;j<24;j++){
         float a=j*tau/24+time*.082f;
         V p=wheelHub+V{cosf(a),sinf(a),0}*47;

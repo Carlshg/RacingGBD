@@ -144,7 +144,7 @@ struct Profile {
         string tmp=path+".tmp",bak=path+".bak";
         auto f=openGameFile(tmp,true);
         if(!f)return false;
-        bool written=fwrite("KZ08",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
+        bool written=fwrite("KZ09",4,1,f)&&fwrite(this,sizeof(Profile),1,f);
         if(fclose(f)!=0||!written){removeGameFile(tmp);return false;}
         // Preserve the last readable profile before replacing the main file.
         Profile old;
@@ -155,7 +155,8 @@ struct Profile {
         if(auto f=openGameFile(path)){
             Profile next;char id[4]{};
             bool ok=fread(id,4,1,f);
-            bool oldRamps=memcmp(id,"KZ08",4)!=0;
+            bool oldControls=memcmp(id,"KZ09",4)!=0;
+            bool oldRamps=oldControls&&memcmp(id,"KZ08",4)!=0;
             if(ok&&(!oldRamps||!memcmp(id,"KZ07",4)))ok=fread(&next,sizeof(next),1,f);
             else{
                 // Pre-09 profiles have eight race slots and no drift art.
@@ -175,6 +176,10 @@ struct Profile {
             // Version 4 used the slot now occupied by Extreme for Custom.
             if(!memcmp(id,"KZ04",4)&&next.quality==4)next.quality=CUSTOM;
             ok=ok&&next.valid();
+            // Retire the old D-right shortcut once. Preserve all custom
+            // bindings, including a deliberate reassignment on newer saves.
+            if(ok&&oldControls&&next.controls.code[1][Bind::Settings]==14)
+                next.controls.bind(Bind::Settings,1,Bind::Unbound);
             // Earlier second ramps pointed south. Rotate a mid-ramp save
             // onto the new grade, keeping height, travel direction and offset.
             if(ok&&oldRamps&&next.savedLink==2){
@@ -193,7 +198,7 @@ struct Profile {
         return false;
     }
 };
-static_assert(offsetof(Profile,builds)==88&&sizeof(Build)==48,"KZ08 vehicle layout");
+static_assert(offsetof(Profile,builds)==88&&sizeof(Build)==48,"KZ09 vehicle layout");
 static_assert(offsetof(Profile,resume)==892&&offsetof(Profile,posters)==924&&
               offsetof(Profile,custom)==944&&offsetof(Profile,tireVolume)==996&&
-              offsetof(Profile,controls)==1000&&sizeof(Profile)==1176,"KZ08 profile layout");
+              offsetof(Profile,controls)==1000&&sizeof(Profile)==1176,"KZ09 profile layout");
